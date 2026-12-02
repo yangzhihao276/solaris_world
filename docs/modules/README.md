@@ -2,9 +2,9 @@
 
 这里是实施与 GitHub 分派入口。`docs/modules/` 只存任务书，不放业务代码；真正的卡带仍在仓库根目录的 `modules/`。把任务书拆到独立目录，主线程可按依赖分派，实施者可沿相对链接找到前置契约、能改的文件和验收项，不必每次通读所有模块。GitHub 的 Milestone、Issue 和 PR 分别用于跟踪模块、子任务和实际改动。
 
-**从哪里开始：** [仓库首页](../../README.md) · [协作规则 AGENTS.md](../../AGENTS.md) · [四阶段总调度](../arch/05_SESSION_PLAYBOOK.md)。实现以 [总架构](../arch/01_ARCHITECTURE.md)、[数据契约](../arch/02_DATA_CONTRACT.md)、[API 契约](../arch/03_API_CONTRACT.md)、[界面规范](../arch/04_UI_SPEC.md) 为准；部署只在确认后进行，[公开交接模板](../SERVER_HANDOFF.example.md) 仅供脱敏参照。
+**从哪里开始：** [仓库首页](../../README.md) · [协作规则 AGENTS.md](../../AGENTS.md) · [四阶段总调度](../arch/05_SESSION_PLAYBOOK.md)。**`docs/arch/` 是唯一权威设计事实源，`docs/modules/` 始终与其同步。** 实现以 [总架构](../arch/01_ARCHITECTURE.md)、[数据契约](../arch/02_DATA_CONTRACT.md)、[API 契约](../arch/03_API_CONTRACT.md)、[界面规范](../arch/04_UI_SPEC.md) 为准；部署只在确认后进行，[公开交接模板](../SERVER_HANDOFF.example.md) 仅供脱敏参照。
 
-**M6 设计与编码前按任务必看参考图（`docs/images/`）：** [界面参考](../images/界面参考.png)；地图氛围：[今州](../images/今州.jpg)、[黑海岸](../images/黑海岸.jpg)（首发），[黎那汐塔](../images/黎那汐塔.jpg)、[拉海洛](../images/拉海洛地图.webp)（仅扩展参考）。
+**M6 设计与编码前按任务必看参考图（`docs/images/`）：** [界面参考](../images/界面参考.webp)；地图氛围：[今州](../images/今州.webp)、[黑海岸](../images/黑海岸.webp)（首发），[黎那汐塔](../images/黎那汐塔.webp)、[拉海洛](../images/拉海洛地图.webp)（仅扩展参考）。
 
 ## 完整任务树
 
@@ -14,7 +14,8 @@
   - [M1.3 脱敏日志](./01-kernel-core/03-logger/README.md) · 结构化日志、滚动与排障导出
   - [M1.4 安全本地素材](./01-kernel-core/04-assets/README.md) · 上传校验、存取与素材引用
   - [M1.5 控制台服务](./01-kernel-core/05-console-service/README.md) · 主干、调试、素材与快照接口聚合
-  - [M1.6 数据库与快照](./01-kernel-core/06-database-and-snapshots/README.md) · 原子迁移、状态写入与精准读档
+  - [M1.6 数据库与快照](./01-kernel-core/06-database-and-snapshots/README.md) · 方案 A（标准库 `sqlite3`）、原子迁移与精准读档
+  - [M1 横向验收：架构红线守护](#m1-架构红线守护与-m7-回归) · AST 静态校验和 GitHub Actions 门禁（蓝图）
 - [M2 微内核运行底座](./02-kernel-runtime/README.md) · 阶段 2
   - [M2.1 双时钟与天气](./02-kernel-runtime/01-clock-and-weather/README.md) · 现实墙钟、世界日、重启对齐与开放天气
   - [M2.2 动态模型路由](./02-kernel-runtime/02-llm-router/README.md) · 按用途调用、解析、重试与测速
@@ -22,7 +23,7 @@
 - [M3 世界内容包与编译器](./03-world-content/README.md) · 阶段 3
   - [M3.1 世界内容包卡带](./03-world-content/01-world-packs-module/README.md) · 导入校验、字段锁、保存与导出
   - [M3.2 内容自动编译器](./03-world-content/02-content-compiler/README.md) · 三种采集源、草案 Diff 与审批
-  - [M3.3 首发世界数据包](./03-world-content/03-starter-packs-data/README.md) · 首发地图、角色、玩家与暗线 JSON
+  - [M3.3 首发世界数据包](./03-world-content/03-starter-packs-data/README.md) · 首发 11 份 JSON，含初始关系 `relations.json`
 - [M4 世界导演](./04-world-director/README.md) · 阶段 3
   - [M4.1 推演流水线](./04-world-director/01-simulation-pipeline/README.md) · 定场、微型剧场与原子结算
   - [M4.2 生命周期与路由](./04-world-director/02-lifecycle-and-routes/README.md) · 序幕、日结、暗线、日记及控制台接口
@@ -75,24 +76,36 @@
 
 本节是任务树的公共规则来源；子模块只补自身约束，不另维护一套规则。
 
-1. **分工与授权。** [AGENTS.md](../../AGENTS.md) 优先。主线程负责澄清需求、方案、分派、进度和最终只读验收；查文件、实现、命令和验证委派 Claude CLI。T3 Code 首派前用 `orchestrator_capabilities` 确认可用能力，再用 `delegate_task`，默认 `claudeAgent / group/smart-split`。不可用就说明原因及范围，不换提供方、不由主线程自行实施。任务书写明目标、可读／可写路径、前置依赖、交付和验证；无冲突且资源允许才并行，修改同一文件或有前置依赖则串行。回报实际改动、验证证据、未验项与子线程链接。
+1. **分工与授权。** [AGENTS.md](../../AGENTS.md) 优先。T3 Code 主线程负责澄清需求、方案、分派、进度和最终只读验收；查文件、实现、命令和验证委派 Claude CLI。首派前用 `orchestrator_capabilities` 确认可用能力，再用 `delegate_task`，默认 `claudeAgent / group/smart-split`。T3 Code 主线程遇工具不可用应说明原因及范围，不换提供方、不自行实施；非 T3 Code 多代理环境按 `AGENTS.md` 第 3 节回退。任务书写明目标、可读／可写路径、前置依赖、交付和验证；无冲突且资源允许才并行，修改同一文件或有前置依赖则串行。回报实际改动、验证证据、未验项与子线程链接（如有）。
 2. **架构与质量。** 依赖只向下，各业务卡带通过 `EventBus`、`Registry` 和公开注入接口协作，严禁横向 `import`。角色差异放数据，不按角色 ID 写分支。路径按插件位置跨平台推导，约定允许覆盖的路径用配置项覆盖，不写死主机路径。源代码用详细中文注释说明关键接口、校验、事务、接线与隔离边界；追求清晰、低耦合、易维护、易配置、易用和高性能，不为凑行数破坏职责。接口、日志与排障包遵循脱敏契约。
 3. **前端验收。** 按 UI 规范实现中文反馈、浅／深主题、可感知的流畅动画和布局不溢出。实测 1440px、1024px、390px 三档视口与双主题，动画目标 60fps。动态文本一律 `textContent` 或严格转义，不直接拼未转义 HTML；无外部 CDN 和构建链。
-4. **测试与内存。** 根据本机可用内存和 CPU 核数动态调整 worker 数；可安全并行才使用 `pytest -n` 等方式，保持峰值内存 **<90%**，必要时减并发或串行。当前规则下先跑现有测试，缺口用离线命令、临时脚本/Mock 或手工步骤逐项补足；不写入新测试文件，是否将 `tests/test_m*.py` 入库由用户明确确认。保留全部验收项，记录实际命令、覆盖、输出和未通过／未运行事项。禁止空测试。需要下载工具时优先放项目忽略的 `tools/`，不提交本地工具。
+4. **测试与内存。** 根据本机可用内存和 CPU 核数动态调整 worker 数；可安全并行才使用 `pytest -n` 等方式，保持峰值内存 **<90%**，必要时减并发或串行。当前规则下先跑现有测试，缺口用离线命令、临时脚本/Mock 或手工步骤逐项补足；新增测试或 CI 文件须经用户明确确认。保留全部验收项，记录实际命令、覆盖、输出和未通过／未运行事项。禁止空测试。需要下载工具时优先放项目忽略的 `tools/`，不提交本地工具。
 5. **PR、推送与上机。** 按可审阅的小变更修复缺陷；大 PR 可按职责拆分，PR 列出范围、验证证据与建议合并顺序，不附内部审阅文本。**推送任何内容到 GitHub 前先交用户审阅确认。** 完成 M7 本地验收后先汇报，用户明确确认才按其本地真实交接文档部署主机 A 实测；确认范围内可代建独立 VoceChat Bot 并协助绑定，禁止更改本地私钥原文件权限，真实地址、账号、密钥和交接资料绝不入库。推送和部署各自确认，不互相授权。
 6. **萌新友好。** 对界面、配置、错误和验收用通俗中文解释，英文插件名和配置键附中文含义；意图不清先复述请确认。验收明确说「改了什么、怎么验证、还有什么没验证」，不要把计划写成完成。
 
-## 已对齐的 5 处蓝图小口径备忘
+## 架构契约同步速查
 
-下列口径用于分派与验收，不回写架构正文。
+下表用于分派与验收，不另立设计规则。设计变更先明确 `docs/arch/` 的权威契约，并在同一变更中同步 `docs/modules/`；若不一致，以架构契约为准，先修正任务书再实施。
 
-| 口径 | 实施时以此对齐 |
+| 口径 | 实施与验收 |
 |---|---|
-| 16 + 1 表 | SQLite 为 **16 张核心/扩展表 + 1 张 `schema_migrations` 迁移表（共 17 张表）**。16 表读档按数据契约第四节逐表、逐字段处理，不等于全部回滚；迁移记录独立保留，不参与剧情回滚。 |
-| `chat.before_llm` 闭环 | `main.py` 在 `on_llm_request` 拦截并匹配启用绑定后，先调用 `mod_chat_bridge` 组装隔离记忆并注入 `system_prompt`（`takeover` 保留 `livingmemory` 等追加区块），再发布一次含 `character_id`、`session_umo`、`persona_mode`、`is_face_to_face`、`character_memory_digest` 五个必填字段的事件。`mod_proactive` 据此只清零该角色的未回复计数，不由订阅者反填或重复注入。 |
-| `POST todo/save` | 以 API 契约第三节为准：列表 `GET console/mod/chat_bridge/todos`；新增、完成、取消统一 `POST console/mod/chat_bridge/todo/save`（单数 `todo`），不使用复数列表路径写入。 |
+| M1 · SQLite 方案 A／16 + 1 表 | 用 Python 标准库 `sqlite3` + `asyncio.Lock` + `asyncio.to_thread`，不引入 `aiosqlite`，保留异步接口和显式事务。共 **16 张核心/扩展表 + 1 张 `schema_migrations` 迁移表**；读档按数据契约逐表、逐字段处理，迁移记录独立保留，不参与剧情回滚。 |
+| M3 · 首发 11 份 JSON | 2 份大区、6 份角色、`player.json`、`arcs/prologue_arrival.json` 与 `world_packs/relations.json`。关系文件保存角色对玩家的初始关系与 NPC 有向互评；用实际加载入口验证跨文件引用。 |
+| M5 → M7 · `chat.before_llm` | `mod_chat_bridge` 注册 `PromptInterceptor`；`main.py` 在 `on_llm_request` 命中启用绑定后先走拦截链写入 `system_prompt`（`takeover` 保留 `livingmemory` 等追加区块），再发布一次纯通知。事件不携带 Prompt 或记忆摘要，不由订阅者回填或重复注入；`mod_proactive` 清零该角色的未回复计数并刷新玩家活跃时间。 |
+| M5 → M7 · 主动消息回写 | 按本次锁定绑定的 `bound_session_umo` 找到当前会话，缺少则先创建；序幕、主动文字与主动配图一律用 `add_message_pair` 写入 `user` 情境锚点和 `assistant` 角色文本，只回写实际送达内容，禁止 `append_message()` 和单写 `assistant`。 |
+| M5 → M7 · 闲置水位线 | 默认按现实墙钟防抖 10 分钟，新玩家消息重置。`mod_chat_bridge` 在 `module_kv` 持久化每角色／会话水位，处理其后的完整问答并过滤主动写回锚点及对应回复。无有效玩家增量时不调用模型但推进水位，有有效新增时成功落盘后才推进；失败不推进，读档保留水位。 |
+| M1 → M7 · 卸载 | 卡带用异步 `WorldModule.teardown()` 撤销 `setup()` 注册、订阅并释放自有资源；宿主 `terminate()` 先阻止新任务，取消心跳与挂起闲置任务并限时等待，按装配逆序等待 `teardown()`，再关闭自有 HTTP 会话、SQLite 与日志。验证启动失败后可清理、重复卸载幂等且无残留。 |
+| `POST todo/save` | 以 API 契约为准：列表 `GET console/mod/chat_bridge/todos`；新增、完成、取消统一 `POST console/mod/chat_bridge/todo/save`（单数 `todo`），不使用复数列表路径写入。 |
 | M6 并行起点 | 默认 M1 验收后与 M2 并行，不等 M2、M3、M4 或 M5 的真实后端；若按 API/UI 契约提前做 Mock，M1 契约和 `manifest()` 定稿后须对齐字段。相应接口就绪后再联验，M7 仍要求 M6 完整验收。 |
-| 测试文件与验收 | `tests/test_m*.py` 只标明覆盖范围与获准后的落点，由用户明确确认是否入库；共享测试如获准新增，由单一负责人维护。当前用现有测试和离线命令/脚本逐项留证，动态控制并发、保持峰值内存 **<90%**，不跳过必测场景。 |
+
+### M1 架构红线守护与 M7 回归
+
+M1 计划将静态守护放在 `tests/test_architecture_guardrails.py`。用 Python AST 离线检查三项：业务卡带间零互 `import`（含相对、绝对导入）；生产代码零硬编码角色 ID／主机绝对路径；`EventNames` 与 `PAYLOAD_MODELS` 双向精确对齐，严格为数据契约的 12 项且每项对应指定载荷模型，无漏映射、孤立映射和重复事件。
+
+最简 GitHub Actions CI 蓝图：`push`／`pull_request` 触发单一 Python job，检出代码、安装项目和测试依赖、执行 `python -m pytest -q tests/test_architecture_guardrails.py`，不启动 AstrBot，不访问在线服务或使用密钥。获准启用后设为必过检查；缺失或失败不得放行。本轮只规划，不新建测试代码或 workflow，也不启动远端 CI。
+
+- **M1 → M2／M6：** 必需离线验收须全部通过，守护的三项断言逐项留证；获准实现后需本地守护和 CI 同时通过。未实现时记录离线核验结果，不标记 CI 已通过。
+- **M7 → 部署确认：** 在 M1～M6 验收后对完整总装树重跑同一守护，覆盖已装配卡带与接线，获准启用的 CI 必须为绿；再验证本地端到端闭环，汇报证据并等待用户明确确认部署。
 
 ## GitHub 任务分派实操
 

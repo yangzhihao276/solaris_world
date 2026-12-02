@@ -32,11 +32,11 @@ ENV/
 *.log
 *.log.*
 *.jsonl
-logs/
-data/
-snapshots/
-assets/
-plugin_data/
+/logs/
+/data/
+/snapshots/
+/assets/
+/plugin_data/
 
 # Secrets, keys & local private configuration
 .env

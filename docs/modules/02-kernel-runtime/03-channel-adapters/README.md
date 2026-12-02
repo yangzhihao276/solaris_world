@@ -31,24 +31,27 @@
 
 ```text
 按 AGENTS.md 实施 M2.3，重点读 docs/arch/01 第六节、02 绑定/Protocol、03 调试通道及 05 的 M2。只写 kernel/channels/base.py、kernel/channels/vocechat_dm.py；共享回归需用户批准并指定负责人。禁止改卡带、宿主接线、反代或真实账号。
-实现无状态抽象和共享发信连接池，构造器支持覆盖 base_url；每次发文、传图、探测/握手显式传最新绑定。严格按 VoceChat 0.5.41 三步传图，无角色凭据滞留，日志/错误全脱敏。详细中文注释解释按次鉴权和收发端口；用 Mock 验证并发和各请求段。
+实现无状态抽象和共享发信连接池，构造器支持覆盖 base_url；发文、传图、探测/握手显式传调用方选定的绑定，提供幂等 close() 且只关闭自有会话。严格按 VoceChat 0.5.41 三步传图，无角色凭据滞留，日志/错误全脱敏。详细中文注释解释按次鉴权和收发端口；用 Mock 验证并发和各请求段。
 ```
 
 ## 4. 详细功能规格与防踩坑红线
 
-- 落实 `ChannelAdapter`：`send_text(binding,text)`、`send_image(binding,image_bytes,filename,caption="")`、`health_check(binding)`、`send_test_handshake(binding)` 都显式取当前 `ChannelBinding`。`vocechat_dm` 按类型注册 1 个共享适配器/发信连接池；可复用 HTTP 会话，**不得**在 `self`、共享默认头或其他全局状态缓存某角色的 `api_key`、`target_id` 或 Bot 身份；凭据按请求传入，热改 Key 下一次调用立即生效，多角色并发不得串号。错误与日志均脱敏。
+- 落实 `ChannelAdapter`：`send_text(binding,text)`、`send_image(binding,image_bytes,filename,caption="")`、`health_check(binding)`、`send_test_handshake(binding)` 均显式接收 `ChannelBinding`，并提供 `async def close(self) -> None`。`vocechat_dm` 按类型注册一个共享适配器，复用 `aiohttp.ClientSession`；不得在 `self`、共享默认头或全局状态缓存角色 `api_key`、`target_id` 或 Bot 身份。每次调用从所传绑定取值，热改密钥下次调用生效，并发不串号。错误与日志均脱敏。
+- **会话所有权**：`close()` 幂等，仅关闭适配器拥有的共享 `ClientSession`；借用的会话由其拥有者关闭，不能误关宿主/其他插件资源。启动半途失败、重复停机以及会话尚未创建时都能安全清理；M7 停止新任务、取消并等候在途任务后调用关闭，不在关闭后重新创建连接池。
+- **目标继续透传，不由适配器二选**：发送端调用方优先用显式零基 `target_binding_index`；无显式索引时优先启用且具备所需发送能力、目标配置完整的 `is_primary=True`，否则按原数组选首个符合这些条件的绑定。`is_primary` 默认 `False`，每角色最多一个启用主绑定。显式目标无效时跳过并记原因，不回退。主动分段、配图和回写用同一锁定目标；`world.media.requested` 透传索引及 `target_binding_ref`（仅 `channel_type/bot_uid/target_id/bound_session_umo`，不含 `api_key`），配图发送前复核索引和引用仍匹配再用当前密钥；绑定失效不改投。两项均缺省只用于独立媒体请求，由调用方选择一次目的地。
 - 发信 `base_url` 默认 `http://127.0.0.1:3000`，构造参数允许覆盖（M7 映射 `vocechat_base_url`）。**收发分开**：发信由本插件到 VoceChat `/api/bot/...`，所有角色共用发信池；入站是 VoceChat 容器向各 AstrBot 平台实例的 webhook，每 Bot 独立端口（例：8080/8081），不拿 webhook 地址作发送地址，不在本模块承担收信或对话写回。
 - VoceChat **0.5.41** 本地图严格三步，所有请求使用同一次调用的绑定：
   1. `POST /api/bot/file/prepare`，JSON `{content_type, filename}` 获取 `file_id`。
   2. `POST /api/bot/file/upload`，`multipart/form-data` 字段 `file_id`、`chunk_data`、`chunk_is_last="true"`，获取上传返回路径。
   3. `POST /api/bot/send_to_user/{uid}`，`uid` 来自该次绑定的 `target_id`；头 `Content-Type: vocechat/file`，请求体为上传返回的路径 JSON。前一步失败则不继续，以失败结果返回调用方，不冒报投递成功。
-- 通道探测用最新角色绑定，`health_check` 默认不发消息；只有调试接口显式 `send_handshake=True` 才调用 `send_test_handshake`。控制台聚合返回 `ok/latency_ms/detail_zh`；使用中文诊断且不带原密钥。配额/勿扰、跳过记录、演练和助手上下文写回属 M5/M7，不由适配器自行决定。
+- 通道探测由控制台按原始数组零基 `binding_index` 选最新启用绑定；省略时优先启用主绑定，否则取首个启用绑定；无可用项、显式越界或停用均为 `400 INVALID_BINDING_INDEX`。`health_check` 默认不发消息；只有显式 `send_handshake=true` 才调用 `send_test_handshake`。连接、鉴权或握手失败由控制台回 HTTP 200 `{ok:false, latency_ms, detail_zh}`，未发请求耗时为 0；中文诊断不带密钥。配额、勿扰、跳过记录、演练和对话回写属 M5/M7。
 
 ## 5. 完成定义与验收标准（DoD）
 
-- [ ] Mock 不同 Bot/目标的并发文字、图片和探测，断言共享 HTTP 池且鉴权、目标正确；热改 Key 立即生效，不残留旧 key；测试默认地址及覆盖地址，不误用入站端口。
-- [ ] 断言三步请求顺序、路径、字段、multipart、最后一段标记、最终 `Content-Type`、目标与路径 JSON；模拟中途错误，后续不发送，日志不泄露凭据。
-- [ ] 分别验证通道探测、可选握手、失败与诊断字段；调试关闭或未显式开启握手时不主动发信。离线用 Mock，不接触真实 Bot/凭据。
+- [ ] Mock 多 Bot 并发文本、图片与探测，共用 HTTP 池而请求鉴权与收件人隔离；热改密钥下次生效，默认/覆盖发信地址不误用入站端口。验证 `close()`、重复停机、部分初始化及自有/借用会话，只关闭自有连接池一次。
+- [ ] 断言三步传图的顺序、字段、multipart、最后一段标记、最终 `Content-Type` 和目标路径 JSON；模拟中途失败，后续不发送且日志脱敏。
+- [ ] 以调用方替身验证显式索引优先、启用合格主绑定/首个合格绑定、显式无效不改投；分段、配图、回写同目标，透传不含密钥，索引或目标变化时跳过。
+- [ ] 验证探测最新绑定、探测主绑定与下标默认规则、可选握手、400 输入拒绝、HTTP 200 失败 DTO；关闭调试或未显式开启握手时不主动发信。仅用离线 Mock，不接触真实 Bot/凭据。
 - [ ] 按 CPU 和可用内存动态调整验证并发，保持峰值内存 **<90%**。当前用已有测试和离线命令/脚本逐项留证，是否将 `tests/test_m*.py` 入库由用户明确确认。
 
 ## 6. GitHub 分派与 PR 规范

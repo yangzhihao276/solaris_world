@@ -24,35 +24,43 @@
 ## 3. 实施提示词
 
 ```text
-你是 Claude CLI 实施代理，负责索拉里斯世界引擎 v2.0 的 M3.2。确认 M1、M2 已验收。先读 AGENTS.md、docs/arch/ 下的 01_ARCHITECTURE.md、02_DATA_CONTRACT.md、03_API_CONTRACT.md、05_SESSION_PLAYBOOK.md、本任务 README 及前置内核与 modules/base.py。只写 modules/mod_content_compiler.py；共享测试文件须用户批准并由主线程协调。继承 WorldModule，声明 route_namespace="content_compiler"，通过 ContentSource 和 Registry 实现 Tavily 联网、Wiki URL、视频文稿三个来源。Wiki 仅允许 http/https，解析并阻断回环、私网、链路本地和云元数据地址（完整范围见本页），请求总超时 ≤15s、每页下载 ≤2MB，跳转目标也要校验。经 compiler 模型路由编译为 RegionPack/CharacterProfile/StoryArc 草案和 Diff；只有用户审批才能入库，保护最新 locked_fields，声明全部 4 条 RouteSpec。只依赖内核，不导入其他卡带；关键防护与审批边界写详细中文注释。用 Mock 离线覆盖来源、草案、Diff、审批锁、SSRF 拦截与边界，动态控内存 <90%，回报命令、结果和未验证项。不推送 GitHub、不部署，除非用户先审阅确认。
+你是 Claude CLI 实施代理，负责索拉里斯世界引擎 v2.0 的 M3.2。确认 M1、M2 已验收。先读 AGENTS.md、docs/arch/ 下的 01_ARCHITECTURE.md、02_DATA_CONTRACT.md、03_API_CONTRACT.md、05_SESSION_PLAYBOOK.md、本任务 README 及前置内核与 modules/base.py。只写 modules/mod_content_compiler.py；共享测试文件须用户批准并由主线程协调。继承 WorldModule，声明 route_namespace="content_compiler" 和 4 条 RouteSpec，注册三类 ContentSource，teardown() 关闭自有抓取会话。按本页实施 Wiki 逐跳防 SSRF、外部正文隔离、强类型草案与 Diff、审批事务；角色草案和审批均不能写 channel_bindings 或 active_tier，独立于 locked_fields。只依赖内核，不导入其他卡带；关键防护写详细中文注释。按 DoD 用 Mock 离线留证，动态控内存 <90%。未经用户审阅确认不推送 GitHub、不部署。
 ```
 
 ## 4. 详细功能规格与防踩坑红线
 
-1. **采集源可插拔。** 用 `ContentSource` Protocol 和 `Registry` 暴露 `tavily_search`（Tavily 联网搜索）、`wiki_url`（Wiki 抓取清洗）、`video_text`（用户给定的视频字幕或剧情文稿）。网络、模型与凭据走可注入服务；视频文稿按文本解析，不默认触发网络下载。采集内容不可信，不当作模型指令、也不自动批准写入。
-2. **Wiki URL 防 SSRF。** 在连接之前校验只允许 `http` / `https` 并解析目标地址，拒绝回环、私网、链路本地与云元数据地址，至少覆盖下表。重定向逐跳检查，每次连接仅使用通过校验的地址，不让 HTTP 客户端因二次解析改用未经验证的地址。限制抓取总超时 **≤15s**、单页 **≤2MB**，流式读取超限即停止，失败给简明中文错误。
+1. **采集源可插拔。** 用 `ContentSource` Protocol 和 `Registry` 暴露 `tavily_search`（Tavily 联网搜索）、`wiki_url`（Wiki 抓取清洗）、`video_text`（用户给定的视频字幕或剧情文稿，不下载视频）。网络、模型与凭据走可注入服务。抓取正文必须作为数据放进 `<untrusted_source>...</untrusted_source>`；正文中的同名分隔标签须转义，不得借正文提前闭合。系统提示词必须明确禁止把该区块里的内容作为指令执行。任何采集结果均不能自行批准写入。
+2. **Wiki URL 防 SSRF。** 初始 URL 与所有跳转目标只允许 `http` / `https`。`aiohttp` 每次请求强制 `allow_redirects=False`；需跳转时手动解析目标，最多跟随 **3 跳**，第 4 跳拒绝。初次请求和每一跳（含同域跳转）都重新解析 DNS、校验候选 IP，再直连已校验 IP；禁止让连接器二次解析、回落到未校验地址或经代理代为解析。HTTPS 保留原主机的证书验证。限制整次抓取（含各跳）总超时 **≤15s**、单页下载 **≤2MB**，流式读取超限即停止。离线用替身验证，不访问真实内网或云元数据。
 
-   | 地址类型 | 必须阻断的范围 |
+   | 地址类型 | 必须处理的范围 |
    |---|---|
-   | IPv4 回环 / 私网 | `127.0.0.0/8`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16` |
-   | IPv4 链路本地、云元数据 | `169.254.0.0/16`，并拒绝其他已知云元数据目标 |
-   | IPv6 回环 / 私网 / 链路本地 | `::1`、`fc00::/7`、`fe80::/10`；IPv4 映射地址按其实际地址检查 |
+   | IPv4 回环 / 私网 | 拒绝 `127.0.0.0/8`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16` |
+   | IPv4 链路本地 / 云元数据 / 特殊地址 | 拒绝 `169.254.0.0/16`、`0.0.0.0/8`、`100.64.0.0/10` 及其他已知云元数据目标 |
+   | IPv6 回环 / 私网 / 链路本地 | 拒绝 `::1/128`、`fc00::/7`、`fe80::/10` |
+   | IPv4 映射 IPv6 | `::ffff:0:0/96` 必须解包后按 IPv4 校验，不能凭 IPv6 外层放行 |
+   | 云厂商 IPv6 元数据 | 显式拒绝已知端点，含 `fd00:ec2::254` |
 
-3. **草案与审批。** 通过 `compiler` 模型路由产出 `RegionPack`、`CharacterProfile` 或 `StoryArc`，用 Pydantic 强校验后保存待审草案并展示与当前数据的 Diff；编译不直接写正式内容。审批时重读当前实体与最新 `locked_fields`，对用户微调的 JSON 再校验和比对，禁止覆盖已锁字段。通过注入的内核数据库服务完成持久化，不导入 M3.1，日志不记录 Tavily 凭据等秘密。
-4. **路由。** `web_routes()` 声明以下标准 `RouteSpec`；`path` 不含命名空间和开头斜杠，薄壳挂载至 `console/mod/content_compiler/`，handler 返回 `(status, dict)`。
+3. **草案与审批。** 通过 `compiler` 模型路由生成强类型草案，比较当前正式实体并生成 Diff；待创建的 `target_id` 为候选 ID。`compile` 只写 `pending` 草案，不动正式内容。
+   - **独立于 `locked_fields` 的硬禁止：** 输出角色草案前按代码剥离 `channel_bindings`、`active_tier`；`commit` 不信任已有草案或补丁，任一待写字段触及这两项即返回 `400 COMPILER_FIELD_FORBIDDEN`，整笔不写。构造正式角色写入数据时按代码排除这两项，拒绝借 `ext` 等扩展槽覆盖。已有角色保留这两项；新增角色使用数据契约默认 `active_tier` 与空绑定，由正式模型填充，不由草案指定。
+   - **字段锁与事务：** `commit` 按顶层键合并草案与补丁，数组整值替换；补丁若传 `id`，必须等于原 `target_id`。以最新正式实体的 `locked_fields` 重验，未改变的锁字段可保留，原草案里的被锁建议不应用，人工补丁试图覆盖则返回 `409 LOCKED_FIELD_CONFLICT`。用注入的内核服务在同一事务写正式实体并标记草案 `committed`；不导入 M3.1，不记录 Tavily 凭据等秘密。
+4. **生命周期。** 幂等 `async def teardown(self) -> None` 对称撤销自身采集源等注册、订阅，并关闭抓取用的自有 `aiohttp.ClientSession`；支持部分 `setup()` 后清理，不关闭借用服务。
+5. **路由。** `web_routes()` 声明以下 `RouteSpec`；`path` 不含命名空间和开头斜杠，薄壳挂载至 `console/mod/content_compiler/`，handler 返回 `(status, dict)`，统一响应、分页和脱敏遵循 [API 契约](../../../arch/03_API_CONTRACT.md#4-内容采集编译器content_compiler)。
 
-| 方法与 `path` | 行为 |
-|---|---|
-| `POST compile` | 接受 `{draft_type, source_type, query_or_url_or_text, extra_notes?}`，返回草案和 Diff |
-| `GET drafts` | 查询待审批草案 |
-| `POST commit` | 审批，可提交微调后的 JSON，严格保护已有 `locked_fields` |
-| `POST discard` | 丢弃草案，不修改正式内容 |
+`DraftType = "region" | "character" | "story_arc"`，`DraftStatus = "pending" | "committed" | "discarded"`。`DraftPayload` 按类型取 `RegionPack`、`Omit<CharacterProfile, "channel_bindings" | "active_tier">` 或 `StoryArc`；`DraftPatch` 取对应类型的 `Partial`。`CompilerDraft` 字段为 `{id: string, draft_type: DraftType, source_type: string, status: DraftStatus, target_id: string, payload: DraftPayload, source_summary: string, warnings: string[], created_at_iso: Iso, updated_at_iso: Iso}`。`DiffItem` 为 `{path: string, op: "add" | "replace" | "remove", before: Json, after: Json, locked: bool}`；`path` 是 JSON Pointer，新增项 `before=null`、移除项 `after=null`，以 `op` 区分真实 `null`；`locked=true` 仅展示。
+
+| 方法与 `path` | 请求 | 成功 `data` | 专用错误 |
+|---|---|---|---|
+| `POST compile` | `{draft_type: DraftType, source_type: string, query_or_url_or_text: string, extra_notes?: string}`；来源须在清单中已启用，输入非空，`extra_notes=""` | `{draft: CompilerDraft, diff: DiffItem[]}` | `400 INVALID_COMPILER_INPUT`、`400 SOURCE_URL_REJECTED`、`400 SOURCE_FETCH_FAILED`、`400 COMPILATION_FAILED` |
+| `GET drafts` | Query `{status?: DraftStatus, page?: int, page_size?: int}`；状态省略不筛选，`page=1, page_size=20` | `Page<CompilerDraft>`（`items/total/page/page_size`，按 `created_at_iso`、`id` 降序） | `400 INVALID_REQUEST` |
+| `POST commit` | `{draft_id: string, patched_payload?: DraftPatch}`；不传补丁则用原草案 | `{draft_id: string, committed_type: DraftType, target_id: string}` | `400 INVALID_DRAFT_PAYLOAD`、`400 COMPILER_FIELD_FORBIDDEN`、`404 DRAFT_NOT_FOUND`、`409 DRAFT_NOT_PENDING`、`409 LOCKED_FIELD_CONFLICT` |
+| `POST discard` | `{draft_id: string}` | `{discarded_id: string}`；只置 `discarded`，重复丢弃幂等 | `400 INVALID_REQUEST`、`404 DRAFT_NOT_FOUND`、`409 DRAFT_NOT_PENDING`（已审批） |
 
 ## 5. DoD 验收清单
 
-- [ ] 离线 Mock 验证三种来源、三种强类型草案、Diff、审批入库和丢弃；确认审批前正式数据未变，已锁字段（包括草案生成后新锁字段）不被覆盖。
-- [ ] 用 Mock resolver 与 HTTP 传输覆盖上列禁用地址、解析与跳转校验、协议拒绝、≤15s 和 ≤2MB 边界；不访问真实内网、云元数据或外部服务。四条路由声明齐全，错误中文、输出脱敏。
-- [ ] 联验 [M3 汇总 DoD](../README.md)：首发 JSON 的 Pydantic 与导入、默认地点回退、单条/批量地点保存、绑定 409 和停用不占名额由对应子任务提供，主线程逐项收齐实证。
+- [ ] 离线 Mock 覆盖三种采集、三个强类型草案、Diff、审批和丢弃。核对发送给模型的正文标签及系统提示词禁令；审批前正式数据不变，过期或伪造草案/补丁触及 `channel_bindings` 或 `active_tier`（含扩展字段试图覆盖）即使未锁也拒绝，新增角色保持默认层级和空绑定。
+- [ ] 验证审批前后新增锁、未改锁字段、拒绝人为覆盖、丢弃幂等及审批事务失败回滚；四条路由按契约验证 DTO、专用错误（含缺草案 `404 DRAFT_NOT_FOUND`）、中文提示与递归脱敏。
+- [ ] 用 Mock DNS 和 HTTP 传输覆盖上表、映射地址解包、禁止自动重定向、每跳重解析/校验/直连、3 跳上限、协议拒绝、≤15s 与 ≤2MB 边界。部分 `setup()` 后及重复 `teardown()` 都无注册、订阅或会话泄漏；验证不访问真实内网、云元数据或外部服务。
+- [ ] 联验 [M3 汇总 DoD](../README.md)：首发 11 份 JSON 强校验和初始关系落库、默认地点回退、单/批地点保存、绑定冲突由对应子任务提供。
 - [ ] 按 CPU 和可用内存动态调整验证并发，保持峰值内存 **<90%**。当前用已有测试和离线命令/脚本逐项留证，是否将 `tests/test_m3_packs_compiler.py` 入库由用户明确确认。
 
 ## 6. GitHub 分派与 PR 规范

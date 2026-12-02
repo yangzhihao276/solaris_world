@@ -16,7 +16,7 @@
   2. **卡带（`modules/`）**：每一个业务功能都是独立卡带（例如“世界导演”“主动发消息”“NAI 生图”“Wiki 内容编译器”）。卡带之间**互不认识、互不直接调用**，只通过主机的「事件总线」发广播、接广播！
      - 哪怕某张新卡带出错，主机也会自动隔离异常，**绝不拖垮整个世界运转**；
      - 以后你要加 **「角色朋友圈」「多角色群聊」「送礼背包」「TTS 语音消息」**，只需新写 1 张卡带放进 `modules/`，**旧代码一行不用改**！
-  3. **世界包（`world_packs/`）**：《鸣潮》的地图（首发今州 + 黑海岸）、角色（首发调月莉音 + 今州五女：今汐、长离、散华、秧秧、吟霖）、暗线、玩家身份全是纯 JSON 数据包，随《鸣潮》版本更新无限扩充，零改代码。
+  3. **世界包（`world_packs/`）**：《鸣潮》的地图（首发今州 + 黑海岸）、角色（首发调月莉音 + 今州五女：今汐、长离、散华、秧秧、吟霖）、初始关系、暗线和玩家身份共 **11 份首发 JSON 数据包**，随《鸣潮》版本更新无限扩充，零改代码。
   4. **前端控制台壳（`views/world_console/`）**：《鸣潮》盘古终端风格外壳 + 动态面板注册机制。每张卡带只要在后端声明“我带一个菜单页 + 几个中文设置项”，前端控制台**自动长出对应标签页和设置项**，无需硬改前端框架！
 
 ---
@@ -40,7 +40,7 @@
 │  [首发 6 张核心卡带]                                                        │
 │  ├─ mod_world_packs       内容包加载/校验/字段锁/导出                        │
 │  ├─ mod_director          3步深度推演(定场→微型剧场→结算) / 暗线 / 每日日记  │
-│  ├─ mod_chat_bridge       聊天状态卡注入(on_llm_request) + 闲置对话反哺      │
+│  ├─ mod_chat_bridge       聊天状态卡注入(PromptInterceptor) + 闲置反哺      │
 │  ├─ mod_proactive         主动联系限频/防打扰防连坐/拟真分段发送/触发配图    │
 │  ├─ mod_visual_nai        Danbooru 322条库只读查词 + NAI 5 生图介质适配器    │
 │  └─ mod_content_compiler  Tavily联网 / Wiki链接(防SSRF) / 视频文稿 → 草案   │
@@ -57,7 +57,7 @@
 │  Layer 1 · 极简微内核 (kernel/ — 职责单一清晰，具体行数由实现自主优化)       │
 │  ├─ kernel/contracts.py       12事件常量与载荷模型、内置推荐常量、Protocol   │
 │  ├─ kernel/event_bus.py       异步事件总线(强校验/优先级/单卡带异常隔离)     │
-│  ├─ kernel/registry.py        五大统一插槽注册表(模组/通道/媒体/采集源/面板) │
+│  ├─ kernel/registry.py        六类注册插槽（含 PromptInterceptor，见第三节） │
 │  ├─ kernel/logger.py          结构化滚动日志(5MB×5)+内存环+全链路脱敏+排障包 │
 │  ├─ kernel/assets.py          安全本地素材托管(Base64解码5MB+文件头防穿越)   │
 │  ├─ kernel/console_service.py 控制台主干/调试接口聚合与统一 403 调试门禁     │
@@ -75,32 +75,39 @@
 
 ---
 
-## 三、五大「防锁死」可扩展插槽（核心亮点）
+## 三、六类核心注册插槽与事件总线
 
-为了让以后加任何功能都像“插 USB”一样顺滑，微内核内置 **5 个标准插槽（Protocol 接口）**：
+`kernel/registry.py` 管理 **6 类能力注册插槽**；`EventBus` 是独立的异步通知总线，不计入注册插槽，也不收集订阅者返回值。
 
 | 插槽名称（中英文） | 首发内置实现 | 以后想拓展时怎么做（零改内核） |
 |---|---|---|
-| **1. 异步事件总线** (`EventBus`) | 广播 12 个标准生命周期事件（见下文） | 新功能只需 `@bus.on("事件名")` 订阅即可挂钩世界运行，互不干扰 |
-| **2. 通信通道插槽** (`ChannelAdapter`) | `vocechat_dm`（**无状态适配器**：按类型注册 1 个共享本机发信连接池，每次发送显式传入当前角色的 `ChannelBinding`，绝不缓存单角色密钥，支持任意数量主角色热更新零串号） | 以后加 `vocechat_group`（多角色群聊）、`onebot_qq`（QQ），写 1 个无状态适配器注册即可 |
-| **3. 媒体生成插槽** (`MediaProvider`) | `nai_image`（只读查 Danbooru 322 条库 + 调 NAI 5 生图） | 以后加 `tts_voice`（语音条）、`comfyui`、`gemini_image`，插卡即用 |
-| **4. 内容采集源插槽** (`ContentSource`) | `tavily_search`（联网搜索）、`wiki_url`（Wiki 抓取，内置防 SSRF 校验）、`video_text`（视频文稿） | 以后加 B站字幕直抓、本地 PDF/TXT 导入，插卡即用 |
-| **5. 声明式面板与设置插槽** (`UIManifest` + `SettingsRegistry`) | 首发 5 大面板与全自由设置中心 | 新卡带声明自己的面板 JS 路径、中文设置项、模型用途槽位 → 前端自动长出来！ |
+| **1. 模组插槽** (`WorldModule`) | 首发 6 张卡带，统一挂载与卸载 | 新卡带声明生命周期、路由、设置与依赖的内核能力 |
+| **2. Prompt 拦截器插槽** (`PromptInterceptor`) | `mod_chat_bridge` 按角色注入人设和隔离记忆 | 注册独立拦截器，按优先级接收并返回系统 Prompt |
+| **3. 通信通道插槽** (`ChannelAdapter`) | `vocechat_dm`（**无状态适配器**：按类型注册 1 个共享本机发信连接池，每次发送显式传入 `ChannelBinding`，不缓存单角色密钥） | 以后加 `vocechat_group`（多角色群聊）、`onebot_qq`（QQ），写 1 个无状态适配器注册即可 |
+| **4. 媒体生成插槽** (`MediaProvider`) | `nai_image`（只读查 Danbooru 322 条库 + 调 NAI 5 生图） | 以后加 `tts_voice`（语音条）、`comfyui`、`gemini_image`，插卡即用 |
+| **5. 内容采集源插槽** (`ContentSource`) | `tavily_search`（联网搜索）、`wiki_url`（Wiki 抓取，内置防 SSRF 校验）、`video_text`（视频文稿） | 以后加 B站字幕直抓、本地 PDF/TXT 导入，插卡即用 |
+| **6. 声明式前端面板插槽** (`UIManifest` + `SettingsRegistry`) | 首发 5 大面板与设置中心 | 卡带声明面板 JS 路径、中文设置项、模型用途槽位，由前端按清单自动渲染 |
 
-### 标准事件总线生命周期清单（卡带协作的唯一语言）
+### Prompt 拦截器与 AstrBot 请求钩子
+
+`kernel/registry.py` 定义 `PromptInterceptContext`（`character_id`、`session_umo`、`persona_mode`、`is_face_to_face`、`location_id`、`trace_id`）与 `PromptInterceptor` Protocol（`id: str`、`priority: int`、`async def intercept_system_prompt(self, ctx: PromptInterceptContext, system_prompt: str) -> str`），提供 `register_prompt_interceptor()`、`unregister_prompt_interceptor()`、`get_prompt_interceptors()`；按 `priority` 从大到小执行，同优先级按注册顺序。
+
+`main.py` 的 `on_llm_request` 命中启用绑定后构造上下文，依次用每个拦截器的返回值改写 `req.system_prompt`。单个拦截器异常时记脱敏 `ERROR`、保留上一阶段 Prompt，并继续执行后续拦截器，不中断聊天。链路执行完毕后才发布 `chat.before_llm`。薄壳不直接导入聊天卡带，也不拼装私密记忆；`mod_chat_bridge` 在 `setup()` 注册拦截器，在 `teardown()` 注销。
+
+### 标准事件总线生命周期清单（卡带间协作的唯一语言）
 
 > 所有事件的完整必填/可选字段与类型定义统一以 [02_DATA_CONTRACT.md](./02_DATA_CONTRACT.md) 第五节为准。
 
 - `world.booted` — 世界初始化完成
-- `world.tick.before` — 一次心跳开始前（可供扩展卡带注入特殊状态/节日/天气）
+- `world.tick.before` — 一次心跳开始前的**纯通知**，不读取订阅者返回值，不通过事件回填节日、天气或其他状态补丁
 - `world.scene.framed` — 导演定好场景与参与角色
 - `world.scene.played` — 后台微型剧场（4～6 轮对演）生成完毕
 - `world.event.committed` — 事件与状态变动已落盘（朋友圈/统计/成就等扩展卡带可在此订阅）
-- `world.proactive.requested` — 导演建议指定角色主动联系玩家（必填 6 项：`character_id`、`event_id`、`reason`、`urgency`、`dry_run`、`trace_id`，可选 `suggest_image`、`image_scene_hint`；仅筛选有启用通道且非休眠角色，由 `mod_proactive` 按现实时间校核全局日上限与按角色独立冷却/未回复）
-- `world.media.requested` — 请求为某次主动联系或事件生成配图/语音（由 `mod_proactive` 在主动文字发送成功后按需触发，或由未来扩展卡带触发；由 `mod_visual_nai` 订阅并执行出图、发送与上下文锚点回写）
+- `world.proactive.requested` — 导演建议指定角色主动联系玩家（仅筛选有启用通道且非休眠角色；`mod_proactive` 按现实时间校核日上限、角色冷却与未回复次数，并按 `target_binding_index` 或主绑定规则选定目标）
+- `world.media.requested` — 请求为某次主动联系或事件生成配图/语音；主动文字实际送达后按需触发，携带本次已锁定的目标绑定标识，不带密钥。`mod_visual_nai` 只能使用同一绑定发图，绑定失效时记录并跳过，不改投其他会话
 - `world.day.ended` — 世界内一天结束（触发 L2 公开日结压缩、主角色私密日记生成与每日自动快照；倍速单次心跳跨多日时合并仅触发 1 次）
-- `chat.before_llm` — 玩家发消息给角色、准备调用主力模型前（由 `mod_chat_bridge` 注入隔离记忆与状态卡；**同时由 `mod_proactive` 订阅，用于在玩家发言后自动清零该角色的「连续未回复计数」防误禁言**）
-- `chat.idle_summary` — 玩家与角色聊完一段并闲置（默认 10 分钟无新消息，可配置）后触发，提取完整问答中的约定/情绪反哺世界
+- `chat.before_llm` — Prompt 拦截链执行完毕后的**纯通知**；只含角色、会话、人设模式、面对面标记、地点与 Trace，不含 Prompt 或私密记忆。主要订阅者 `mod_proactive` 清零该角色连续未回复计数，并刷新玩家活跃时间以退出低功耗巡航
+- `chat.idle_summary` — 玩家与角色聊完一段并闲置（默认 10 分钟，可配置）后触发；仅从水位线之后的有效增量问答中提取约定、情绪等变化
 - `character.moved` / `relation.changed` — 角色移动或关系数值/阶段变化（统一由 `kernel/database.py` 原子落盘后单点广播，不漏发也不重发）
 
 ---
@@ -111,37 +118,38 @@
 astrbot_plugin_solaris_world/
 ├── metadata.yaml                  # AstrBot v4 插件名片（含 display_name / desc / views 对象列表，见第六节）
 ├── _conf_schema.json              # 极简中文启动配置（仅 4 项：启用总开关、VoceChat本机地址、Danbooru缓存路径、自动启动心跳）
-├── main.py                        # [M7] 清晰薄壳入口：装内核 → 挂载卡带与服务 → 对接 AstrBot
+├── main.py                        # [M7] 薄壳：装配内核和卡带、对接 AstrBot、顺序拦截 Prompt、优雅停机
 │
 ├── kernel/                        # [M1+M2] 极简微内核（稳定底座）
 │   ├── __init__.py
 │   ├── models.py                  # Layer 0：开放式 Pydantic v2 契约（含 ext 扩展槽）
-│   ├── contracts.py               # 跨会话铁契约：12 事件常量与载荷模型、内置推荐常量、RouteSpec 与三大 Protocol
+│   ├── contracts.py               # 跨会话铁契约：12 事件常量与载荷模型、内置推荐常量、RouteSpec 与通用 Protocol
 │   ├── event_bus.py               # 异步事件总线（Pydantic 强校验 + 优先级 + 异常隔离 + Trace）
-│   ├── registry.py                # 五大插槽统一注册表（含动态设置与前端 Manifest）
+│   ├── registry.py                # 六类插槽（含 PromptInterceptContext / PromptInterceptor、设置与 Manifest）
 │   ├── logger.py                  # 结构化滚动日志（JSONL 5MB×5 + 内存环 + 全链路脱敏 + 排障导出）
 │   ├── assets.py                  # 安全本地素材托管（Base64 解码≤5MB、png/jpg/jpeg/webp 文件头校验、防路径穿越）
 │   ├── console_service.py         # 控制台主干与调试接口业务聚合 + 统一 403 debug_mode 门禁
 │   ├── migrations/
 │   │   └── 001_init.sql           # SQLite WAL 建表 + 复合索引 + module_kv 通用扩展表
-│   ├── database.py                # 异步 SQLite + 单事务原子迁移 + 唯一原子写入 + 16 表精准安全快照
+│   ├── database.py                # sqlite3 方案 A + 手动事务 + 精准读档：16 张核心／扩展表 + 1 张迁移表（schema_migrations 只保留、不回滚） / zlib 压缩快照
 │   ├── clock.py                   # 双时钟引擎（现实墙钟/游戏世界日）+ 停机防追赶风暴 + 天气/无音区状态机
-│   ├── llm_router.py              # 动态用途多模型路由 + </thinking>剥离 + JSON 强校验重试（不做业务限幅）
+│   ├── llm_router.py              # 动态模型路由 + </thinking>剥离 + JSON 校验重试 + 超时与用量统计
 │   └── channels/
-│       ├── base.py                # ChannelAdapter 抽象接口（含连通性测试）
+│       ├── base.py                # ChannelAdapter 抽象接口（含连通性测试与 close）
 │       └── vocechat_dm.py         # VoceChat 本机发信通道（共享连接池 + 三步传图）
 │
 ├── modules/                       # [M3~M5] 可插拔功能卡带（互不 import）
-│   ├── base.py                    # WorldModule 基类（route_namespace / setup / register_routes / web_routes / settings_schema）
+│   ├── base.py                    # WorldModule 基类（setup / teardown / route_namespace / register_routes / web_routes / settings_schema）
 │   ├── mod_world_packs.py         # 内容包热加载、校验、locked_fields 人工锁、默认地点回退兜底、导入导出
 │   ├── mod_content_compiler.py    # 联网/Wiki(防SSRF)/视频文稿 → 草案 + Diff 审批入库
 │   ├── mod_director.py            # 3步推演导演、后台微型剧场、三级记忆金字塔、暗线、私密日记、序幕、空投
-│   ├── mod_chat_bridge.py         # on_llm_request 状态卡注入(兼容长期记忆插件) + 闲置对话反哺待办/情绪
+│   ├── mod_chat_bridge.py         # PromptInterceptor 注入状态卡 + 按增量水位线反哺待办/情绪
 │   ├── mod_proactive.py           # 主动聊天限频、未回复清零、拟真分段发送、写回上下文、按需触发配图与记录查询
 │   └── mod_visual_nai.py          # 只读查 Danbooru 322 条库 + NAI 5 生图介质适配器与生图记录查询
 │
-├── world_packs/                   # [纯 JSON 世界内容包，零代码随游戏更新]
+├── world_packs/                   # [首发 11 份纯 JSON 世界内容包，零代码随游戏更新]
 │   ├── player.json                # 玩家自定义身份（待定，占位模板）
+│   ├── relations.json             # 初始角色对玩家关系与 NPC 有向互评
 │   ├── regions/
 │   │   ├── jinzhou.json           # 瑝珑 · 今州（精品大区 1）
 │   │   └── black_shores.json      # 黑海岸（精品大区 2）
@@ -183,27 +191,33 @@ astrbot_plugin_solaris_world/
    - 地图：**瑝珑·今州** + **黑海岸**（经中枢信标联通，后续版本新大区零代码导入）；
    - 首位主角色：**调月莉音**（《蔚蓝档案》异界来客，因空间/频率异常穿越到今州；光环为 **A 若隐若现型**；初始关系 **初识**；性格贴合原作高冷克制 + 笨拙温柔，随 5 档关系阶段逐步解锁更亲密/专属互动风格）；
    - 首发今州常驻配角：**今汐、长离、散华、秧秧、吟霖**；
-   - 序幕（Chapter 0）：VoceChat 手机聊天世界观化为索拉里斯「终端加密频段」，莉音发出第一条克制试探的加密讯息破冰。
+   - **11 份首发世界包**：1 份玩家、2 个大区、6 名角色、1 份序幕暗线、1 份初始关系。`world_packs/relations.json` 采用 `{"schema_version": "2.0", "items": [RelationEdge, ...]}`，至少包含 `rio → player`、`jinhsi ↔ changli`、`jinhsi ↔ sanhua`、`yangyang ↔ jinhsi/sanhua/changli`、`sanhua → rio`（察觉异界微弱异常频率）及 `yinlin → jinhsi/changli`。双向互评拆成两条有向边；首次导入在事务中写入，重导对 `(source_id, target_id)` 用 `INSERT OR IGNORE`，不覆盖动态关系；
+   - 序幕（Chapter 0）：莉音通过「终端加密频段」发出第一条试探讯息。`WorldState.prologue_completed` 表示**序幕事件已在数据库原子结算**，与通道送达无关；结算与标记同事务，提交后才尝试发送。发送失败仍保留标记并写日志，不重复衍生事件；只有调试模式允许重置重演。
 2. **与现有插件安全隔离与互补**：
    - 为调月莉音在 VoceChat 后台建立独立 Bot 账号（支持用户自行创建，或经确认部署主机 A 时由开发助手代建；拥有独立头像与私聊会话），与原有 Bot 及 QQ **零串扰**；
-   - 主动发消息（以及主动配图）同步写回 AstrBot 对话上下文，回复不失忆；
-   - 与 `astrbot_plugin_livingmemory`（长期记忆插件）分工互补：`persona_mode="takeover"`（全权接管人设）采用「**前置注入角色完整人设与状态卡 + 保留其他插件追加的记忆区块**」，绝不粗暴清空 `req.system_prompt` 误伤长期记忆（同时建议用户在 AstrBot 后台为独立角色会话配极简空白默认人格）；
+   - 保存或启用 `channel_bindings` 时，事务内检查同角色数组内非空会话键重复及跨角色启用绑定冲突，两者均返回 `409 SESSION_BINDING_CONFLICT`；停用项不占跨角色名额。每角色最多启用一个 `is_primary=True` 主绑定。发送时显式 `target_binding_index` 优先，否则选启用且可发送的主绑定，无合格主绑定则按数组顺序选首个合格绑定；本次分段文字、配图与回写须锁定同一目标；
+   - 与 `astrbot_plugin_livingmemory`（长期记忆插件）共存：`persona_mode="takeover"` 前置完整角色人设与状态卡，在注入块**首尾**均明确「忽略宿主默认通用助手人设，严格扮演当前角色；保留并参考下文长期记忆插件追加的历史事实」，保留原 Prompt 及其他插件追加的区块，不清空 `req.system_prompt`；`append` 只追加状态卡；
    - 只读复用 `astrbot_plugin_danbooru_lookup`（Danbooru 角色标签查询助手）的 `cache.json`（322 条库，按相对插件目录自动推导路径且支持配置项 `danbooru_cache_path` 覆盖，严禁写回）与 `astrbot_plugin_nai_image`（NAI 生图插件）。
 3. **三级记忆金字塔、双时钟与沉浸联动**：
    - **三级记忆金字塔（口径唯一）**：
      - **L1 短期记忆**：世界导演推演读**近 8 条**全局事件（视野完整）；单角色私聊注入该角色亲历的**近 6 条**事件 + 同大区公开大事件；
      - **L2 中期记忆**：**近 7 天公开日结**（严禁混入任何角色私密日记）+ **仅该角色本人近 3 篇私密日记**；
-     - **L3 长期记忆**：永久里程碑（按角色亲历或 `is_public=True` 过滤）。
-   - **双时钟与停机防风暴**：勿扰时段、每日主动/发图配额、单角色冷却、后台心跳唤醒间隔全部按**现实墙钟时间**算；日结/私密日记/自动快照按**游戏世界日**算，单次心跳即使跨越多天也只合并生成 1 份；服务器停机重启后平滑对齐当前时间，最多补跑 1 次推演，绝不狂烧模型额度。
-   - **闲置对话反哺**：玩家与角色聊完并闲置（默认 10 分钟无新消息，可在设置中心调；期间发新消息自动重置倒计时）后，从对话管理器读取该会话最近完整多轮问答（含玩家发言与角色回复）发布 `chat.idle_summary`，温和反哺待办、情绪与关系（单次限幅 `[-8, +8]`）。
-   - **防复读机与同大区可达性**：导演定场前注入最近 5 次事件地点与主题做避重提醒；参与者须同大区可达（跨区经 `beacon` 显式移动，或标记 `scene_mode="remote"` 终端远程连线），结算时将事件与角色新坐标同事务原子落盘。
-   - **面对面 vs 远程终端自动感知**：对话注入时自动比对玩家与角色当前位置——同地点呈现「面对面互动氛围」，异地呈现「索拉里斯加密终端远程联络」。
-   - **玩家主权与角色独立立场（轻量 Prompt 铁律）**：导演定场、微型剧场与私聊统一要求——角色拥有自己的立场与边界（可拒绝、协商、有限配合或真诚配合），**后台推演与模型严禁替玩家说话、移动或代签承诺**。
-   - **唯一原子状态写入与 16 表精准安全读档**：关系与角色动态数值统一经 `kernel/database.py` 的原子方法落盘（单点限幅 + 单点事件广播）；时光机读档按 [02_DATA_CONTRACT.md](./02_DATA_CONTRACT.md) 16 表清单只回滚剧情数据，保留运行配置、通道密钥、已上传本地素材路径与已送达记录。
+     - **L3 长期记忆**：永久里程碑按角色亲历或 `is_public=True` 过滤；私聊按时间与相关性选取，默认至多 15 条、约 1500 字符，先达到哪个软预算就停止追加，不删除已落盘的里程碑。
+   - **双时钟与停机防风暴**：勿扰、每日配额、角色冷却、心跳唤醒按**现实墙钟**；日结、私密日记和自动快照按**游戏世界日**，跨多天也只合并生成一轮。重启平滑对齐当前时间，最多补跑 1 次推演。
+   - **成本阀与低功耗巡航**：默认连续 48 现实小时无玩家活动，心跳间隔扩大为原来的 3 倍（有效间隔封顶 1440 分钟）；任意角色私聊（`chat.before_llm`）或显式控制台玩家操作立即刷新 `last_player_activity_at_iso`、恢复原心跳频率（不覆盖暂停模式）。`llm_router` 单步调用默认 60 秒，`mod_director` 一轮推演 180 秒总超时；超时记 `ERROR` 并在 `finally` 释放全局调度锁。`llm_usage_today` 按现实自然日落盘，记录调用次数、输入/输出/总 Token 与用途分项。
+   - **闲置对话反哺**：默认 10 分钟防抖（新消息重置倒计时）；`mod_chat_bridge` 在 `module_kv` 的 `namespace="mod_chat_bridge"`、`key="idle_watermark:{character_id}:{session_umo}"` 持久化 `{"last_message_count": int, "last_message_hash": str, "last_summarized_at_iso": str}`。只抽取其后的完整问答，过滤 `[系统情境：...]` 锚点及对应的角色消息。没有有效玩家新增（如只有寒暄、有效玩家字符不足 8 且无明确约定关键词）时直接推进水位线，不调 LLM；有有效新增则在提取并落盘成功后才推进，失败不推进。读档保留 `module_kv`，默认不重放已消费聊天。
+   - **Step 1 · 定场**：注入最近 5 次事件地点与主题避重，读取角色当前 `short_term_goal`、`aftermath_hook`，感知未完成 `PlayerTodo` 中未来 24 世界小时内临期及已经逾期的约定。参与者须同大区可达（跨区经 `beacon` 显式移动，或用 `scene_mode="remote"` 终端远程连线）。
+   - **Step 2 · 微型剧场**：为每个出场角色单独传入 `character_knowledge_scope`，由该角色 `world_knowledge` 与自身可见 L1/L2/L3 派生；导演全局视角不得变成角色知情权，严禁跨角色泄露秘密与私密日记。角色按自己的立场行动，后台和模型不得替玩家说话、移动或代签承诺；私聊比较玩家与角色位置，区分面对面与终端联络。
+   - **Step 3 · 原子结算**：通过 `kernel/database.py` 的复合入口 `commit_event_with_moves(...)` 一次写入事件、参与者索引、位置、角色状态（含 `short_term_goal`、`aftermath_hook`）和关系变更。列与 JSON 同步，关系限幅与阶段判断集中在数据库；任何一步失败则整笔回滚，提交后才通知。
+   - **精准安全读档**：按 16 张核心／扩展表 + 1 张迁移表（`schema_migrations` 只保留、不回滚）划分读档归属，只回滚剧情，保留 `world_state.schema_version`、运行配置、通道密钥、本地素材路径、已送达记录与已消费聊天水位线；`world_state.ext` 按模组下的 `story`（回滚）与 `runtime`（保留）归类，未分类的旧键保留。读档先验目标（缺失 `404`）、建保护性备份，恢复后若 `player_profile.home_location_id` 悬空则回退至首个有效安全锚点；读档、心跳推演和闲置反哺共用调度互斥，推演中读档返回 `409 TICK_IN_PROGRESS`。字段归属详见 [02_DATA_CONTRACT.md](./02_DATA_CONTRACT.md) 第四节。
 4. **日常纯净模式 vs 开发者调试模式（`debug_mode`）+ 结构化日志排障**：
    - **默认关闭调试模式**：日常控制台纯净沉浸，隐藏测试工具与底层 Trace；若有报错仅在设置中心显示轻微角标提示；
-   - **开启调试模式后**：解锁「开发者调试工具箱」与「实时运行日志台」（筛选、复制报错、导出**全自动密钥脱敏**的排障诊断包）。
+   - **开启调试模式后**：解锁「开发者调试工具箱」与「实时运行日志台」（筛选、复制报错、导出**全自动密钥脱敏**的排障诊断包）；`dry_run` 是纯只读预览，不写库、不自增 `tick_count`、不改 `prologue_completed`、不落快照、不外发消息或图片。
 5. **萌新友好铁律**：所有后台界面、错误提示、配置项、后续会话交流一律用大白话中文，英文插件名/配置项必须附清晰中文说明。
+6. **SQLite 方案 A 与优雅停机**：
+   - **零外部数据库驱动**：标准库 `sqlite3` + `asyncio.Lock` + `asyncio.to_thread`。以 `isolation_level=None` 打开连接，手动执行 `BEGIN IMMEDIATE / COMMIT / ROLLBACK`；迁移 SQL 用 `sqlite3.complete_statement` 识别完整语句后逐条执行，禁止 `executescript()`。`proactive_logs`、`compiler_drafts`、`module_kv`、`snapshots`、`player_profile` 不得对回滚表设 `FOREIGN KEY`，即使开启 `PRAGMA foreign_keys = ON` 也不阻断恢复。快照序列化整份可回滚业务状态，以 `zlib` 压缩至 `payload_blob` 并记录格式/版本，不存冗余调试 Trace。
+   - **生命周期协议**：`WorldModule` 提供 `async def teardown(self) -> None`，负责撤销自身注册、订阅和资源；通道适配器及自建外部客户端提供 `async def close(self) -> None`，只关闭自己拥有的资源，不关闭借用的宿主插件实例。
+   - **`main.py` 的 `async def terminate(self) -> None`**：先置停机标志、阻止新任务，再取消心跳与挂起的闲置任务并限时等待（如 5 秒）；随后按装配逆序 `await mod.teardown()`，等待所有已注册通道适配器与卡带自有 HTTP 客户端完成 `close()`，并关闭本插件持有的其他外部连接；共享 `aiohttp.ClientSession` 仅由拥有方关闭，禁止多方重复关闭，不关闭借用的宿主插件；完成后关闭 SQLite 连接，再刷新并关闭日志句柄。启动半途失败也走同一清理路径；各阶段通过 `try/finally` 保证后续清理，已释放资源幂等跳过，单项失败记录脱敏 `ERROR`。
 
 ---
 
@@ -251,8 +265,9 @@ views:
 - 本地素材上传/读取统一走 **Base64 JSON / `data_url`**（`POST console/assets/upload` + `GET console/assets/get` 传 `{name}`），完整前后端接线代码示例见 [03_API_CONTRACT.md](./03_API_CONTRACT.md) 第一节；目标主机反代已实查配置 `client_max_body_size 100m`，足以覆盖 5MB 图片（Base64 编码后约 6.7MB）上传。
 
 ### 3. 主动消息写回 AstrBot 上下文的正确姿势（防角色错位大坑）
-- **严禁调用 `conversation_mgr.append_message()`**——AstrBot v4 该方法硬编码写为 **`role="user"`**（会把角色主动发的话错写成玩家说的）；
-- 正确做法：先查 `cid = await conversation_mgr.get_curr_conversation_id(umo)`；若为 `None`（例如第 0 幕序幕触发时玩家尚未开过话），先调用 `cid = await conversation_mgr.new_conversation(umo)`；再向 `conversation_store` 写入标准 `assistant` 角色消息（或通过 `add_message_pair` 写入系统情境锚点 + 角色回复对），保证后续对话不失忆、角色不错位。
+- **序幕、主动文字、主动配图一律用 `add_message_pair`**。用本次锁定绑定的 `bound_session_umo` 查询 `cid = await conversation_mgr.get_curr_conversation_id(umo)`；没有会话先 `cid = await conversation_mgr.new_conversation(umo)`。严禁 `conversation_mgr.append_message()`（会误写为 `user`），也不单写 `assistant`；
+- `user` 写轻量系统情境锚点，例如 `[系统情境：索拉里斯加密终端收到来自{character_name}的新联络]`；`assistant` 写合并后的单条完整角色文本。拟真分段（2～3 条短句）若部分成功，仅按原顺序合并已送达片段为一条 `assistant` 并将失败详情记入 `proactive_logs`；全部失败不回写；
+- 配图只有实际发送成功才写入 `[系统情境：{character_name}发来一张现场照片：{scene_brief}]`，并配一条完整的图片说明文本，不回写图片二进制；与文字使用同一锁定绑定，不因发送延迟而改投其他会话。
 
 ### 4. VoceChat（`0.5.41`）三步传图协议
 - 发送本地图片必须严格走 VoceChat `0.5.41` 三步接口：

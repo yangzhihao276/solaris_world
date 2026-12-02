@@ -25,23 +25,26 @@
 ## 3. 实施提示词
 
 ```text
-你是 Claude CLI 实施代理，负责索拉里斯世界引擎 v2.0 的 M4.1。确认 M1、M2 已验收，先读 AGENTS.md、docs/arch/ 下的 01_ARCHITECTURE.md、02_DATA_CONTRACT.md、03_API_CONTRACT.md、05_SESSION_PLAYBOOK.md、本任务 README、前置内核与 modules/base.py。仅写 modules/mod_director.py 的推演核心；与 M4.2 按 01→02 串行，或同一 PR/同一批次合并实施，禁止并发写入。实现全局近 8 条 L1、近 7 天纯公开 L2、永久里程碑 L3，控制在 4k~8k 上下文。Step1 按 70/20/10 默认权重定场，读最近 5 次地点/主题指纹，校验同大区可达、跨区 beacon 显式 planned_moves、remote 不移动。Step2 生成 4~6 轮微型剧场，隔离每位角色知情视角，守住 5 档关系红线、跨世界认知盲区、角色独立立场和玩家主权。Step3 只通过数据库 commit_event_with_moves 和 apply_relation_delta(..., source_module="mod_director") 原子落盘，角色关系按角色→PLAYER_ID；数据库独占移动和关系广播。按契约发布定场、演绎、提交事件，将已结算事件和候选信息交生命周期层决定主动建议；贯穿 run_tick 传入的 trace_id。详细中文注释；不导入同层卡带、不写具体角色 ID 分支。用离线 Mock 和 SQLite 验证，动态控内存 <90%，回报测试实证与给 M4.2 的交接入口。共享测试文件是否入库由用户确认；未经确认不推送、不部署。
+你是 Claude CLI 实施代理，负责索拉里斯世界引擎 v2.0 的 M4.1。确认 M1、M2 已验收；先读 AGENTS.md、docs/arch/ 下的 01_ARCHITECTURE.md、02_DATA_CONTRACT.md、03_API_CONTRACT.md、05_SESSION_PLAYBOOK.md、本任务 README、前置内核与 modules/base.py。仅写 modules/mod_director.py 的推演核心；与 M4.2 按 01→02 串行，或同一批次按序合并实施，禁止并发写入。按本页实现三级记忆、定场读取临期/逾期 pending 待办及角色目标/余波、逐角色知情范围、4~6 轮演绎和单事务复合结算。交接已校验的 planned_moves 到 moves、纯只读预览分支，以及单轮 180s/模型单步 60s 的取消与锁释放契约。沿用 run_tick 的 trace_id，明确数据库广播和导演通知边界。详细中文注释；不导入同层卡带、不写具体角色 ID 分支。用离线 Mock 和 SQLite 按 DoD 留证，动态控内存 <90%；未经用户确认不新增测试文件、不推送、不部署。
 ```
 
 ## 4. 详细功能规格与防踩坑红线
 
 1. **三级记忆（4k～8k 上下文）。** 导演视角的 L1 取全局最近 8 条事件（不是私聊的近 6 条）；L2 只取近 7 天的公开日结，**禁止混入任何角色私密日记**；L3 取永久里程碑，按相关性和预算拼装。导演定场可使用全局信息，但不得原样灌给台词生成：角色只知亲历、允许公开及已获得的信息，L3 对角色也要按亲历或公开过滤。
-2. **Step 1 · 定场。** 常规事件按 70% 日常 / 20% 社交波澜 / 10% 危机选择；序幕和空投走各自入口。注入最近 5 次事件的地点与主题组合防重复指纹。涉及暗线时读取 `StoryArc` 的活跃状态、当前节拍和后续伏笔，不把导演掌握的伏笔泄给不知情的角色。校验 `in_person` 参与者能从当前位置同大区可达；跨区须经过地图 `beacon` 链路并显式写入 `planned_moves`。终端远程联系须标 `scene_mode="remote"`、不提交移动。过滤 `dormant`，未校验的场景不能进入后续步骤。
-3. **Step 2 · 微型剧场。** 通过模型路由生成可回放的 4～6 轮，按 `mini_scene` 契约保留发言者、动作和台词。遵守 `stranger` / `acquaintance` / `trusted` / `close` / `bonded` 五档关系边界及跨世界认知盲区，角色各自只见可见信息，有权拒绝、协商、有限配合或真诚配合。后台不能生成玩家台词、移动或代理承诺。
-4. **Step 3 · 结算。** 只调用 `commit_event_with_moves(...)` 与 `apply_relation_delta(..., source_module="mod_director")` 写事件与关系。前者在同一事务重建参与者索引（覆盖同 ID 时先删旧索引），同步角色位置列和 `data_json`；`remote` 非空移动由原子接口硬拒绝，不产生部分写入。后者只写 `source_id=角色, target_id=PLAYER_ID`，由内核单点执行每次变化 `[-12,+12]`、最终 `[0,100]`、单次最多变动一档。不得直接 `UPDATE`、在模型路由限幅或重发 `character.moved` 和 `relation.changed`。
-5. **强类型事件与交接。** `world.tick.before` 由生命周期入口触发，随后管线依次发 `world.scene.framed`、`world.scene.played`、落盘后 `world.event.committed`。使用 `EventNames` 与数据契约载荷，校验必填、传递同一 `trace_id`；结算后将事件供 M4.2 筛选主动建议，不导入 `mod_proactive`、`mod_visual_nai` 或其他同层卡带。
+2. **Step 1 · 定场。** 常规事件按 70% 日常 / 20% 社交波澜 / 10% 危机选择；序幕和空投走各自入口。读最近 5 次的地点/主题指纹和角色当前的 `short_term_goal`、`aftermath_hook`。以 `world_time_iso` 为基准，只感知有结构化 `due_time_iso`、已逾期或未来 24 世界小时内临期的 `status="pending"` `PlayerTodo`；不凭 `due_hint` 推断期限。读取活跃 `StoryArc` 的当前节拍与伏笔，不把导演掌握的伏笔泄给不知情角色。现场 `in_person` 校验同大区可达，跨区经 `beacon` 并显式写入 `planned_moves`；终端联络用 `scene_mode="remote"` 且 `planned_moves=[]`。排除 `dormant`，未校验场景不得继续。
+3. **Step 2 · 微型剧场。** 为每位出场角色显式构建并单独传入 `character_knowledge_scope`，标明已知事实和跨界盲区。它由该角色 `world_knowledge` 与角色可见的 L1（本人亲历事件、同大区公开大事件）、L2（公开日结及仅本人可见的私密日记）、L3（本人亲历或 `is_public=True` 的里程碑）派生。导演的全局近 8 条、他人私密日记及未获知的幕后秘密不能混入台词或行动上下文。模型路由生成可回放的 4～6 轮，保留 `mini_scene` 的 `speaker_id/speaker_name/action/dialogue`；角色遵守五档关系边界，可拒绝、协商或配合。不得代玩家发言、移动或承诺。
+4. **Step 3 · 单事务复合结算。** `WorldEvent.planned_moves` 是定场提出并经可达性校验的行动计划，供事件、Trace 和 API 预览，不表示已移动；`moves` 是结算时按当前状态复核后由计划转成的实际角色位置写入，仅提交校验通过、确需执行的移动，不接受未计划的移动。`remote` 固定空计划、空 `moves`；数据库对 `remote` 的非空 `moves` 抛 `ValueError`。
+   - 真实结算只调用一次 [M1.6](../../01-kernel-core/06-database-and-snapshots/README.md) 的 `commit_event_with_moves(...)`：同一 `BEGIN IMMEDIATE` 写事件、清除旧并重建 `event_participants`、同步位置列与 `data_json`、写角色动态态（含 `short_term_goal`、`aftermath_hook`）及关系变更。任一写入失败整笔回滚；序幕事件和完成标记也同事务，不另发独立写入。
+   - 关系变更作为复合入口的输入，玩家边为 `角色 → PLAYER_ID`，NPC 互评保留有向边。由数据库按 `source_module="mod_director"` 执行 `[-12,+12]` 增量限幅、`[0,100]` 最终限幅及单次最多升/降一档。导演不单独调用关系写入、不写裸 SQL、不在模型路由限幅。提交后数据库为每次实际变更单点广播 `character.moved` / `relation.changed`，导演随后才发 `world.event.committed`。
+   - `dry_run` 完整运行三步，但拟结算只构造内存预览、绝不调用写入入口或发布正式事件。向 M4.2 交付事件预览与 Trace，不返回可作为正式落盘结果使用的 ID。
+5. **超时、通知与交接。** `llm_router` 单步默认 **60s**（包含重试），`mod_director` 单轮默认 **180s**。由 M4.2 的 `run_tick` 在持有共享 `asyncio.Lock` 时给管线套总时限；异常或超时取消未完成流程，按数据库契约等待在途事务收尾，在 `finally` 释放锁。正式执行记录脱敏 `ERROR`；演练仅返回内存错误诊断、不落持久日志。`world.tick.before` 由生命周期入口纯通知，正式管线再依次发布 `world.scene.framed`、`world.scene.played`、提交后的 `world.event.committed`。使用 `EventNames` 与数据契约载荷，保持统一 `trace_id`；供 M4.2 决定主动建议，不直接导入其他卡带。
 
 ## 5. DoD 验收清单
 
-- [ ] Mock 连续推进 3 次：有最近 5 次避重指纹，L1 全局近 8 条、L2 近 7 天纯公开、L3 永久里程碑；同区可达、不可达拒绝、跨区 `beacon` 计划、`remote` 零移动均有实证。
-- [ ] 回放 4～6 轮、五档边界和认知/视角隔离用例中无替玩家发言、移动或承诺，休眠角色不参与。
-- [ ] SQLite 验证事件、`event_participants`、位置列及 `data_json` 原子同步；同 ID 覆盖无旧参与者残留；远程非法移动无半写入；`角色 → player`、限幅、每次最多一档及单点广播正确。
-- [ ] 联验 [M4 汇总 DoD](../README.md)：由 M4.2 负责整条序幕起点、主动必填字段和配图/绑定筛选、演练、调试门禁、空投、高倍速跨日三产物与并发拒绝重入；本任务验证管线与这些入口可交接。
+- [ ] Mock 连续推进 3 次，验证近 5 次避重指纹、L1 全局近 8 条、L2 近 7 天纯公开、L3 永久里程碑；覆盖同区可达、不可达拒绝、跨区信标与 `remote` 零移动。用假世界时钟验收已逾期、临期和 24 小时临界点，排除超过范围、非 `pending` 或仅有 `due_hint` 的条目，确认定场读取当前目标/余波。
+- [ ] 离线检查每位角色实际收到的 `character_knowledge_scope` 及回放：同场的异界来客不凭空知道本地事实，其他角色不泄露异界身份、他人私密日记或导演专属信息；获知后才能引用。另验 4～6 轮、五档边界、休眠过滤及不代玩家行动。
+- [ ] SQLite 确认 `planned_moves` 与实际 `moves` 的交接、远程非法移动拒绝、同 ID 无旧参与者；成功时事件、参与索引、位置列/JSON、角色动态态/目标/余波、关系同步。注入后段写入失败验证全部回滚且不发移动、关系变更或结算成功通知；验证方向、限幅和单点广播。
+- [ ] Mock 验证默认单步 `60s`、整轮 `180s`，单步异常、总超时或取消后调度锁可再取得，无挂起任务或虚假提交。联验 [M4 汇总 DoD](../README.md) 的完整三步只读预览、序幕、空投、主动建议、调试门禁和跨日，确认管线能与 M4.2 接通。
 - [ ] 按 CPU 和可用内存动态调整验证并发，保持峰值内存 **<90%**。当前用已有测试和离线命令/脚本逐项留证，是否将 `tests/test_m4_director.py` 入库由用户明确确认。
 
 ## 6. GitHub 分派与 PR 规范

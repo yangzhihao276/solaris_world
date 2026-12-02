@@ -15,16 +15,9 @@
   - 首次派发前按 T3 指引调用 `orchestrator_capabilities` 确认环境能力；
   - 目标提供方使用 `claudeAgent`，默认模型选择当前可用的 `group/smart-split`（如用户明确指定模型，则按用户要求）；
   - 相互独立、修改范围无冲突的任务可并行派发；存在前后依赖的任务按顺序分阶段派发。
-- 若 `delegate_task` 或 `claudeAgent` 不可用，主线程应直接向用户说明具体原因与受影响范围，不得擅自改为自行查文件/实施或静默切换其他提供方。
+- **T3 Code 主线程**：若 `delegate_task` 或 `claudeAgent` 不可用，应向用户说明具体原因与受影响范围；仍须遵守第 2 节的强制委派边界，不得自行查文件、实施或静默切换提供方。
+- **非 T3 Code 多代理环境**：独立 Claude Code CLI 会话、人工克隆后本地排查等场景若无法调用 `delegate_task`，由当前代理按本文分阶段直接执行：先明确目标、文件范围与依赖，再在范围内实施，最后按验收项验证并汇报。此回退不适用于 T3 Code 主线程。
 
 ## 4. 派发与验收标准
 - **任务书要求**：每次委派必须写清任务目标、允许读取/修改的文件范围、依赖关系、预期交付物与验证方式。
 - **验收与交付**：子代理完成后，主线程审阅汇报结果并在必要时只读核对关键文件或 diff；最终向用户交付时，简要列出实际委派的任务、子线程链接以及主线程的验收结果。
-
-<claude-mem-context>
-# Memory Context
-
-# [solaris_world] recent context, 2026-12-02 3:24pm GMT+8
-
-No previous sessions found.
-</claude-mem-context>
