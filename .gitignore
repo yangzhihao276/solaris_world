@@ -20,6 +20,9 @@ htmlcov/
 venv/
 ENV/
 
+# Local downloaded tools (never push binaries to GitHub)
+/tools/
+
 # Local runtime data, SQLite databases, snapshots & rotating logs
 *.db
 *.db-wal
