@@ -15,7 +15,7 @@
 | 操作系统 | Ubuntu 24.04 LTS（示例） |
 | SSH 登录账号与私钥 | `<SSH_USER>@<YOUR_HOST_IP>`（私钥路径由本地单独保管） |
 | 业务进程属主 | `<SERVICE_OWNER>:<SERVICE_GROUP>` |
-| AstrBot 数据目录（`<ASTRBOT_DATA_DIR>`） | 由插件根据自身目录自动推导（`../plugin_data/astrbot_plugin_solaris_world`），无需写死 |
+| AstrBot 数据目录（`<ASTRBOT_DATA_DIR>`） | 由插件根据自身目录自动推导（`../../plugin_data/astrbot_plugin_solaris_world`），无需写死 |
 
 ---
 
@@ -44,6 +44,6 @@
 3. **长期记忆插件**（`astrbot_plugin_livingmemory`）：
    - 与本插件分工互补；`persona_mode="takeover"`（全权接管人设）采用前置注入角色人设并保留其他插件追加记忆区块，避免覆盖长期记忆。
 4. **独立 Bot 账号创建边界**：
-   - VoceChat 独立角色 Bot 账号由用户本人在 VoceChat 后台自行创建并填入「索拉里斯控制台 → 设置中心」，无需脚本代建。
+   - 经用户确认进入目标主机部署与实机测试阶段后，**允许代建 VoceChat 独立角色 Bot 账号**（如调月莉音独立 Bot），并在 AstrBot 与「索拉里斯控制台 → 设置中心」完成独立端口与通道绑定配置（密钥严禁泄露到仓库或日志）。
 5. **UTF-8 BOM 注意**：
    - 如目标主机上存在带 UTF-8 BOM 的 AstrBot 配置文件，任何读取脚本均应使用 `encoding="utf-8-sig"`。

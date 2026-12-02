@@ -185,7 +185,7 @@ astrbot_plugin_solaris_world/
    - 首发今州常驻配角：**今汐、长离、散华、秧秧、吟霖**；
    - 序幕（Chapter 0）：VoceChat 手机聊天世界观化为索拉里斯「终端加密频段」，莉音发出第一条克制试探的加密讯息破冰。
 2. **与现有插件安全隔离与互补**：
-   - 用户自行在 VoceChat 后台为调月莉音新建独立 Bot 账号（独立头像/私聊会话），与原有 Bot 及 QQ **零串扰**；
+   - 为调月莉音在 VoceChat 后台建立独立 Bot 账号（支持用户自行创建，或经确认部署主机 A 时由开发助手代建；拥有独立头像与私聊会话），与原有 Bot 及 QQ **零串扰**；
    - 主动发消息（以及主动配图）同步写回 AstrBot 对话上下文，回复不失忆；
    - 与 `astrbot_plugin_livingmemory`（长期记忆插件）分工互补：`persona_mode="takeover"`（全权接管人设）采用「**前置注入角色完整人设与状态卡 + 保留其他插件追加的记忆区块**」，绝不粗暴清空 `req.system_prompt` 误伤长期记忆（同时建议用户在 AstrBot 后台为独立角色会话配极简空白默认人格）；
    - 只读复用 `astrbot_plugin_danbooru_lookup`（Danbooru 角色标签查询助手）的 `cache.json`（322 条库，按相对插件目录自动推导路径且支持配置项 `danbooru_cache_path` 覆盖，严禁写回）与 `astrbot_plugin_nai_image`（NAI 生图插件）。
