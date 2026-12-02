@@ -48,6 +48,7 @@ plugin_data/
 secrets.*
 *handoff*.md
 SERVER_HANDOFF.md
+!docs/SERVER_HANDOFF.example.md
 
 # OS & editor artifacts
 .DS_Store
