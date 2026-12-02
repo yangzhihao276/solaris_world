@@ -19,12 +19,13 @@
 - [02_DATA_CONTRACT.md](./docs/arch/02_DATA_CONTRACT.md) — 开放式数据模型、12 事件强类型载荷、关系方向铁律、双时钟口径与 16 表安全读档规范
 - [03_API_CONTRACT.md](./docs/arch/03_API_CONTRACT.md) — AstrBot v4 前后端真实接线规范、Bridge SDK 自包含示例与 6 张卡带接口协议
 - [04_UI_SPEC.md](./docs/arch/04_UI_SPEC.md) — 《鸣潮》盘古终端风格前端设计规范（含防 XSS 安全红线与纯净/调试双态）
-- [05_SESSION_PLAYBOOK.md](./docs/arch/05_SESSION_PLAYBOOK.md) — 7 阶段分工开发手册与 M1～M7 防踩坑验收清单
+- [05_SESSION_PLAYBOOK.md](./docs/arch/05_SESSION_PLAYBOOK.md) — 四阶段开发顺序、全局协作准则与模块树总调度入口
+- [模块任务树（docs/modules/）](./docs/modules/README.md) — 按 7 主模块 / 25 子模块拆分的树状实施提示词与 GitHub 分派入口
 - [SERVER_HANDOFF.example.md](./docs/SERVER_HANDOFF.example.md) — 脱敏服务器部署交接模板（真实环境参数仅本地保管，严禁提交仓库）
 
 ## 开发进度（新一轮高标准重写）
 
-- [ ] **M1 微内核地基**：依赖声明、开放模型与 12 事件强类型铁契约、路由声明协议（`RouteSpec`）、强校验事件总线、全链路脱敏滚动日志、与前端对齐的注册表、安全本地素材托管、控制台服务层、单事务原子迁移与 16 表安全时光机读档
+- [ ] **M1 微内核地基**：依赖声明、开放模型与 12 事件强类型铁契约、路由声明协议（`RouteSpec`）、强校验事件总线、全链路脱敏滚动日志、与前端对齐的注册表、安全本地素材托管、控制台服务层、单事务原子迁移与时光机读档（16 张核心/扩展表 + 1 张 `schema_migrations` 迁移表，共 17 张表；迁移记录不随剧情回滚）
 - [ ] **M2 运行底座**：双时钟时间与天气状态机（含停机防风暴）、多模型动态路由、无状态 VoceChat 私聊通道（三步传图）
 - [ ] **M3 内容包与编译器**：世界内容包热加载与唯一绑定防冲突、联网/Wiki（防 SSRF）/视频内容自动编译、首发大区与角色内容包
 - [ ] **M4 世界导演引擎**：3 步深度推演、后台微型剧场（玩家主权与独立立场）、跨多日合并日结、暗线与每日私密日记
