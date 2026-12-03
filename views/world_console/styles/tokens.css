@@ -1,0 +1,126 @@
+/* 索拉里斯控制台的共享令牌：面板使用语义变量，地域色只供装饰。 */
+:root {
+  /* 本地系统字体。计数使用等宽回退，衬线标题和日期共享同一字体节奏。 */
+  --font-sans: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-serif: "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, serif;
+  --font-numeric: Georgia, ui-monospace, Consolas, monospace;
+
+  /* 布局遵循 8px 网格，统一发丝线与玻璃表面圆角。 */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-8: 64px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --hairline: 1px;
+  --glass-filter: blur(18px) saturate(140%);
+
+  /* 只有 transform 和 opacity 参加过渡。减弱动效时即时更新。 */
+  --duration-micro: 160ms;
+  --duration-drawer: 280ms;
+  --duration-region: 420ms;
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 舞台运行时读取大区主辅色。无配置时使用通用金与青。 */
+  --region-accent: #d4af37;
+  --region-secondary: #2fb8a6;
+}
+
+:root {
+  /* 深色语义令牌：近黑靛蓝抬升至雾青，正文保持高亮。 */
+  color-scheme: dark;
+  --bg: #0b0f17;
+  --sky-middle: #192936;
+  --sky-horizon: #273f49;
+  --surface: rgba(19, 25, 36, .86);
+  --surface-solid: #172330;
+  --control-bg: #1b2a35;
+  --surface-raised: #253543;
+  --line: #57717e;
+  --line-subtle: rgba(187, 217, 224, .27);
+  --inset-line: #5e7581;
+  --text: #eff8fa;
+  --text-muted: #b6cbd2;
+  --focus: #e8c87e;
+  --accent: #e5c16c;
+  --selected-bg: #35302a;
+  --selected-text: #f8dd98;
+  --primary-bg: #ecdfb7;
+  --primary-text: #242214;
+  --signal: #79e1d0;
+  --danger: #ff9aab;
+  --danger-solid: #e56d87;
+  --topology: rgba(170, 214, 225, .18);
+  --shadow: 0 16px 48px rgba(2, 8, 15, .28);
+}
+
+/* JS 未就绪时先跟随系统；就绪后可由宿主或用户明确指定主题。 */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #efeee8;
+    --sky-middle: #e4eeec;
+    --sky-horizon: #c5dbdf;
+    --surface: rgba(255, 255, 255, .86);
+    --surface-solid: #f8fbf8;
+    --control-bg: #f5faf9;
+    --surface-raised: #e8f0ee;
+    --line: #67818a;
+    --line-subtle: rgba(40, 74, 84, .32);
+    --inset-line: #8d845e;
+    --text: #182b36;
+    --text-muted: #405864;
+    --focus: #675019;
+    --accent: #70551c;
+    --selected-bg: #ede3c6;
+    --selected-text: #493614;
+    --primary-bg: #fff3cc;
+    --primary-text: #251e10;
+    --signal: #145f56;
+    --danger: #9f2346;
+    --danger-solid: #ad3055;
+    --topology: rgba(48, 101, 114, .22);
+    --shadow: 0 16px 48px rgba(31, 68, 81, .12);
+  }
+}
+
+:root[data-theme="light"] {
+  /* 冰青雾白与宣纸白搭配沉金，沿用相同的控件明暗层级。 */
+  color-scheme: light;
+  --bg: #efeee8;
+  --sky-middle: #e4eeec;
+  --sky-horizon: #c5dbdf;
+  --surface: rgba(255, 255, 255, .86);
+  --surface-solid: #f8fbf8;
+  --control-bg: #f5faf9;
+  --surface-raised: #e8f0ee;
+  --line: #67818a;
+  --line-subtle: rgba(40, 74, 84, .32);
+  --inset-line: #8d845e;
+  --text: #182b36;
+  --text-muted: #405864;
+  --focus: #675019;
+  --accent: #70551c;
+  --selected-bg: #ede3c6;
+  --selected-text: #493614;
+  --primary-bg: #fff3cc;
+  --primary-text: #251e10;
+  --signal: #145f56;
+  --danger: #9f2346;
+  --danger-solid: #ad3055;
+  --topology: rgba(48, 101, 114, .22);
+  --shadow: 0 16px 48px rgba(31, 68, 81, .12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-micro: 0ms;
+    --duration-drawer: 0ms;
+    --duration-region: 0ms;
+  }
+}

@@ -1,6 +1,6 @@
-# M1 持续集成：安装测试依赖后，在本地 SQLite 与临时目录运行回归。
+# 安装测试依赖后运行内核回归和控制台静态检查。
 # 测试无需 AstrBot、在线服务或密钥。
-name: M1 kernel checks
+name: Kernel and console checks
 
 on:
   # 提交推送或拉取请求更新时执行同一套检查。
@@ -27,5 +27,18 @@ jobs:
         run: python -m pip install '.[test]'
 
       # 串行运行静态守护、内核单测和跨组件联调，控制资源峰值。
-      - name: 运行 M1 测试
-        run: python -m pytest -q tests/test_architecture_guardrails.py tests/test_m1_kernel.py
+      - name: 运行 Python 测试
+        run: python -m pytest -q
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 检查控制台 JS 模块语法
+        run: |
+          node --version
+          cd views/world_console/js
+          for module in api.js store.js shell.js map_view.js panels/{chronicle,characters,compiler,settings}.js; do
+            node --check "$module"
+          done

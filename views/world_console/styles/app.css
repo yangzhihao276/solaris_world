@@ -1,0 +1,336 @@
+/* 控制台外壳与各面板可共用的布局、玻璃控件和可访问动效。 */
+
+/* 基线：所有网格、弹性子项都可收缩，文本可在长词中间换行。 */
+*, *::before, *::after { box-sizing: border-box; }
+* { min-width: 0; }
+[hidden] { display: none !important; }
+html { min-height: 100%; background: var(--bg); }
+body {
+  isolation: isolate;
+  min-height: 100dvh;
+  margin: 0;
+  background: linear-gradient(158deg, var(--bg) 8%, var(--sky-middle) 57%, var(--sky-horizon) 100%);
+  color: var(--text);
+  font: 400 14px/1.6 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+button, select, input, textarea { font: inherit; }
+button, .badge { white-space: nowrap; }
+button, select { cursor: pointer; }
+button:disabled, select:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { font-family: var(--font-serif); }
+.muted { color: var(--text-muted); }
+.numerals, .world-tick, .world-date {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* 用两层静止光晕交叉淡入，只合成透明度。微弱的纵向光柱落在背景边缘。 */
+.sky, .sky-aura {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.sky { z-index: -1; overflow: clip; }
+.sky-aura {
+  --aura-accent: var(--region-accent);
+  --aura-secondary: var(--region-secondary);
+  opacity: 0;
+  background:
+    linear-gradient(90deg, transparent 22%, color-mix(in srgb, var(--aura-accent) 9%, transparent) 22.2%, transparent 24%),
+    linear-gradient(90deg, transparent 77%, color-mix(in srgb, var(--aura-secondary) 14%, transparent) 77.2%, transparent 79%),
+    radial-gradient(ellipse at 68% 0%, color-mix(in srgb, var(--aura-accent) 20%, transparent), transparent 49%),
+    radial-gradient(ellipse at 40% 100%, color-mix(in srgb, var(--aura-secondary) 20%, transparent), transparent 68%);
+  transition: opacity var(--duration-region) var(--ease-out-expo);
+}
+.sky-aura.is-visible { opacity: 1; }
+
+/* 面板和控件统一发丝边界。主控件用间隔的双层内描边建立层级。 */
+.panel-card, .console-header {
+  background: var(--surface);
+  border: var(--hairline) solid var(--line-subtle);
+  backdrop-filter: var(--glass-filter);
+}
+.panel-card { border-radius: var(--radius-lg); }
+.control, .badge {
+  min-height: 36px;
+  max-width: 100%;
+  border: var(--hairline) solid var(--line);
+  border-radius: 999px;
+  padding: 4px var(--space-2);
+  background: var(--control-bg);
+  color: var(--text);
+}
+.control { transition: transform var(--duration-micro) var(--ease-out-expo); }
+.control:active:not(:disabled) { transform: translateY(1px); }
+.control:disabled { border-color: var(--line-subtle); color: var(--text-muted); }
+.primary-button, .primary-button:disabled {
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border-color: var(--inset-line);
+  background: var(--primary-bg);
+  color: var(--primary-text);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 2px var(--primary-bg), inset 0 0 0 3px var(--inset-line),
+    inset 0 0 0 5px var(--primary-bg), inset 0 0 0 6px var(--inset-line);
+}
+.primary-button:disabled { background: var(--control-bg); color: var(--text-muted); box-shadow: none; }
+.badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-1); }
+.debug-badge { color: var(--selected-text); background: var(--selected-bg); }
+.beacon {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  flex: 0 0 32px;
+  color: var(--accent);
+  font-size: 20px;
+}
+.beacon::before {
+  content: "";
+  position: absolute;
+  inline-size: 22px;
+  block-size: 22px;
+  border: var(--hairline) solid currentColor;
+  transform: rotate(45deg);
+}
+
+/* 顶栏：计数宽度稳定，窄屏按行排布，原生选择器保持键盘可用。 */
+.console-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-width: 0 0 var(--hairline);
+}
+.console-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+}
+.console-brand small {
+  display: block;
+  font: 600 10px/1.4 var(--font-sans);
+  letter-spacing: .18em;
+  color: var(--text-muted);
+}
+.console-telemetry, .console-tools, .signal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.console-telemetry { gap: var(--space-2); }
+.console-telemetry > div {
+  padding-inline-start: var(--space-2);
+  border-inline-start: var(--hairline) solid var(--line-subtle);
+}
+.console-telemetry .muted { display: block; font-size: 11px; }
+.console-telemetry .numerals { display: block; font-size: 19px; line-height: 1.2; white-space: nowrap; }
+#world-clock { min-inline-size: 17ch; }
+#world-tick { min-inline-size: 5ch; }
+.console-tools { margin-inline-start: auto; }
+.signal { gap: var(--space-1); color: var(--signal); }
+.signal[data-anomaly="true"] { color: var(--danger); }
+.signal canvas {
+  inline-size: 72px;
+  block-size: 24px;
+  animation: signal-pulse 2200ms var(--ease-out-expo) alternate infinite;
+}
+.signal[data-anomaly="true"] canvas { animation-duration: 720ms; }
+@keyframes signal-pulse {
+  from { transform: scaleY(.65); opacity: .63; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+.region-select { width: clamp(8rem, 11vw, 13rem); }
+
+/* 主工作区与窄导航。名称在内部文本节点换行，按钮与角标仍共享胶囊约定。 */
+.console-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 144px) minmax(0, 1fr);
+  min-height: calc(100dvh - 74px);
+  width: min(100%, 1680px);
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  gap: var(--space-3);
+}
+.console-nav { display: flex; flex-direction: column; gap: var(--space-1); }
+.nav-button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: start;
+  border-color: transparent;
+  background: var(--surface-solid);
+  border-radius: var(--radius-sm);
+}
+.nav-button[aria-current="page"] {
+  border-color: var(--inset-line);
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+.nav-label { white-space: normal; }
+.nav-icon { flex: 0 0 auto; max-width: 1.5em; text-align: center; white-space: normal; }
+.nav-badge { flex: 0 0 auto; margin-inline-start: auto; font-size: 12px; }
+.nav-badge.is-error {
+  width: 8px;
+  min-height: 8px;
+  padding: 0;
+  border: 0;
+  background: var(--danger-solid);
+}
+.console-main { display: flex; flex-direction: column; gap: var(--space-2); }
+.panel-root { flex: 1; }
+.panel-instance { min-height: 100%; animation: enter-panel var(--duration-drawer) var(--ease-out-expo) both; }
+.action-dock { display: flex; justify-content: flex-end; }
+.mock-tools, .confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.mock-tools { justify-content: flex-end; }
+.mock-tools label { color: var(--text-muted); }
+
+/* 前置骨架及尚未注册的卡带共用舞台。轮廓线仅给出抽象地形，不代表地理坐标。 */
+.shell-placeholder {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: clamp(352px, 61vh, 736px);
+  padding: clamp(24px, 4vw, 64px);
+  gap: var(--space-4);
+  box-shadow: var(--shadow);
+}
+.shell-placeholder::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 9% -22% -42% 25%;
+  opacity: .73;
+  transform: rotate(-15deg);
+  background:
+    repeating-radial-gradient(ellipse at 62% 65%, transparent 0 14px, var(--topology) 15px, transparent 16px 27px),
+    radial-gradient(ellipse at 65% 52%, color-mix(in srgb, var(--region-secondary) 15%, transparent), transparent 54%);
+  mask-image: radial-gradient(ellipse at center, black 7%, transparent 67%);
+}
+.placeholder-copy, .preview-summary {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+.placeholder-copy h1 { font-size: clamp(30px, 4.5vw, 64px); font-weight: 500; line-height: 1.15; }
+.placeholder-copy > p { max-width: 42rem; }
+.preview-summary { width: min(100%, 34rem); background: var(--surface-solid); padding: var(--space-2); }
+.preview-summary h2 { font-size: 20px; }
+.preview-summary ul { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-3); }
+.skeleton-line {
+  width: min(230px, 100%);
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line-subtle);
+  animation: breathe var(--duration-region) var(--ease-out-expo) alternate infinite;
+}
+.skeleton-line + .skeleton-line { width: min(152px, 100%); }
+
+/* 将抽屉和表格的滚动局限在组件内部，手机将抽屉停靠在底部。 */
+.drawer {
+  position: fixed;
+  z-index: 4;
+  inset: var(--space-2) var(--space-2) var(--space-2) auto;
+  width: min(32rem, calc(100% - var(--space-4)));
+  padding: var(--space-3);
+  overflow: auto;
+  background: var(--surface-solid);
+  animation: enter-panel var(--duration-drawer) var(--ease-out-expo) both;
+}
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table :is(th, td) { padding: var(--space-1); border-bottom: var(--hairline) solid var(--line-subtle); text-align: start; }
+
+.toast-stack {
+  position: fixed;
+  z-index: 5;
+  inset: auto var(--space-2) var(--space-3);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: min(100%, 32rem);
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  animation: enter-panel var(--duration-micro) var(--ease-out-expo) both;
+}
+.toast[data-tone="error"], .toast[data-tone="warning"] { border-inline-start: 3px solid var(--danger-solid); }
+.toast p { flex: 1; align-self: center; }
+.confirm-dialog {
+  width: min(30rem, calc(100% - var(--space-4)));
+  padding: var(--space-3);
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.confirm-dialog[open] { animation: enter-panel var(--duration-drawer) var(--ease-out-expo) both; }
+.confirm-dialog::backdrop { background: rgba(5, 12, 19, .65); }
+.confirm-dialog form { display: grid; gap: var(--space-2); }
+.confirm-actions { justify-content: flex-end; }
+
+@keyframes enter-panel {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes breathe {
+  from { opacity: .4; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 1080px) {
+  .console-header { gap: var(--space-1) var(--space-2); padding-inline: var(--space-3); }
+  .console-layout { padding-inline: var(--space-3); gap: var(--space-2); }
+  .console-tools { gap: var(--space-1); }
+  .signal canvas { inline-size: 56px; }
+}
+@media (max-width: 680px) {
+  .console-header, .console-layout { padding-inline: var(--space-2); }
+  .console-header { align-items: flex-start; }
+  .console-tools, .console-telemetry { width: 100%; margin: 0; }
+  .console-telemetry > div:first-child { padding-inline-start: 0; border: 0; }
+  .console-layout { grid-template-columns: minmax(0, 1fr); min-height: auto; }
+  .console-nav {
+    order: 1;
+    flex-flow: row wrap;
+    justify-content: center;
+    padding-block: var(--space-1);
+    border-top: var(--hairline) solid var(--line-subtle);
+  }
+  .nav-button { padding-inline: var(--space-1); }
+  .mock-tools { justify-content: flex-start; }
+  .shell-placeholder { min-height: 320px; }
+  .action-dock > .control { width: 100%; }
+  .drawer { inset: auto 0 0; width: 100%; max-height: 82dvh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+}
+/* 归零的持续时间之外，移除骨架循环和进场变换以免在辅助模式中闪动。 */
+@media (prefers-reduced-motion: reduce) {
+  .panel-instance, .drawer, .toast, .confirm-dialog[open], .skeleton-line, .signal canvas { animation: none; }
+  .control:active:not(:disabled) { transform: none; }
+}

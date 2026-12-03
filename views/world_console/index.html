@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <!-- 路径相对于当前插件页，AstrBot 的 /_t/ 路径令牌会随模块和样式请求继承。 -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <title>索拉里斯世界控制台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/app.css">
+  <script type="module" src="./js/shell.js"></script>
+</head>
+<body>
+  <!-- 光晕层交叉淡入以支持数据驱动的切色，全部装饰均从辅助技术隐藏。 -->
+  <div class="sky" aria-hidden="true"><div class="sky-aura is-visible"></div><div class="sky-aura"></div></div>
+  <header class="console-header">
+    <div class="console-brand">
+      <span class="beacon" aria-hidden="true">✦</span>
+      <span>索拉里斯世界<small>SOLARIS WORLD</small></span>
+    </div>
+    <div class="console-telemetry" aria-label="世界时钟与演化计数">
+      <div><span class="muted">世界时间</span><time class="numerals" id="world-clock">—</time></div>
+      <div><span class="muted">Tick</span><output class="numerals" id="world-tick">—</output></div>
+    </div>
+    <div class="console-tools">
+      <div class="signal" id="signal" role="img" aria-label="共鸣监测">
+        <canvas id="waveform" width="100" height="28" aria-hidden="true"></canvas>
+        <span id="signal-label">等待同步</span>
+      </div>
+      <span class="badge debug-badge" id="debug-badge" hidden>✦ DEBUG</span>
+      <select class="control region-select" id="region-select" aria-label="当前大区" disabled>
+        <option value="">等待同步</option>
+      </select>
+      <button class="control theme-switch" id="theme-switch" type="button" aria-label="切换外观" title="切换外观">跟随主题</button>
+    </div>
+  </header>
+
+  <div class="console-layout">
+    <nav class="console-nav" id="panel-nav" aria-label="世界控制台面板"></nav>
+    <main class="console-main" id="main">
+      <!-- 预览工具只在 Mock 下显示，三种状态复用与线上相同的 store 和渲染路径。 -->
+      <div class="mock-tools" id="mock-tools" hidden>
+        <label for="mock-mode">离线预览</label>
+        <select id="mock-mode" class="control">
+          <option value="clean">纯净态</option>
+          <option value="debug">调试态</option>
+          <option value="error">报错角标态</option>
+        </select>
+        <button class="control" id="mock-register" type="button">追加预览面板</button>
+      </div>
+      <div id="panel-root" class="panel-root" aria-busy="true">
+        <!-- JS 加载和 Bridge 握手之前已有完整工作区轮廓。 -->
+        <section class="panel-card shell-placeholder shell-skeleton" role="status">
+          <div class="placeholder-copy">
+            <p class="muted">索拉里斯 · 世界控制台</p>
+            <h1>正在同步世界信号</h1>
+            <div class="skeleton-line" aria-hidden="true"></div>
+            <div class="skeleton-line" aria-hidden="true"></div>
+          </div>
+        </section>
+      </div>
+      <footer class="action-dock">
+        <button class="control primary-button" id="advance-world" type="button" disabled><span aria-hidden="true">✦</span> 推进一次演化</button>
+      </footer>
+    </main>
+  </div>
+
+  <!-- 全局提示使用文本节点，原生 dialog 提供焦点约束、Esc 和键盘访问。 -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-relevant="additions"></div>
+  <dialog class="panel-card confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-message"></p>
+      <div class="confirm-actions">
+        <button class="control" type="submit" value="cancel" autofocus>取消</button>
+        <button class="control primary-button" id="confirm-accept" type="submit" value="accept">确认</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>请启用 JavaScript 后打开世界控制台。</noscript>
+</body>
+</html>
