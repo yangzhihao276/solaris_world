@@ -1,0 +1,343 @@
+.sol-map {
+  color: var(--ink);
+}
+.sm-bar,
+.sm-tools,
+.sm-controls,
+.sm-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sm-bar {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.sm-bar h1,
+.sm-heading h2,
+.sm-detail h2 {
+  font-family: var(--serif);
+  margin: 0;
+}
+.sm-bar h1 {
+  font-size: clamp(24px, 3vw, 36px);
+}
+.sm-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--glass);
+}
+.sm-stage {
+  position: relative;
+  isolation: isolate;
+  min-height: 480px;
+  height: clamp(480px, 64vh, 730px);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background: #172c3c;
+  color: #f2f8fb;
+}
+.sm-atmosphere,
+.sm-stage::before,
+.sm-stage::after,
+.sm-plane,
+.sm-plane svg,
+.sm-pins,
+.sm-faces {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sm-atmosphere img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.76;
+}
+.sm-stage::before,
+.sm-stage::after {
+  content: "";
+  pointer-events: none;
+}
+.sm-stage::before {
+  z-index: 0;
+  background: repeating-radial-gradient(
+      ellipse at 8% 108%,
+      transparent 0 23px,
+      #a1cacf21 24px,
+      transparent 25px 34px
+    ),
+    repeating-radial-gradient(
+      ellipse at 98% -28%,
+      transparent 0 31px,
+      #a1cacf15 32px,
+      transparent 33px 46px
+    );
+}
+.sm-stage::after {
+  background: radial-gradient(ellipse at 55% 52%, #99c6d011 0%, transparent 45%, #02101e66 100%),
+    linear-gradient(#061321b3, transparent 28%, transparent 78%, #05121c99);
+}
+.sm-plane {
+  z-index: 1;
+  transform-origin: 0 0;
+}
+.sm-plane svg,
+.sm-faces,
+.sm-heading {
+  pointer-events: none;
+}
+.sm-plane line {
+  stroke: #b6d4dc;
+  stroke-opacity: 0.75;
+  stroke-width: 1.3;
+}
+.sm-plane .sm-cross {
+  stroke: #ffe394;
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  animation: sm-beacon 2s linear infinite;
+}
+@keyframes sm-beacon {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+.sm-heading {
+  position: absolute;
+  z-index: 2;
+  top: 18px;
+  left: 20px;
+  right: 16px;
+  text-shadow: 0 1px 4px #000;
+}
+.sm-heading h2 {
+  font-size: clamp(22px, 2.2vw, 34px);
+}
+.sm-heading p {
+  font-size: 13px;
+  margin: 3px 0;
+}
+.sm-pins {
+  container-type: size;
+}
+.sm-stage .sm-pin {
+  position: absolute;
+  left: var(--node-x);
+  top: var(--node-y);
+  translate: clamp(calc(0px - var(--node-x)), -50%, calc(100cqw - var(--node-x) - 100%))
+             clamp(calc(0px - var(--node-y)), -50%, calc(100cqh - var(--node-y) - 100%));
+  transform: none;
+  padding: 1px 7px;
+  min-height: 26px;
+  font-size: 12px;
+  line-height: 1.35;
+  border-radius: 6px;
+  background: #101d2eed;
+  color: #f2f8fb;
+  border: 1px solid #98afb9;
+}
+.sm-pin i {
+  color: #ffe08b;
+  font: normal 14px var(--sans);
+  padding-right: 3px;
+}
+.sm-pin[aria-pressed="true"] {
+  outline: 2px solid #f9d785;
+  outline-offset: 2px;
+  z-index: 1;
+}
+.sm-stage .sm-anomaly {
+  border-color: #ff8f99;
+}
+.sm-anomaly::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid #ff8791;
+  animation: sm-radar 2.4s ease-out infinite;
+}
+@keyframes sm-radar {
+  from {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+.sm-faces {
+  container-type: size;
+}
+.sm-face {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin-top: -35px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #e2d19c;
+  overflow: hidden;
+  color: white;
+  background: #324859;
+  text-align: center;
+  font-size: 12px;
+  line-height: 20px;
+  transition: transform var(--aura) var(--ease-out-expo);
+}
+.sm-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sm-controls {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 2;
+  gap: 3px;
+  border: 1px solid #718593;
+  border-radius: 8px;
+  padding: 2px;
+  background: #101e2ded;
+  color: #f2f8fb;
+}
+.sm-controls button {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 4px 9px;
+}
+.sm-controls output {
+  min-width: 4ch;
+  text-align: center;
+  font: 13px monospace;
+}
+.sm-detail {
+  overflow: auto;
+  max-height: clamp(480px, 64vh, 730px);
+  padding: clamp(14px, 2vw, 24px);
+  border-left: 1px solid var(--line);
+}
+.sm-detail h2 {
+  font-size: 24px;
+}
+.sm-detail h3 {
+  border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  margin: 16px 0 4px;
+  padding-top: 12px;
+  font-size: 14px;
+}
+.sm-detail p,
+.sm-events {
+  margin: 5px 0;
+  font-size: 14px;
+  color: var(--quiet);
+}
+.sm-badge {
+  color: var(--gold);
+  font-size: 13px;
+}
+.sm-actions,
+.sm-tools {
+  margin-top: 16px;
+}
+.sm-actions button,
+.sm-tools button,
+.sm-form button {
+  font-size: 13px;
+  white-space: normal;
+  padding: 7px 12px;
+}
+.sm-tools [aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.sm-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sm-form label {
+  font-size: 13px;
+}
+.sm-form input,
+.sm-form textarea {
+  display: block;
+  width: 100%;
+  padding: 6px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.sm-close {
+  display: none;
+}
+@media (max-width: 700px) {
+  .sm-layout {
+    display: block;
+  }
+  .sm-stage {
+    min-height: 370px;
+    height: 56svh;
+  }
+  .sm-heading {
+    left: 12px;
+    top: 12px;
+  }
+  .sm-detail {
+    display: none;
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    max-height: 58svh;
+    padding: 18px 20px max(18px, env(safe-area-inset-bottom));
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 32px #07101944;
+    overscroll-behavior: contain;
+  }
+  .sm-detail.sm-open {
+    display: block;
+    animation: sm-sheet var(--panel) var(--ease-out-expo);
+  }
+  .sm-close {
+    display: inline-block;
+    float: right;
+  }
+  .sm-pin::after {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
+  }
+}
+@keyframes sm-sheet {
+  from {
+    transform: translateY(30%);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-cross,
+  .sm-anomaly::before,
+  .sm-detail.sm-open {
+    animation: none !important;
+  }
+  .sm-face {
+    transition: none;
+  }
+}

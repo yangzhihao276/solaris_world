@@ -1,0 +1,6 @@
+{
+  "enabled": {"description": "启用索拉里斯世界引擎", "type": "bool", "default": true},
+  "vocechat_base_url": {"description": "VoceChat 本机发信接口地址", "type": "string", "default": "http://127.0.0.1:3000"},
+  "danbooru_cache_path": {"description": "Danbooru 标签库只读缓存路径，留空自动推导", "type": "string", "default": ""},
+  "auto_start_heartbeat": {"description": "插件启动后自动开启世界心跳", "type": "bool", "default": true}
+}

@@ -1,0 +1,37 @@
+.compiler-panel {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.compiler-panel .cp-card {
+  min-width: 0;
+  padding: clamp(.85rem, 2vw, 1.5rem);
+  margin-bottom: .75rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--surface);
+}
+.compiler-panel :is(h2,h3) { margin: 0 0 .8rem; font-family: var(--serif); }
+.compiler-panel .cp-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; align-items: start; }
+.compiler-panel label { display: grid; gap: .3rem; margin-bottom: .8rem; color: var(--quiet); }
+.compiler-panel :is(input,textarea,select) {
+  box-sizing: border-box;
+  width: 100%; min-width: 0;
+  padding: .65rem .8rem;
+  border: 1px solid var(--line); border-radius: .4rem;
+  font: inherit; color: var(--ink); background: var(--sky);
+}
+.compiler-panel textarea { resize: vertical; min-height: 3.5rem; }
+.compiler-panel pre { margin: .4rem 0 .8rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.compiler-panel .cp-diff { border-top: 1px solid var(--line); padding: .8rem 0; }
+.compiler-panel .cp-diff strong { color: var(--gold); }
+.compiler-panel .cp-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .7rem 0; }
+.compiler-panel button { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.compiler-panel button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+.compiler-panel .cp-primary { border: 3px double var(--line); border-radius: 2rem; padding: .4rem 1.35rem; color: var(--sky); background: var(--ink); }
+@media (max-width: 750px) { .compiler-panel .cp-columns { grid-template-columns: minmax(0,1fr); } }

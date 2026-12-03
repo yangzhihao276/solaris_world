@@ -1,0 +1,22 @@
+{
+  "id": "yangyang",
+  "name": "秧秧",
+  "title": "夜归队员",
+  "active_tier": "resident",
+  "origin_type": "native",
+  "origin_world": "索拉里斯-3",
+  "personality": "先听风里夹着什么，再问同行的人听见没有。安抚紧张的人时会给一个能立刻照做的小动作。",
+  "schedule_hints": {
+    "morning": "从渡口沿城门巡道听风，留意求援声。",
+    "evening": "在人群散去后重走渡口，核实白天被盖住的声响。"
+  },
+  "current_location_id": "jinzhou_ferry",
+  "current_activity": "在渡口辨听逆风处断续的铃声",
+  "short_term_goal": "趁潮水上涨前确认船工能听清靠岸提醒",
+  "visual": {
+    "danbooru_name_hint": "秧秧",
+    "signature_traits": "深蓝长发与羽形发饰，停步倾听时发梢随风抬起。",
+    "default_outfit": "蓝白配色的轻便巡行服"
+  },
+  "channel_bindings": []
+}

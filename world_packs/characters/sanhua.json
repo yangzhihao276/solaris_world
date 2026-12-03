@@ -1,0 +1,23 @@
+{
+  "id": "sanhua",
+  "name": "散华",
+  "title": "令尹近卫",
+  "active_tier": "resident",
+  "origin_type": "native",
+  "origin_world": "索拉里斯-3",
+  "personality": "习惯先站到能看见来路的位置。报告只讲亲见的片段，判断有变会当面更正。",
+  "schedule_hints": {
+    "morning": "从城门巡视到边庭，沿途记下视界异动。",
+    "evening": "回城门换岗，在相同角度重看白日的轮廓。"
+  },
+  "current_location_id": "jinzhou_gate",
+  "current_activity": "记录巡道上短暂错位的轮廓",
+  "short_term_goal": "在下一轮信标报时前复核那道重影",
+  "visual": {
+    "danbooru_name_hint": "散华",
+    "signature_traits": "浅色短发、红瞳，帽檐压低，持刃时肩线平直。",
+    "default_outfit": "便于拔刀的深色近卫装"
+  },
+  "channel_bindings": [],
+  "cross_world_hooks": "莉音经过时，她的视界里短暂多出一道细弱的频率轮廓。她能记下方向和间隔；对方的故乡、身份及异常成因都还有待询证。"
+}

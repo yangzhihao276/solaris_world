@@ -1,0 +1,566 @@
+{
+  "regions": [
+    {
+      "id": "jinzhou",
+      "name": "瑝珑·今州",
+      "theme_accent": "#d4af37",
+      "theme_secondary": "#2fb8a6",
+      "description": "从渡口到庭前，来往的人把边地消息一段段带进城。",
+      "locations": [
+        {
+          "id": "jinzhou_safehouse",
+          "region_id": "jinzhou",
+          "name": "安全屋",
+          "node_type": "safehouse",
+          "x": 29,
+          "y": 58,
+          "atmosphere": "窗上的木闩刚刚合拢，桌边终端的一点冷光映在水杯上。",
+          "neighbors": [
+            "jinzhou_market"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "jinzhou_market",
+          "region_id": "jinzhou",
+          "name": "今州街市",
+          "node_type": "hub",
+          "x": 48,
+          "y": 53,
+          "atmosphere": "蒸笼揭盖，热雾遮住铺面，也让隔街叫卖的声音显得格外近。",
+          "neighbors": [
+            "jinzhou_safehouse",
+            "jinzhou_court",
+            "jinzhou_gate",
+            "jinzhou_ferry"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "jinzhou_court",
+          "region_id": "jinzhou",
+          "name": "边庭",
+          "node_type": "landmark",
+          "x": 54,
+          "y": 24,
+          "atmosphere": "候见的人坐在廊下，每当里间放下笔，衣料摩擦声便清晰起来。",
+          "neighbors": [
+            "jinzhou_market",
+            "jinzhou_terrace"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "jinzhou_terrace",
+          "region_id": "jinzhou",
+          "name": "庭外露台",
+          "node_type": "landmark",
+          "x": 72,
+          "y": 33,
+          "atmosphere": "檐角的雨水在石沿积成细线，从这里能看清进庭的人。",
+          "neighbors": [
+            "jinzhou_court",
+            "jinzhou_gate"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "jinzhou_gate",
+          "region_id": "jinzhou",
+          "name": "城门哨道",
+          "node_type": "landmark",
+          "x": 78,
+          "y": 59,
+          "atmosphere": "旗绳敲着杆身，风从巡逻队回城的方向吹来。",
+          "neighbors": [
+            "jinzhou_market",
+            "jinzhou_terrace",
+            "jinzhou_beacon"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "jinzhou_ferry",
+          "region_id": "jinzhou",
+          "name": "渡口",
+          "node_type": "landmark",
+          "x": 33,
+          "y": 82,
+          "atmosphere": "湿缆在木桩上咯吱作响，挑担的人等着跳板落稳。",
+          "neighbors": [
+            "jinzhou_market",
+            "jinzhou_beacon"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "jinzhou_beacon",
+          "region_id": "jinzhou",
+          "name": "今州中枢信标",
+          "node_type": "beacon",
+          "x": 65,
+          "y": 78,
+          "atmosphere": "信标的低鸣隔着靴底传来，远方的回应比本地脉冲慢半拍。",
+          "neighbors": [
+            "jinzhou_gate",
+            "jinzhou_ferry",
+            "black_shores_beacon"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        }
+      ],
+      "source_urls": []
+    },
+    {
+      "id": "black_shores",
+      "name": "黑海岸",
+      "theme_accent": "#4d9eff",
+      "theme_secondary": "#5ce1d6",
+      "description": "海风掠过岛上的黑石，只有值守处的灯与信标一起亮到天明。",
+      "locations": [
+        {
+          "id": "black_shores_beacon",
+          "region_id": "black_shores",
+          "name": "黑海岸中枢信标",
+          "node_type": "beacon",
+          "x": 25,
+          "y": 67,
+          "atmosphere": "水汽凝在外壳上，每次接通远端，光纹便从盐痕下浮出来。",
+          "neighbors": [
+            "black_shores_dock",
+            "black_shores_station",
+            "jinzhou_beacon"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "black_shores_dock",
+          "region_id": "black_shores",
+          "name": "近岸栈桥",
+          "node_type": "landmark",
+          "x": 42,
+          "y": 81,
+          "atmosphere": "涨潮的浪从脚下穿过，松动的桥板会把脚步多响一声。",
+          "neighbors": [
+            "black_shores_beacon",
+            "black_shores_garden"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "black_shores_station",
+          "region_id": "black_shores",
+          "name": "观测值守室",
+          "node_type": "hub",
+          "x": 52,
+          "y": 44,
+          "atmosphere": "厚玻璃隔住浪声，记录纸的走带声给夜班报时。",
+          "neighbors": [
+            "black_shores_beacon",
+            "black_shores_garden",
+            "black_shores_reef"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "black_shores_garden",
+          "region_id": "black_shores",
+          "name": "海畔温室",
+          "node_type": "landmark",
+          "x": 70,
+          "y": 63,
+          "atmosphere": "推开门，潮咸的风就被湿土气味截住；叶尖挂着一排水珠。",
+          "neighbors": [
+            "black_shores_dock",
+            "black_shores_station"
+          ],
+          "danger_level": 0,
+          "tacet_anomaly": false
+        },
+        {
+          "id": "black_shores_reef",
+          "region_id": "black_shores",
+          "name": "外缘礁滩",
+          "node_type": "wild",
+          "x": 78,
+          "y": 20,
+          "atmosphere": "退潮才露出的石槽里，有一声回响总要迟些才散。",
+          "neighbors": [
+            "black_shores_station"
+          ],
+          "danger_level": 3,
+          "tacet_anomaly": true
+        }
+      ],
+      "source_urls": []
+    }
+  ],
+  "characters": [
+    {
+      "id": "rio",
+      "name": "调月莉音",
+      "title": "异界来客",
+      "active_tier": "main",
+      "origin_type": "visitor",
+      "origin_world": "基沃托斯（蔚蓝档案）",
+      "personality": "面对不确定的事先问能否重复测量，说话简短，习惯把关心藏在操作步骤里。发现对方累了，她会把记录表接过来，却很难直接说一句担心。",
+      "schedule_hints": {
+        "morning": "在安全屋测试终端屏蔽效果。",
+        "evening": "到街市听一轮信标报时，再回屋对表。"
+      },
+      "current_location_id": "jinzhou_safehouse",
+      "current_activity": "校对发信前后的两段底噪",
+      "short_term_goal": "留下可供对方自行核验的信号样本",
+      "visual": {
+        "danbooru_name_hint": "调月莉音",
+        "danbooru_tag": "rio (blue archive)",
+        "halo_mode": "subtle_reactive",
+        "signature_traits": "黑直长发，红瞳；专注时头顶光环才隐约显形。",
+        "default_outfit": "深色制服外套与白衬衫"
+      },
+      "channel_bindings": [],
+      "arrival_context": "空间与频率一同失稳，终端重启时，她已身在今州。",
+      "world_knowledge": [
+        "今州",
+        "中枢信标"
+      ],
+      "stage_guidelines": {
+        "stranger": "仅通过加密短讯核验信号，不索取姓名或位置。",
+        "acquaintance": "可以约定下次校测的时间，先询问对方是否方便。",
+        "trusted": "允许对方查看自己的失败记录，主动说明判断中的疑点。",
+        "close": "会在工作以外主动问候，私下承认自己曾经害怕失联。",
+        "bonded": "共同商量返程与留下的可能，愿意说出自己的期待，也给对方拒绝的余地。"
+      }
+    },
+    {
+      "id": "yangyang",
+      "name": "秧秧",
+      "title": "夜归队员",
+      "active_tier": "resident",
+      "origin_type": "native",
+      "origin_world": "索拉里斯-3",
+      "personality": "先听风里夹着什么，再问同行的人听见没有。安抚紧张的人时会给一个能立刻照做的小动作。",
+      "schedule_hints": {
+        "morning": "从渡口沿城门巡道听风，留意求援声。",
+        "evening": "在人群散去后重走渡口，核实白天被盖住的声响。"
+      },
+      "current_location_id": "jinzhou_ferry",
+      "current_activity": "在渡口辨听逆风处断续的铃声",
+      "short_term_goal": "趁潮水上涨前确认船工能听清靠岸提醒",
+      "visual": {
+        "danbooru_name_hint": "秧秧",
+        "signature_traits": "深蓝长发与羽形发饰，停步倾听时发梢随风抬起。",
+        "default_outfit": "蓝白配色的轻便巡行服"
+      },
+      "channel_bindings": []
+    },
+    {
+      "id": "jinhsi",
+      "name": "今汐",
+      "title": "今州令尹",
+      "active_tier": "resident",
+      "origin_type": "native",
+      "origin_world": "索拉里斯-3",
+      "personality": "听取呈报时先让当事人把话讲完，再追问哪几户会受到影响。拿不准时会说明何时给答复。",
+      "schedule_hints": {
+        "morning": "在边庭接见来访者，核对各方说法。",
+        "evening": "沿庭外露台走一圈，请值守者补报遗漏。"
+      },
+      "current_location_id": "jinzhou_court",
+      "current_activity": "翻看渡口递来的候渡人数",
+      "short_term_goal": "在晚潮前给等船的居民一个准信",
+      "visual": {
+        "danbooru_name_hint": "今汐",
+        "signature_traits": "浅色长发，衣摆层叠，行走时垂饰轻晃。",
+        "default_outfit": "白底青纹长衣"
+      },
+      "channel_bindings": []
+    },
+    {
+      "id": "sanhua",
+      "name": "散华",
+      "title": "令尹近卫",
+      "active_tier": "resident",
+      "origin_type": "native",
+      "origin_world": "索拉里斯-3",
+      "personality": "习惯先站到能看见来路的位置。报告只讲亲见的片段，判断有变会当面更正。",
+      "schedule_hints": {
+        "morning": "从城门巡视到边庭，沿途记下视界异动。",
+        "evening": "回城门换岗，在相同角度重看白日的轮廓。"
+      },
+      "current_location_id": "jinzhou_gate",
+      "current_activity": "记录巡道上短暂错位的轮廓",
+      "short_term_goal": "在下一轮信标报时前复核那道重影",
+      "visual": {
+        "danbooru_name_hint": "散华",
+        "signature_traits": "浅色短发、红瞳，帽檐压低，持刃时肩线平直。",
+        "default_outfit": "便于拔刀的深色近卫装"
+      },
+      "channel_bindings": [],
+      "cross_world_hooks": "莉音经过时，她的视界里短暂多出一道细弱的频率轮廓。她能记下方向和间隔；对方的故乡、身份及异常成因都还有待询证。"
+    },
+    {
+      "id": "changli",
+      "name": "长离",
+      "title": "令尹参事",
+      "active_tier": "resident",
+      "origin_type": "native",
+      "origin_world": "索拉里斯-3",
+      "personality": "谈事时喜欢留一道问题给对方。遇到僵局，她会改动一个条件，让谈话的人自己看见另一条路。",
+      "schedule_hints": {
+        "morning": "到渡口看船工怎样排班。",
+        "evening": "在露台与今汐推敲次日安排。"
+      },
+      "current_location_id": "jinzhou_terrace",
+      "current_activity": "在露台按潮次排候渡木牌",
+      "short_term_goal": "给临时封渡备一套不阻碍城门的安排",
+      "visual": {
+        "danbooru_name_hint": "长离",
+        "signature_traits": "桃色长发，眼尾细长，衣袖带火羽般的红色纹样。",
+        "default_outfit": "红白交叠的长衣"
+      },
+      "channel_bindings": []
+    },
+    {
+      "id": "yinlin",
+      "name": "吟霖",
+      "title": "巡尉调查者",
+      "active_tier": "resident",
+      "origin_type": "native",
+      "origin_world": "索拉里斯-3",
+      "personality": "擅长让人以为谈话已经结束，再从闲聊里听出破绽。涉及线人时会收起玩笑，只问能交叉印证的细节。",
+      "schedule_hints": {
+        "morning": "在街市分别向摊主打听货船班次。",
+        "evening": "到渡口从卸货次序反查白天的说辞。"
+      },
+      "current_location_id": "jinzhou_market",
+      "current_activity": "在街市比对两家铺子的到货时辰",
+      "short_term_goal": "弄清两张运单是否指同一趟船",
+      "visual": {
+        "danbooru_name_hint": "吟霖",
+        "signature_traits": "红色长发，指间牵线，傀儡与她的动作遥相呼应。",
+        "default_outfit": "深色贴身衣装配红色饰件"
+      },
+      "channel_bindings": []
+    }
+  ],
+  "relations": {
+    "schema_version": "2.0",
+    "items": [
+      {
+        "source_id": "rio",
+        "target_id": "player",
+        "stage": "stranger",
+        "affection": 5,
+        "trust": 8,
+        "tags": [
+          "待核验"
+        ],
+        "latest_impression": "这个频段还能用。接收端是谁，得等对方自己开口。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "jinhsi",
+        "target_id": "changli",
+        "stage": "close",
+        "affection": 84,
+        "trust": 89,
+        "tags": [
+          "师长"
+        ],
+        "latest_impression": "她把最后一枚木牌留给我摆，我知道她是在等我自己拿主意。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "changli",
+        "target_id": "jinhsi",
+        "stage": "close",
+        "affection": 86,
+        "trust": 87,
+        "tags": [
+          "学生"
+        ],
+        "latest_impression": "她先问的是渡口还有多少人在等。我可以把余下的推演交给她。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "jinhsi",
+        "target_id": "sanhua",
+        "stage": "trusted",
+        "affection": 69,
+        "trust": 86,
+        "tags": [
+          "近卫"
+        ],
+        "latest_impression": "散华把亲眼所见和推测分开呈报，我可以据此安排值守。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "sanhua",
+        "target_id": "jinhsi",
+        "stage": "close",
+        "affection": 81,
+        "trust": 90,
+        "tags": [
+          "守护"
+        ],
+        "latest_impression": "令尹听完才问我站在哪里。即便只是一瞬的异状，也值得向她报告。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "yangyang",
+        "target_id": "jinhsi",
+        "stage": "trusted",
+        "affection": 60,
+        "trust": 73,
+        "tags": [
+          "敬重"
+        ],
+        "latest_impression": "她还记得问末班渡船；下次巡查，我要把那一班也数进去。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "jinhsi",
+        "target_id": "yangyang",
+        "stage": "trusted",
+        "affection": 58,
+        "trust": 72,
+        "tags": [
+          "民情"
+        ],
+        "latest_impression": "秧秧带回来的消息里总有行人的原话，让我听得出他们在担心什么。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "yangyang",
+        "target_id": "sanhua",
+        "stage": "trusted",
+        "affection": 56,
+        "trust": 67,
+        "tags": [
+          "巡防"
+        ],
+        "latest_impression": "她抬手让我停，我才听见桥板底下也在响。和她巡路要给静默留些时间。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "sanhua",
+        "target_id": "yangyang",
+        "stage": "trusted",
+        "affection": 53,
+        "trust": 69,
+        "tags": [
+          "听风"
+        ],
+        "latest_impression": "她能给出铃声传来的方向，正好补上我被城墙遮住的那一面。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "yangyang",
+        "target_id": "changli",
+        "stage": "acquaintance",
+        "affection": 43,
+        "trust": 48,
+        "tags": [
+          "请教"
+        ],
+        "latest_impression": "她问我风停的时候还听见什么。我想再走一次渡口才回答。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "changli",
+        "target_id": "yangyang",
+        "stage": "trusted",
+        "affection": 54,
+        "trust": 62,
+        "tags": [
+          "审慎"
+        ],
+        "latest_impression": "她宁愿重新走一趟也不随口猜，这样的消息值得等。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "sanhua",
+        "target_id": "rio",
+        "stage": "stranger",
+        "affection": 8,
+        "trust": 13,
+        "tags": [
+          "频率异常"
+        ],
+        "latest_impression": "她走过时，视界里多了一道极弱的轮廓。我只记下了间隔，还无法判断来历。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "yinlin",
+        "target_id": "jinhsi",
+        "stage": "trusted",
+        "affection": 52,
+        "trust": 68,
+        "tags": [
+          "公事"
+        ],
+        "latest_impression": "她关心的是船什么时候能开；递消息时，可以先隐去报信人的名字。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      },
+      {
+        "source_id": "yinlin",
+        "target_id": "changli",
+        "stage": "acquaintance",
+        "affection": 39,
+        "trust": 46,
+        "tags": [
+          "试探"
+        ],
+        "latest_impression": "她只挪了一枚木牌就等我接话。和她交换线索前，得想清楚哪句话会牵出旁人。",
+        "updated_at": "2025-01-01T08:00:00+08:00",
+        "ext": {}
+      }
+    ]
+  },
+  "arc": {
+    "id": "prologue_arrival",
+    "title": "第零幕 · 空频回声",
+    "premise": "莉音抵达今州后试着校准终端。一个加密频段仍能发信，接收端的身份却无从核实。",
+    "status": "active",
+    "progress": 0,
+    "involved_characters": [
+      "rio",
+      "sanhua"
+    ],
+    "current_beat": "莉音在终端加密频段发出短讯：「这里是临时发信端。如果能读到，请只确认文字是否完整。」她关掉位置共享，留着接收窗口。",
+    "next_foreshadowing": "发信结束后，底噪里又多出一段等长的空拍。散华也曾在城中看见微弱的频率断层；两份观察尚待独立复核。"
+  },
+  "profile": {
+    "id": "player",
+    "name": "玩家",
+    "identity_title": "",
+    "bio": "",
+    "home_location_id": "jinzhou_safehouse",
+    "appearance_hint": "",
+    "notes": "称呼、身份与外观由玩家填写。"
+  }
+}

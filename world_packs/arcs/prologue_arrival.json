@@ -1,0 +1,13 @@
+{
+  "id": "prologue_arrival",
+  "title": "第零幕 · 空频回声",
+  "premise": "莉音抵达今州后试着校准终端。一个加密频段仍能发信，接收端的身份却无从核实。",
+  "status": "active",
+  "progress": 0,
+  "involved_characters": [
+    "rio",
+    "sanhua"
+  ],
+  "current_beat": "莉音在终端加密频段发出短讯：「这里是临时发信端。如果能读到，请只确认文字是否完整。」她关掉位置共享，留着接收窗口。",
+  "next_foreshadowing": "发信结束后，底噪里又多出一段等长的空拍。散华也曾在城中看见微弱的频率断层；两份观察尚待独立复核。"
+}

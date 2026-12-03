@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "astrbot-plugin-solaris-world"
+version = "2.0.0"
+requires-python = ">=3.10"
+dependencies = ["pydantic>=2.0", "aiohttp"]
+
+[project.optional-dependencies]
+test = ["pytest", "pytest-asyncio", "pytest-xdist"]
+
+[tool.setuptools]
+include-package-data = false
+packages = ["astrbot_plugin_solaris_world", "astrbot_plugin_solaris_world.kernel", "astrbot_plugin_solaris_world.kernel.channels", "astrbot_plugin_solaris_world.modules"]
+package-dir = {astrbot_plugin_solaris_world = "."}
+
+[tool.setuptools.package-data]
+astrbot_plugin_solaris_world = ["metadata.yaml", "_conf_schema.json", "requirements.txt", "world_packs/*.json", "world_packs/*/*.json", "world_packs/assets/*.webp", "views/world_console/index.html", "views/world_console/styles/*.css", "views/world_console/js/*.js", "views/world_console/js/panels/*.js", "views/world_console/mock/*"]
+"astrbot_plugin_solaris_world.kernel" = ["migrations/*.sql"]

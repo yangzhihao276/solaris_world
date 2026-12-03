@@ -1,0 +1,187 @@
+{
+  "schema_version": "2.0",
+  "items": [
+    {
+      "source_id": "rio",
+      "target_id": "player",
+      "stage": "stranger",
+      "affection": 5,
+      "trust": 8,
+      "tags": [
+        "待核验"
+      ],
+      "latest_impression": "这个频段还能用。接收端是谁，得等对方自己开口。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "jinhsi",
+      "target_id": "changli",
+      "stage": "close",
+      "affection": 84,
+      "trust": 89,
+      "tags": [
+        "师长"
+      ],
+      "latest_impression": "她把最后一枚木牌留给我摆，我知道她是在等我自己拿主意。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "changli",
+      "target_id": "jinhsi",
+      "stage": "close",
+      "affection": 86,
+      "trust": 87,
+      "tags": [
+        "学生"
+      ],
+      "latest_impression": "她先问的是渡口还有多少人在等。我可以把余下的推演交给她。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "jinhsi",
+      "target_id": "sanhua",
+      "stage": "trusted",
+      "affection": 69,
+      "trust": 86,
+      "tags": [
+        "近卫"
+      ],
+      "latest_impression": "散华把亲眼所见和推测分开呈报，我可以据此安排值守。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "sanhua",
+      "target_id": "jinhsi",
+      "stage": "close",
+      "affection": 81,
+      "trust": 90,
+      "tags": [
+        "守护"
+      ],
+      "latest_impression": "令尹听完才问我站在哪里。即便只是一瞬的异状，也值得向她报告。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yangyang",
+      "target_id": "jinhsi",
+      "stage": "trusted",
+      "affection": 60,
+      "trust": 73,
+      "tags": [
+        "敬重"
+      ],
+      "latest_impression": "她还记得问末班渡船；下次巡查，我要把那一班也数进去。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "jinhsi",
+      "target_id": "yangyang",
+      "stage": "trusted",
+      "affection": 58,
+      "trust": 72,
+      "tags": [
+        "民情"
+      ],
+      "latest_impression": "秧秧带回来的消息里总有行人的原话，让我听得出他们在担心什么。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yangyang",
+      "target_id": "sanhua",
+      "stage": "trusted",
+      "affection": 56,
+      "trust": 67,
+      "tags": [
+        "巡防"
+      ],
+      "latest_impression": "她抬手让我停，我才听见桥板底下也在响。和她巡路要给静默留些时间。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "sanhua",
+      "target_id": "yangyang",
+      "stage": "trusted",
+      "affection": 53,
+      "trust": 69,
+      "tags": [
+        "听风"
+      ],
+      "latest_impression": "她能给出铃声传来的方向，正好补上我被城墙遮住的那一面。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yangyang",
+      "target_id": "changli",
+      "stage": "acquaintance",
+      "affection": 43,
+      "trust": 48,
+      "tags": [
+        "请教"
+      ],
+      "latest_impression": "她问我风停的时候还听见什么。我想再走一次渡口才回答。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "changli",
+      "target_id": "yangyang",
+      "stage": "trusted",
+      "affection": 54,
+      "trust": 62,
+      "tags": [
+        "审慎"
+      ],
+      "latest_impression": "她宁愿重新走一趟也不随口猜，这样的消息值得等。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "sanhua",
+      "target_id": "rio",
+      "stage": "stranger",
+      "affection": 8,
+      "trust": 13,
+      "tags": [
+        "频率异常"
+      ],
+      "latest_impression": "她走过时，视界里多了一道极弱的轮廓。我只记下了间隔，还无法判断来历。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yinlin",
+      "target_id": "jinhsi",
+      "stage": "trusted",
+      "affection": 52,
+      "trust": 68,
+      "tags": [
+        "公事"
+      ],
+      "latest_impression": "她关心的是船什么时候能开；递消息时，可以先隐去报信人的名字。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yinlin",
+      "target_id": "changli",
+      "stage": "acquaintance",
+      "affection": 39,
+      "trust": 46,
+      "tags": [
+        "试探"
+      ],
+      "latest_impression": "她只挪了一枚木牌就等我接话。和她交换线索前，得想清楚哪句话会牵出旁人。",
+      "updated_at": "2025-01-01T08:00:00+08:00",
+      "ext": {}
+    }
+  ]
+}

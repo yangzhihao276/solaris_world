@@ -1,0 +1,11 @@
+name: astrbot_plugin_solaris_world
+display_name: 索拉里斯世界引擎
+desc: 鸣潮世界的多角色自主演化与私聊陪伴
+version: v2.0.0
+author: local-custom
+repo: ""
+views:
+  - name: world_console
+    target: plugin_page
+    title: 索拉里斯世界控制台
+    description: 世界地图、编年史、角色档案、内容编译器与设置中心

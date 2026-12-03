@@ -1,0 +1,38 @@
+.cp-root { color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.cp-root h1, .cp-root h2, .cp-root h3 { font-family: var(--serif); margin: 0 0 .7rem; }
+.cp-root p { white-space: pre-wrap; line-height: 1.65; }
+.cp-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); gap: .7rem; padding: 5px 3px 10px; }
+.cp-roster button, .cp-card, .cp-header { border: 1px solid color-mix(in srgb,var(--line) 68%,transparent); box-shadow: inset 0 0 0 3px color-mix(in srgb,var(--surface) 82%,transparent), inset 0 0 0 4px color-mix(in srgb,var(--line) 18%,transparent); background: linear-gradient(145deg,color-mix(in srgb,var(--horizon) 30%,var(--glass)),var(--glass)); border-radius: 5px; }
+.cp-roster button { padding: .8rem .5rem; display: grid; justify-items: center; gap: .35rem; color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
+.cp-root [aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+.cp-portrait { position: relative; display: grid; place-items: center; width: 3rem; height: 3rem; margin: .25rem; background: var(--surface); border: 1px solid var(--line); border-radius: 50%; font: 1.4rem var(--serif); }
+.cp-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.cp-halo::after { content: ''; position: absolute; top: -5px; width: 78%; height: .4rem; border: 1px solid #eed1da; border-radius: 50%; box-shadow: 0 0 4px #a45d75; opacity: .72; animation: cp-breathe 3s ease-in-out infinite alternate; }
+@keyframes cp-breathe { to { opacity: .38; transform: translateY(-1px); } }
+@media (prefers-reduced-motion: reduce) { .cp-halo::after { animation: none; } }
+.cp-header, .cp-card { padding: clamp(.9rem,2vw,1.5rem); min-width: 0; }
+.cp-header { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: .6rem; border-left: 2px solid var(--gold); }
+.cp-header h2, .cp-header p { margin: 0; }
+.cp-header p, .cp-roster small { color: var(--quiet); }
+.cp-header button { margin-left: auto; }
+.cp-tabs { display: flex; gap: .5rem; margin: 1rem 0; }
+.cp-panels { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap: .9rem; align-items: start; }
+.cp-root label { display: grid; gap: .35rem; color: var(--quiet); margin: .7rem 0; font-size: .9rem; }
+.cp-root :is(input,select) { box-sizing: border-box; width: 100%; min-width: 0; padding: .5rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 3px; }
+.cp-root input[type=checkbox] { width: auto; justify-self: start; }
+.cp-root progress { width: 100%; height: .45rem; accent-color: var(--aqua); }
+.cp-root progress::-webkit-progress-bar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.cp-root progress::-webkit-progress-value { background: var(--aqua); }
+.cp-chip { display: inline-block; margin: .1rem .35rem .1rem 0; padding: .2rem .5rem; color: var(--gold); border: 1px solid var(--line); border-radius: 2px; }
+.cp-root .cp-upload { border: 1px dashed var(--line); padding: .65rem; }
+.cp-card fieldset, .cp-card details { min-width: 0; margin: .8rem 0; }
+.cp-card summary { cursor: pointer; color: var(--gold); }
+.cp-card .cp-card { margin-top: .85rem; }
+.cp-diary { position: fixed; inset: 0 0 0 auto; margin: 0; box-sizing: border-box; width: min(33rem,100%); max-width: 100%; height: 100dvh; max-height: 100%; overflow: auto; padding: clamp(1.2rem,4vw,3rem); background: repeating-linear-gradient(0deg,transparent 0 29px,#927d5e16 29px 30px),#f5edde; color: #352e29; border: 1px solid #a39478; box-shadow: inset 0 0 0 5px #e3d7c4; }
+.cp-diary::backdrop { background: #0b111bb8; }
+.cp-diary h2 { margin: 1.4rem 0; }
+.cp-diary article { line-height: 1.85; }
+.cp-diary em { display: block; margin: 1rem 0; }
+.cp-diary button { color: #423728; background: #efe5cf; border: 1px solid #97866b; }
+.cp-diary button:disabled { opacity: .55; }
+@media (max-width: 600px) { .cp-header button { margin-left: 0; } .cp-diary { inset: auto 0 0; width: 100%; height: 82dvh; border-radius: 12px 12px 0 0; } }

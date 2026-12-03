@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+  --sky: #0b0f17;
+  --horizon: #455965;
+  --surface: #18212c;
+  --glass: rgba(19, 25, 36, 0.86);
+  --ink: #f1f3f4;
+  --quiet: #bdcbd0;
+  --line: #66747c;
+  --gold: #e5c16c;
+  --aqua: #38d9c0;
+  --alarm: #ff9299;
+  --accent: #d4af37;
+  --secondary: #2fb8a6;
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --micro: 160ms;
+  --panel: 280ms;
+  --aura: 420ms;
+  --serif: Georgia, "Songti SC", SimSun, monospace;
+  --sans: system-ui, "Microsoft YaHei", sans-serif;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --sky: #efeee8;
+  --horizon: #c4d9df;
+  --surface: #f9faf6;
+  --glass: rgba(255, 255, 255, 0.88);
+  --ink: #172733;
+  --quiet: #424f57;
+  --line: #829192;
+  --gold: #74591b;
+  --aqua: #0f7166;
+  --alarm: #aa2041;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --micro: 0ms;
+    --panel: 0ms;
+    --aura: 0ms;
+  }
+}

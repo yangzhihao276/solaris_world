@@ -1,0 +1,87 @@
+{
+  "id": "black_shores",
+  "background_image_url": "asset://d91553fd266306a1.webp",
+  "name": "黑海岸",
+  "theme_accent": "#4d9eff",
+  "theme_secondary": "#5ce1d6",
+  "description": "海风掠过岛上的黑石，只有值守处的灯与信标一起亮到天明。",
+  "locations": [
+    {
+      "id": "black_shores_beacon",
+      "region_id": "black_shores",
+      "name": "黑海岸中枢信标",
+      "node_type": "beacon",
+      "x": 25,
+      "y": 67,
+      "atmosphere": "水汽凝在外壳上，每次接通远端，光纹便从盐痕下浮出来。",
+      "neighbors": [
+        "black_shores_dock",
+        "black_shores_station",
+        "jinzhou_beacon"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "black_shores_dock",
+      "region_id": "black_shores",
+      "name": "近岸栈桥",
+      "node_type": "landmark",
+      "x": 42,
+      "y": 81,
+      "atmosphere": "涨潮的浪从脚下穿过，松动的桥板会把脚步多响一声。",
+      "neighbors": [
+        "black_shores_beacon",
+        "black_shores_garden"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "black_shores_station",
+      "region_id": "black_shores",
+      "name": "观测值守室",
+      "node_type": "hub",
+      "x": 52,
+      "y": 44,
+      "atmosphere": "厚玻璃隔住浪声，记录纸的走带声给夜班报时。",
+      "neighbors": [
+        "black_shores_beacon",
+        "black_shores_garden",
+        "black_shores_reef"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "black_shores_garden",
+      "region_id": "black_shores",
+      "name": "海畔温室",
+      "node_type": "landmark",
+      "x": 70,
+      "y": 63,
+      "atmosphere": "推开门，潮咸的风就被湿土气味截住；叶尖挂着一排水珠。",
+      "neighbors": [
+        "black_shores_dock",
+        "black_shores_station"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "black_shores_reef",
+      "region_id": "black_shores",
+      "name": "外缘礁滩",
+      "node_type": "wild",
+      "x": 78,
+      "y": 20,
+      "atmosphere": "退潮才露出的石槽里，有一声回响总要迟些才散。",
+      "neighbors": [
+        "black_shores_station"
+      ],
+      "danger_level": 3,
+      "tacet_anomaly": true
+    }
+  ],
+  "source_urls": []
+}

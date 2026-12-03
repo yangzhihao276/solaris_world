@@ -1,0 +1,22 @@
+{
+  "id": "changli",
+  "name": "长离",
+  "title": "令尹参事",
+  "active_tier": "resident",
+  "origin_type": "native",
+  "origin_world": "索拉里斯-3",
+  "personality": "谈事时喜欢留一道问题给对方。遇到僵局，她会改动一个条件，让谈话的人自己看见另一条路。",
+  "schedule_hints": {
+    "morning": "到渡口看船工怎样排班。",
+    "evening": "在露台与今汐推敲次日安排。"
+  },
+  "current_location_id": "jinzhou_terrace",
+  "current_activity": "在露台按潮次排候渡木牌",
+  "short_term_goal": "给临时封渡备一套不阻碍城门的安排",
+  "visual": {
+    "danbooru_name_hint": "长离",
+    "signature_traits": "桃色长发，眼尾细长，衣袖带火羽般的红色纹样。",
+    "default_outfit": "红白交叠的长衣"
+  },
+  "channel_bindings": []
+}

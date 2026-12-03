@@ -1,0 +1,22 @@
+{
+  "id": "yinlin",
+  "name": "吟霖",
+  "title": "巡尉调查者",
+  "active_tier": "resident",
+  "origin_type": "native",
+  "origin_world": "索拉里斯-3",
+  "personality": "擅长让人以为谈话已经结束，再从闲聊里听出破绽。涉及线人时会收起玩笑，只问能交叉印证的细节。",
+  "schedule_hints": {
+    "morning": "在街市分别向摊主打听货船班次。",
+    "evening": "到渡口从卸货次序反查白天的说辞。"
+  },
+  "current_location_id": "jinzhou_market",
+  "current_activity": "在街市比对两家铺子的到货时辰",
+  "short_term_goal": "弄清两张运单是否指同一趟船",
+  "visual": {
+    "danbooru_name_hint": "吟霖",
+    "signature_traits": "红色长发，指间牵线，傀儡与她的动作遥相呼应。",
+    "default_outfit": "深色贴身衣装配红色饰件"
+  },
+  "channel_bindings": []
+}

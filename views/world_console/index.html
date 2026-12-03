@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>盘古终端 · 索拉里斯</title>
+    <link rel="stylesheet" href="./styles/tokens.css" />
+    <link rel="stylesheet" href="./styles/app.css" />
+    <link rel="stylesheet" href="./styles/map.css" />
+    <script defer src="./js/api.js"></script>
+    <script defer src="./js/store.js"></script>
+    <script defer src="./js/shell.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#view">跳至面板</a>
+    <div id="aura" aria-hidden="true"></div>
+    <header>
+      <strong class="brand"><i class="beacon"></i>盘古终端</strong
+      ><span class="product">索拉里斯世界引擎</span>
+      <div class="telemetry">
+        <canvas width="160" height="36" id="wave" aria-label="共鸣信号"></canvas
+        ><time id="clock">--:--</time><span id="debug" hidden>✦ DEBUG</span>
+      </div>
+      <button id="theme" hidden>切换主题</button>
+    </header>
+    <div class="layout">
+      <nav aria-label="控制台面板" id="rail"></nav>
+      <main id="view" tabindex="-1"><div class="skeleton" role="status">正在连接世界终端…</div></main>
+    </div>
+    <footer><a id="mode" href="?mock=1">离线预览</a><button id="refresh">刷新状态</button></footer>
+    <dialog id="drawer" aria-labelledby="dialog-title">
+      <h2 id="dialog-title">终端详情</h2>
+      <div id="detail"></div>
+      <form method="dialog"><button>关闭</button></form>
+    </dialog>
+    <div id="notice" role="status" aria-live="polite"></div>
+  </body>
+</html>

@@ -1,0 +1,119 @@
+{
+  "id": "jinzhou",
+  "background_image_url": "asset://dc52ec157e9c1404.webp",
+  "name": "瑝珑·今州",
+  "theme_accent": "#d4af37",
+  "theme_secondary": "#2fb8a6",
+  "description": "从渡口到庭前，来往的人把边地消息一段段带进城。",
+  "locations": [
+    {
+      "id": "jinzhou_safehouse",
+      "region_id": "jinzhou",
+      "name": "安全屋",
+      "node_type": "safehouse",
+      "x": 29,
+      "y": 58,
+      "atmosphere": "窗上的木闩刚刚合拢，桌边终端的一点冷光映在水杯上。",
+      "neighbors": [
+        "jinzhou_market"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "jinzhou_market",
+      "region_id": "jinzhou",
+      "name": "今州街市",
+      "node_type": "hub",
+      "x": 48,
+      "y": 53,
+      "atmosphere": "蒸笼揭盖，热雾遮住铺面，也让隔街叫卖的声音显得格外近。",
+      "neighbors": [
+        "jinzhou_safehouse",
+        "jinzhou_court",
+        "jinzhou_gate",
+        "jinzhou_ferry"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "jinzhou_court",
+      "region_id": "jinzhou",
+      "name": "边庭",
+      "node_type": "landmark",
+      "x": 54,
+      "y": 24,
+      "atmosphere": "候见的人坐在廊下，每当里间放下笔，衣料摩擦声便清晰起来。",
+      "neighbors": [
+        "jinzhou_market",
+        "jinzhou_terrace"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "jinzhou_terrace",
+      "region_id": "jinzhou",
+      "name": "庭外露台",
+      "node_type": "landmark",
+      "x": 72,
+      "y": 33,
+      "atmosphere": "檐角的雨水在石沿积成细线，从这里能看清进庭的人。",
+      "neighbors": [
+        "jinzhou_court",
+        "jinzhou_gate"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "jinzhou_gate",
+      "region_id": "jinzhou",
+      "name": "城门哨道",
+      "node_type": "landmark",
+      "x": 78,
+      "y": 59,
+      "atmosphere": "旗绳敲着杆身，风从巡逻队回城的方向吹来。",
+      "neighbors": [
+        "jinzhou_market",
+        "jinzhou_terrace",
+        "jinzhou_beacon"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "jinzhou_ferry",
+      "region_id": "jinzhou",
+      "name": "渡口",
+      "node_type": "landmark",
+      "x": 33,
+      "y": 82,
+      "atmosphere": "湿缆在木桩上咯吱作响，挑担的人等着跳板落稳。",
+      "neighbors": [
+        "jinzhou_market",
+        "jinzhou_beacon"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    },
+    {
+      "id": "jinzhou_beacon",
+      "region_id": "jinzhou",
+      "name": "今州中枢信标",
+      "node_type": "beacon",
+      "x": 65,
+      "y": 78,
+      "atmosphere": "信标的低鸣隔着靴底传来，远方的回应比本地脉冲慢半拍。",
+      "neighbors": [
+        "jinzhou_gate",
+        "jinzhou_ferry",
+        "black_shores_beacon"
+      ],
+      "danger_level": 0,
+      "tacet_anomaly": false
+    }
+  ],
+  "source_urls": []
+}
