@@ -1,0 +1,31 @@
+# M1 持续集成：安装测试依赖后，在本地 SQLite 与临时目录运行回归。
+# 测试无需 AstrBot、在线服务或密钥。
+name: M1 kernel checks
+
+on:
+  # 提交推送或拉取请求更新时执行同一套检查。
+  push:
+  pull_request:
+
+jobs:
+  m1-tests:
+    # 单个 Ubuntu 任务，使用项目最低支持的 Python 3.11。
+    runs-on: ubuntu-latest
+    steps:
+      # 检出本次提交，架构守护需要读取源码及设计契约。
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      # 安装固定 Python 主次版本，避免运行环境随镜像升级而漂移。
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 使用项目声明的测试扩展，同时检验项目能正常构建和安装。
+      - name: 安装项目及测试依赖
+        run: python -m pip install '.[test]'
+
+      # 串行运行静态守护、内核单测和跨组件联调，控制资源峰值。
+      - name: 运行 M1 测试
+        run: python -m pytest -q tests/test_architecture_guardrails.py tests/test_m1_kernel.py
