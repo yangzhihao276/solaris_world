@@ -15,20 +15,20 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# Virtual environments
+# 虚拟环境（兼容不同大小写）
 .venv/
 venv/
 ENV/
+env/
 
 # Local downloaded tools (never push binaries to GitHub)
 /tools/
 
-# Local runtime data, SQLite databases, snapshots & rotating logs
+# 本地数据库及其附属文件、运行数据和轮转日志
 *.db
 *.db-wal
 *.db-shm
-*.sqlite
-*.sqlite3
+*.sqlite*
 *.log
 *.log.*
 *.jsonl

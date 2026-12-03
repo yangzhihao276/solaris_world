@@ -1,0 +1,24 @@
+# 工程元数据。SQLite 方案 A 使用 Python 标准库 sqlite3。
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "astrbot-plugin-solaris-world"
+version = "2.0.0"
+description = "索拉里斯世界引擎"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.0",
+    "aiohttp",
+]
+
+# 测试工具只在开发环境按需安装。
+[project.optional-dependencies]
+test = ["pytest", "pytest-asyncio", "pytest-xdist"]
+
+[tool.setuptools.packages.find]
+include = ["kernel", "kernel.*", "modules", "modules.*"]
+
+[tool.setuptools.package-data]
+kernel = ["migrations/*.sql"]
