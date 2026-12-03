@@ -1,0 +1,201 @@
+{
+  "schema_version": "2.0",
+  "items": [
+    {
+      "source_id": "rio",
+      "target_id": "player",
+      "stage": "stranger",
+      "affection": 10,
+      "trust": 8,
+      "tags": [
+        "终端初识",
+        "保持距离"
+      ],
+      "latest_impression": "公共终端这一端或许能确认收讯时间。等有回音，再判断还能问什么。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "jinhsi",
+      "target_id": "changli",
+      "stage": "trusted",
+      "affection": 69,
+      "trust": 83,
+      "tags": [
+        "参议",
+        "教导"
+      ],
+      "latest_impression": "她总会把最难回答的一问留给我自己判断，议定后也会帮我把缘由讲给值守的人听。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "changli",
+      "target_id": "jinhsi",
+      "stage": "trusted",
+      "affection": 70,
+      "trust": 79,
+      "tags": [
+        "师友",
+        "同议"
+      ],
+      "latest_impression": "她肯为一份不起眼的巡报放慢议程，给前来作证的人留足说话的时间。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "jinhsi",
+      "target_id": "sanhua",
+      "stage": "trusted",
+      "affection": 70,
+      "trust": 84,
+      "tags": [
+        "近卫",
+        "依托"
+      ],
+      "latest_impression": "散华送来的是眼睛所见和当时方位。她若说还要再看一次，我会为她留出时间。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "sanhua",
+      "target_id": "jinhsi",
+      "stage": "close",
+      "affection": 74,
+      "trust": 89,
+      "tags": [
+        "护卫",
+        "牵挂"
+      ],
+      "latest_impression": "她忙完公事才察觉茶已经凉了。回程我会随行，也该提醒她早些歇息。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yangyang",
+      "target_id": "jinhsi",
+      "stage": "trusted",
+      "affection": 64,
+      "trust": 70,
+      "tags": [
+        "巡报",
+        "敬重"
+      ],
+      "latest_impression": "令尹问完警戒范围，还问了晚归的人能否顺利绕行。这样我容易把担心说清楚。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "jinhsi",
+      "target_id": "yangyang",
+      "stage": "trusted",
+      "affection": 57,
+      "trust": 66,
+      "tags": [
+        "夜归",
+        "巡道"
+      ],
+      "latest_impression": "秧秧的巡报里总有一条能让行人早点回家的路，我愿意听她细讲。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yangyang",
+      "target_id": "sanhua",
+      "stage": "trusted",
+      "affection": 63,
+      "trust": 68,
+      "tags": [
+        "巡哨协作",
+        "相互照应"
+      ],
+      "latest_impression": "她不大开口，到了风最乱的地方却会放慢脚步等我辨清声音。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "sanhua",
+      "target_id": "yangyang",
+      "stage": "trusted",
+      "affection": 55,
+      "trust": 70,
+      "tags": [
+        "野外互证",
+        "放心交班"
+      ],
+      "latest_impression": "风向和回声都是她擅长的。她觉得要多守一刻，我会问清缘由。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yangyang",
+      "target_id": "changli",
+      "stage": "acquaintance",
+      "affection": 45,
+      "trust": 47,
+      "tags": [
+        "公务往来",
+        "请教"
+      ],
+      "latest_impression": "长离会听我把风口的事从头说一遍，再挑一处问到很细。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "changli",
+      "target_id": "yangyang",
+      "stage": "trusted",
+      "affection": 52,
+      "trust": 59,
+      "tags": [
+        "巡报互核",
+        "肯定"
+      ],
+      "latest_impression": "她记得做记录的人当时站在哪一侧，追问失真的读数时用得上。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "sanhua",
+      "target_id": "rio",
+      "stage": "stranger",
+      "affection": 13,
+      "trust": 9,
+      "tags": [
+        "异常周波",
+        "观察中"
+      ],
+      "latest_impression": "她身上闪过一次异于常人的高频周波，幅度很小。来路未明，先核对守岗记录。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yinlin",
+      "target_id": "jinhsi",
+      "stage": "acquaintance",
+      "affection": 43,
+      "trust": 44,
+      "tags": [
+        "有限合作",
+        "行事有据"
+      ],
+      "latest_impression": "有事报给令尹时可以把证人姓名留到最后说。该由谁确认，她会交代清楚。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    },
+    {
+      "source_id": "yinlin",
+      "target_id": "changli",
+      "stage": "acquaintance",
+      "affection": 47,
+      "trust": 42,
+      "tags": [
+        "消息互证",
+        "保留线索"
+      ],
+      "latest_impression": "她能从两份相似口供里听出差别。若要交换消息，我会先讲明哪些名字得留在桌上。",
+      "updated_at": "2026-12-03T19:00:00+08:00",
+      "ext": {}
+    }
+  ]
+}

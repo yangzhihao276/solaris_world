@@ -25,9 +25,7 @@ env/
 /tools/
 
 # 本地数据库及其附属文件、运行数据和轮转日志
-*.db
-*.db-wal
-*.db-shm
+*.db*
 *.sqlite*
 *.log
 *.log.*
@@ -37,6 +35,11 @@ env/
 /snapshots/
 /assets/
 /plugin_data/
+
+# Local temporary files
+/tmp/
+/temp/
+/.tmp/
 
 # Secrets, keys & local private configuration
 .env*
