@@ -39,16 +39,23 @@ env/
 /plugin_data/
 
 # Secrets, keys & local private configuration
-.env
-.env.*
+.env*
 *.pem
 *.key
 *.crt
+*.cer
 *.p12
+*.pfx
+credentials.json
 secrets.*
 *handoff*.md
 SERVER_HANDOFF.md
 !docs/SERVER_HANDOFF.example.md
+
+# Local browser profiles & Node dependencies
+.browser-profile/
+.playwright-profile/
+node_modules/
 
 # OS & editor artifacts
 .DS_Store
