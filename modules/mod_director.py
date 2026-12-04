@@ -1056,7 +1056,8 @@ class DirectorModule(WorldModule):
             "theme、participants、planned_moves。participants 只能选候选角色，不能代玩家行动。"
             "现场角色须沿双向邻接可达；移动写 character_id/from_location_id/to_location_id，"
             "终点为场景地点，跨区须通过直接连接两区的信标并写 via_beacon_id。"
-            "远程模式 scene_mode=remote，planned_moves 必须为 []。"
+            "scene_mode 只允许两个固定英文值：现场使用 in_person，远程使用 remote。不要翻译或改写。"
+            "远程模式的 planned_moves 必须为 []。"
         ))
         if special_category is not None:
             frame = frame.model_copy(update={"category": special_category})
