@@ -41,10 +41,11 @@ EXPECTED_EVENTS = {
 }
 
 
-def _sources(root, *directories):
+def _sources(root, *entries):
     """递归解析 Python 文件，保留相对路径以便定位 CI 中的违规位置。"""
-    for directory in directories:
-        for path in sorted((root / directory).rglob("*.py")):
+    for entry in entries:
+        source = root / entry
+        for path in ([source] if source.suffix == ".py" else sorted(source.rglob("*.py"))):
             relative = path.relative_to(root)
             yield relative, ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(relative))
 
@@ -141,11 +142,11 @@ def test_cartridge_guard_detects_absolute_and_relative_imports(tmp_path):
 
 
 def test_production_has_no_hardcoded_roles_or_host_paths():
-    """按架构文档检查 kernel 与 modules，不扫描测试数据或文档示例。"""
+    """生产入口和两处生产包共用同一字面量规则，测试和文档在扫描范围之外。"""
     role_ids = _starter_role_ids()
     violations = [
         (path.as_posix(), line, kind)
-        for path, tree in _sources(ROOT, "kernel", "modules")
+        for path, tree in _sources(ROOT, "main.py", "kernel", "modules")
         for line, kind in _hardcoded_literals(tree, role_ids)
     ]
     assert violations == []
@@ -256,5 +257,43 @@ async def test_migration_has_17_application_tables_and_no_retained_foreign_keys(
         assert RETAINED_TABLES | {"schema_migrations"} <= tables
         assert enabled == 1
         assert foreign_keys == {table: [] for table in RETAINED_TABLES}
+    finally:
+        await database.close()
+
+@pytest.mark.asyncio
+async def test_migrated_explicit_index_definitions(tmp_path):
+    """核对真实数据库中显式索引的表、键列次序与方向；跳过 SQLite 自动附加的行号列。"""
+    expected = {
+        "idx_loc_region": ("locations", "region_id ASC, id ASC"),
+        "idx_char_loc": ("characters", "current_location_id ASC"),
+        "idx_char_tier": ("characters", "active_tier ASC"),
+        "idx_rel_target": ("relations", "target_id ASC, source_id ASC"),
+        "idx_evt_time": ("events", "world_time_iso DESC, tick_id DESC, id DESC"),
+        "idx_evt_milestone": ("events", "is_milestone ASC, world_time_iso DESC, tick_id DESC, id DESC"),
+        "idx_ep_char": ("event_participants", "character_id ASC, event_id ASC"),
+        "idx_arc_status": ("story_arcs", "status ASC"),
+        "idx_diary_char_date": ("secret_diaries", "character_id ASC, world_date DESC, created_at DESC, id DESC"),
+        "idx_todo_active": ("todos", "status ASC, character_id ASC, created_at DESC"),
+        "idx_snap_time": ("snapshots", "created_at_iso DESC, id DESC"),
+        "idx_snap_auto_time": ("snapshots", "is_auto ASC, created_at_iso DESC, id DESC"),
+        "idx_draft_status": ("compiler_drafts", "status ASC, created_at_iso DESC, id DESC"),
+        "idx_proactive_char_wall": ("proactive_logs", "character_id ASC, wall_date ASC, sent_at_iso ASC"),
+        "idx_proactive_kind_wall": ("proactive_logs", "kind ASC, wall_date ASC, status ASC"),
+    }
+
+    def inspect(connection):
+        indexes = {}
+        for name, table in connection.execute("SELECT name, tbl_name FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL"):
+            columns = connection.execute(
+                'SELECT name, "desc" FROM pragma_index_xinfo(?) WHERE "key" = 1 ORDER BY seqno', (name,)
+            )
+            keys = [f"{column} {'DESC' if descending else 'ASC'}" for column, descending in columns]
+            indexes[name] = (table, ", ".join(keys))
+        return indexes
+
+    database = WorldDatabase(tmp_path)
+    try:
+        await database.initialize()
+        assert await database._run(inspect) == expected
     finally:
         await database.close()

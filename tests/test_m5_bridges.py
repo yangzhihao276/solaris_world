@@ -11,6 +11,7 @@ from contextlib import AsyncExitStack
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from sqlite3 import IntegrityError
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, call
 from uuid import uuid4
@@ -24,10 +25,10 @@ from kernel.channels import VoceChatDMChannel
 from kernel.clock import WorldClock
 from kernel.console_service import ConsoleService
 from kernel.contracts import (
-    PLAYER_ID, EventNames, PromptInterceptContext, PromptInterceptor, TargetBindingRef,
+    PLAYER_ID, ChatIdleSummaryPayload, EventNames, PromptInterceptContext, PromptInterceptor, TargetBindingRef,
     WorldMediaRequestedPayload,
 )
-from kernel.database import WorldDatabase
+from kernel.database import DatabaseError, WorldDatabase
 from kernel.event_bus import EventBus
 from kernel.logger import REDACTED, StructuredLogger
 from kernel.models import (
@@ -1373,3 +1374,75 @@ async def test_m5_event_bus_round_trip_preserves_target_and_filters_paired_histo
     assert (await route_ok(world, visual, "GET", "logs"))["total"] == 1
     quota = await route_ok(world, proactive, "GET", "quota")
     assert (quota["text_used"], quota["image_used"]) == (1, 1)
+
+@pytest.mark.asyncio
+async def test_idle_in_flight_rejects_restore_without_backup(world):
+    """模型调用在真实调度区间内挂起；读档必须在模型获准继续之前返回冲突。"""
+    await world.start(world.chat())
+    snapshot = await world.db.create_snapshot("反哺前")
+    before = await world.db.list_snapshots()
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def hold_actor(*args, **kwargs):
+        entered.set()
+        await release.wait()
+        return await feedback(mood="已赴约")(*args, **kwargs)
+
+    world.actor.side_effect = hold_actor
+    task = asyncio.create_task(idle(world, pair(PROMISE, "明天见。")))
+    try:
+        await asyncio.wait_for(entered.wait(), 5)
+        status, response = await asyncio.wait_for(world.console.dispatch(
+            "POST", "console/snapshots/restore", body={"snapshot_id": snapshot["id"]},
+        ), 5)
+        assert (status, response["code"]) == (409, "TICK_IN_PROGRESS")
+        assert await world.db.list_snapshots() == before
+        assert await watermark(world) is None
+    finally:
+        release.set()
+        await asyncio.wait_for(task, 5)
+    assert (await watermark(world))["last_message_count"] == 2
+    assert (await world.db.get_character(ROLE)).mood == "已赴约"
+
+
+@pytest.mark.asyncio
+async def test_restore_in_flight_rejects_idle_and_preserves_watermark(world, monkeypatch):
+    """读档事务在工作线程内停住，反哺应立即拒绝；恢复后只允许消费新增消息。"""
+    chat = await world.start(world.chat())
+    snapshot = await world.db.create_snapshot("水位建立前")
+    old = pair(PROMISE, "明天见。")
+    await idle(world, old)
+    previous = await watermark(world)
+    new = pair("今晚我负责巡查码头灯塔", "记下了。")
+    payload = ChatIdleSummaryPayload(character_id=ROLE, session_umo=world.first.bound_session_umo,
+                                     messages=old + new, trace_id="fixture-lock")
+
+    # 合并剧情字段发生在目标校验及保护备份之后，此处已进入真实恢复事务。
+    entered, release = asyncio.Event(), Event()
+    loop = asyncio.get_running_loop()
+    merge = world.db._merge_snapshot_state
+
+    def hold_transaction(conn, tables):
+        loop.call_soon_threadsafe(entered.set)
+        if not release.wait(15):
+            raise TimeoutError("测试未释放读档事务")
+        return merge(conn, tables)
+
+    monkeypatch.setattr(world.db, "_merge_snapshot_state", hold_transaction)
+    task = asyncio.create_task(world.db.rollback_snapshot(snapshot["id"]))
+    try:
+        await asyncio.wait_for(entered.wait(), 5)
+        with pytest.raises(DatabaseError) as busy:
+            await asyncio.wait_for(chat._apply_idle_summary(payload), 5)
+        assert (busy.value.status_code, busy.value.code) == (409, "TICK_IN_PROGRESS")
+        world.actor.assert_awaited_once()
+    finally:
+        release.set()
+        restored = await asyncio.wait_for(task, 5)
+    assert restored["restored_id"] == snapshot["id"]
+    assert await watermark(world) == previous
+    await chat._apply_idle_summary(payload)
+    await chat._apply_idle_summary(payload)
+    assert world.actor.await_count == 2
+    assert json.loads(world.actor.await_args.args[1]) == [{"user": new[0]["content"], "assistant": new[1]["content"]}]
+    assert (await watermark(world))["last_message_count"] == 4
