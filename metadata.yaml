@@ -1,0 +1,12 @@
+name: astrbot_plugin_solaris_world
+display_name: 索拉里斯世界引擎
+desc: 以《鸣潮》（索拉里斯-3）为世界观底座的多角色自主演化与沉浸陪伴插件
+version: v2.0.0
+author: local-custom
+repo: ""
+entry: main.py
+views:
+  - name: world_console
+    target: plugin_page
+    title: 索拉里斯世界控制台
+    description: 交互拓扑地图、世界编年史、角色档案、内容编译器与运行设置中心

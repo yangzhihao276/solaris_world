@@ -4,7 +4,20 @@
 
 一个以《鸣潮》（索拉里斯-3）为世界观底座、支持跨世界角色与多角色持续自主演化的 AstrBot 插件框架。
 
-> **当前主干（`main`）状态**：纯净架构蓝图起点（已吸收首轮多角色审计、方案 A 四项核心优化、M1 防踩坑红线以及第 2 轮全量交叉审阅的 33 项规范补强），追求**清晰、优雅、简洁、低耦合、易维护、易使用、尽量少 Bug、高性能**，随时可按规范从 M1 开始高标准研发。
+## 三步接入 VoceChat
+
+1. **为角色创建独立 Bot**。在 VoceChat 的管理界面为每个需要私聊的角色创建 Bot，记下 Bot UID、Bot API Key 和接收主动私聊的玩家 UID。密钥只保存在本地，勿写入截图、日志或公开文档。
+2. **让 AstrBot 收到私聊**。在 AstrBot 的 VoceChat 聊天适配器中，为每个角色 Bot 建立独立平台实例并分配单独的可达监听端口。把 Bot 的入站 Webhook 指向 `http://<ASTRBOT_WEBHOOK_HOST>:<ROLE_WEBHOOK_PORT>/vocechat_webhook`。从 VoceChat 给角色发一条私聊，AstrBot 会识别并生成该角色会话的 UMO，也就是会话在 AstrBot 内的唯一标识。
+3. **绑定角色并测试发信**。进入「索拉里斯世界控制台 → 设置中心 → VoceChat 绑定向导」，选择目标角色和上一步已有的会话，填写 `bot_uid`（角色 Bot UID）、`api_key`（角色 Bot API Key）和 `target_id`（玩家 UID）。按需选择「全权接管人设并兼容长期记忆」或「仅追加世界状态卡」。保存后在开发者调试模式运行「通道连通测试」，可勾选握手，确认测试消息送到了目标私聊。各角色共享 `vocechat_base_url` 指向的发信 API，地址写作 `http://<VOCECHAT_API_HOST>:<VOCECHAT_API_PORT>`，每次发送使用对应角色绑定的凭据。
+
+## 安装与部署
+
+将插件安装到 AstrBot v4，插件目录名使用 `astrbot_plugin_solaris_world`。手动部署时，将项目放进 `<ASTRBOT_DATA_DIR>/plugins/`，并在 AstrBot 使用的 Python 环境中安装 `requirements.txt`。随后在 AstrBot 后台启用或重载插件，打开插件的「索拉里斯世界控制台」。
+
+- 插件配置页提供启用开关、VoceChat 发信地址、Danbooru 只读缓存覆盖路径和自动心跳开关。启用自动心跳后，插件按现实时间推进世界。角色绑定仅匹配已选 AstrBot 会话。世界规则、卡带开关和模型路由在控制台设置中心配置。
+- 首次启动会在 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_solaris_world/` 初始化 SQLite 并导入 11 份首发包。保留该目录即可在重启或升级后继续使用已有世界。
+- Danbooru 缓存默认读取 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_danbooru_lookup/cache.json`。若缓存放在其他位置，可配置 `danbooru_cache_path`。相对路径以 AstrBot 数据根为基准，插件只读该缓存。
+- 在容器部署中，分别确认 VoceChat 可以访问 AstrBot 的收信 Webhook，AstrBot 可以访问 VoceChat 的发信 API。为控制台反向代理留足请求体空间，支持 5 MB 素材经 Base64 编码上传。 [脱敏部署交接模板](./docs/SERVER_HANDOFF.example.md)
 
 ## 核心特点
 
@@ -24,12 +37,6 @@
 - [模块任务树（docs/modules/）](./docs/modules/README.md) — 按 7 主模块 / 25 子模块拆分的树状实施提示词与 GitHub 分派入口
 - [SERVER_HANDOFF.example.md](./docs/SERVER_HANDOFF.example.md) — 脱敏服务器部署交接模板（真实环境参数仅本地保管，严禁提交仓库）
 
-## 开发进度（新一轮高标准重写）
+## 开发进度
 
-- [ ] **M1 微内核地基**：依赖声明、开放模型与 12 事件强类型铁契约、路由声明协议（`RouteSpec`）、强校验事件总线、全链路脱敏滚动日志、与前端对齐的注册表、安全本地素材托管、控制台服务层、单事务原子迁移与时光机读档（16 张核心/扩展表 + 1 张 `schema_migrations` 迁移表，共 17 张表；迁移记录不随剧情回滚）
-- [ ] **M2 运行底座**：双时钟时间与天气状态机（含停机防风暴）、多模型动态路由、无状态 VoceChat 私聊通道（三步传图）
-- [ ] **M3 内容包与编译器**：11 份首发世界内容包（含初始关系）、内容热加载与绑定双重去重、联网/Wiki（防 SSRF）/视频内容自动编译
-- [ ] **M4 世界导演引擎**：3 步深度推演（临期待办、角色知情边界、复合原子结算）、后台微型剧场、跨日合并日结、暗线与私密日记
-- [ ] **M5 对话与视觉联动**：Prompt 拦截器注入状态卡、按水位线增量反哺、主动图文同目标发送并按送达结果成对回写、Danbooru + NAI 5 生图联动
-- [ ] **M6 《鸣潮》主题前端控制台**：可插拔前端外壳、五大核心面板（含暗线/待办/主动与生图记录）与纯净/调试双态体验
-- [ ] **M7 薄壳总装与集成验证**：`metadata.yaml`、`_conf_schema.json`、`main.py` 薄壳总装与全链路端到端集成测试
+M1～M7（微内核、世界内容包、内容编译器、世界导演、对话/主动/视觉卡带、盘古终端控制台与 AstrBot 宿主接线）已实现并通过离线集成测试，真机环境待联调。 [M7 任务树](./docs/modules/07-assembly-and-deploy/README.md)
