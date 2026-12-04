@@ -202,7 +202,7 @@ class VoceChatDMChannel(BaseChannelAdapter):
             "POST",
             f"/api/bot/send_to_user/{uid}",
             key,
-            headers={"Content-Type": "text/plain; charset=utf-8"},
+            headers={"Content-Type": "text/plain"},
             data=text,
         )
         return latency

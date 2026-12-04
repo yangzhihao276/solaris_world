@@ -767,6 +767,8 @@ async def voce_server():
         if request.path.startswith("/api/bot/user/"):
             return web.json_response({"uid": int(request.match_info["uid"])})
         record.body = await request.read()
+        if request.path.startswith("/api/bot/send_to_user/") and record.content_type not in {"text/plain", "vocechat/file"}:
+            return web.Response(status=415)
         return web.Response(status=200)
 
     app = web.Application()
@@ -841,6 +843,20 @@ async def test_vocechat_concurrent_bots_share_pool_and_keep_per_request_credenti
     assert outgoing == {other.api_key: "另一 Bot 的正文".encode(), rotated.api_key: "换钥后的正文".encode()}
     health_row, = [row for row in rows if row.method == "GET"]
     assert health_row.query == {"uid": "43"}
+
+
+@pytest.mark.asyncio
+async def test_vocechat_0541_accepts_two_text_messages_then_image(voce_server, voce_channel):
+    """旧版服务按完整 Content-Type 匹配，正文仍须按 UTF-8 发送。"""
+    binding = bot_binding()
+    texts = ("第一段文字", "第二段文字")
+    for text in texts:
+        assert await voce_channel.send_text(binding, text) is True
+    assert await voce_channel.send_image(binding, BODY, FILENAME) is True
+    delivered = [row for row in voce_server.requests if row.path == "/api/bot/send_to_user/42"]
+    assert [row.content_type for row in delivered] == ["text/plain", "text/plain", "vocechat/file"]
+    assert [row.body for row in delivered[:2]] == [text.encode("utf-8") for text in texts]
+    assert json.loads(delivered[2].body) == {"path": "fixture-upload/fixture.png"}
 
 
 @pytest.mark.parametrize(("fail_path", "expected"), [(PREPARE, [PREPARE]), (UPLOAD, [PREPARE, UPLOAD])])
