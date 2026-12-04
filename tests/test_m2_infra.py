@@ -1042,14 +1042,26 @@ class ConsoleResources(HTMLParser):
         super().__init__()
         self.styles = []
         self.modules = []
+        self.inline_module = False
 
     def handle_starttag(self, tag, attrs):
-        """按标签属性区分样式、模块以及不参与检查的图标。"""
+        """按标签属性区分样式和外部或内联入口模块。"""
         fields = dict(attrs)
         if tag == "link" and "stylesheet" in (fields.get("rel") or "").lower().split():
             self.styles.append(fields.get("href"))
         if tag == "script" and (fields.get("type") or "").lower() == "module":
-            self.modules.append(fields.get("src"))
+            if "src" in fields:
+                self.modules.append(fields["src"])
+            else:
+                self.inline_module = True
+
+    def handle_data(self, data):
+        if self.inline_module:
+            self.modules.extend(specifier for _, specifier in MODULE_SPECIFIER.findall(data))
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.inline_module = False
 
 
 @pytest.fixture(scope="module")

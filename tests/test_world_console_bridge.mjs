@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 
 const calls = [];
 const get = new Map();
@@ -128,6 +130,32 @@ test("缺失、畸形响应仍失败，HTTP 401 保留登录失效提示", async
     http_status: 401,
     message: "登录已失效，请刷新 AstrBot 后台后重试",
   });
+});
+
+test("入口模块加载失败时退出同步状态，成功加载时不触碰占位页", async () => {
+  const html = readFileSync(new URL("../views/world_console/index.html", import.meta.url), "utf8");
+  const entry = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(entry, "HTML 入口须处理模块加载失败");
+  assert.match(entry, /import\("\.\/js\/shell\.js"\)/);
+  const evaluate = entry.replace('import("./js/shell.js")', "loadShell()");
+  const heading = { textContent: "正在同步世界信号" };
+  const changes = [];
+  const skeleton = {
+    classList: { remove: (value) => changes.push(value) },
+    querySelector: (selector) => ({ h1: heading, ".placeholder-copy": { append: (p) => changes.push(p.textContent) } })[selector],
+    querySelectorAll: () => [{ remove: () => changes.push("line removed") }],
+  };
+  const root = {
+    querySelector: (selector) => selector === ".shell-skeleton" ? skeleton : null,
+    setAttribute: (key, value) => changes.push([key, value]),
+  };
+  const document = { getElementById: (id) => id === "panel-root" ? root : null, createElement: () => ({}) };
+
+  await runInNewContext(evaluate, { document, loadShell: async () => {} });
+  assert.deepEqual(changes, []);
+  await runInNewContext(evaluate, { document, loadShell: async () => { throw new Error("module unavailable"); } });
+  assert.equal(heading.textContent, "控制台脚本未能加载");
+  assert.deepEqual(changes, ["shell-skeleton", "line removed", "请刷新 AstrBot 后台页面后重试。", ["aria-busy", "false"]]);
 });
 
 test("离线示例仍能返回清单并保留业务拒绝", async () => {

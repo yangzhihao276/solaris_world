@@ -9,7 +9,20 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/app.css">
-  <script type="module" src="./js/shell.js"></script>
+  <script type="module">
+    import("./js/shell.js").catch(() => {
+      const root = document.getElementById("panel-root");
+      const placeholder = root.querySelector(".shell-skeleton");
+      if (!placeholder) return;
+      placeholder.classList.remove("shell-skeleton");
+      placeholder.querySelector("h1").textContent = "控制台脚本未能加载";
+      placeholder.querySelectorAll(".skeleton-line").forEach((line) => line.remove());
+      const message = document.createElement("p");
+      message.textContent = "请刷新 AstrBot 后台页面后重试。";
+      placeholder.querySelector(".placeholder-copy").append(message);
+      root.setAttribute("aria-busy", "false");
+    });
+  </script>
 </head>
 <body>
   <!-- 光晕层交叉淡入以支持数据驱动的切色，全部装饰均从辅助技术隐藏。 -->
