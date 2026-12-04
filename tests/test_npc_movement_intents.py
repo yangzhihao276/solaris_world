@@ -1,0 +1,473 @@
+"""Issue #42: offline private chat -> persisted intent -> ordinary world tick."""
+
+import asyncio
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from shutil import copyfile
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+import pytest_asyncio
+
+from kernel.clock import WorldClock
+from kernel.contracts import ChatIdleSummaryPayload, EventNames
+from kernel.database import DatabaseError, WorldDatabase
+from kernel.event_bus import EventBus
+from kernel.models import ChannelBinding, CharacterProfile, LocationNode, RegionPack, VisualProfile
+from kernel.registry import Registry
+from modules.mod_chat_bridge import ChatBridgeModule
+from modules.mod_director import DirectorError, DirectorModule
+
+
+pytestmark = pytest.mark.asyncio
+ROLE = "role"
+SESSION = "fixture:FriendMessage:private"
+INVITE = "莉音，愿意和我一起去断鸣涧吗？"
+ACCEPT = "好，我会去断鸣涧。我现在还在信标，还没出发。"
+TIMESTAMP = datetime(2026, 12, 4, tzinfo=timezone.utc)
+MOVE = {"character_id": ROLE, "from_location_id": "beacon", "to_location_id": "hollow"}
+
+
+class OfflineRouter:
+    def __init__(self):
+        self.feedback = {"kind": "accept", "pair_index": 0, "destination": "断鸣涧"}
+        self.phase = {}
+        self.frames = []
+        self.idle_calls = 0
+        self.execute = None
+        self.include_move = True
+
+    async def call_json(self, purpose, prompt, schema, *, phase=None, **_options):
+        context = json.loads(prompt)
+        if phase is None:
+            assert purpose == "actor" and isinstance(context, list)
+            self.idle_calls += 1
+            data = {"npc_movement": self.feedback}
+        elif phase == "frame":
+            self.frames.append(context)
+            moves = context.get("pending_npc_moves", []) if self.include_move else []
+            location = moves[0]["to_location_id"] if moves else "beacon"
+            data = {
+                "region_id": "east" if location == "shore" else "west", "location_id": location,
+                "theme": f"情节 {len(self.frames)}", "scene_mode": "in_person" if moves else "remote",
+                "participants": [ROLE], "planned_moves": moves[:1],
+            }
+        elif phase == "play":
+            data = {"dialogue": "先留意周围的变化。"}
+        else:
+            data = {"title": "值守安排", "summary": "角色讨论值守。", "category": "daily",
+                    "execute_move_character_ids": self.execute}
+        data.update(self.phase.get(phase, {}))
+        return SimpleNamespace(value=schema.model_validate(data, strict=True),
+                               trace={"latency_ms": 0, "attempts": []})
+
+
+@pytest_asyncio.fixture
+async def world(tmp_path):
+    bus, registry, router = EventBus(), Registry(), OfflineRouter()
+    clock = WorldClock(lambda: TIMESTAMP)
+    db = WorldDatabase(tmp_path, bus, now=lambda: TIMESTAMP)
+    chat = ChatBridgeModule(db, bus, registry, router, clock=clock)
+    director = DirectorModule(db, bus, router, registry=registry, clock=clock)
+    try:
+        await db.initialize()
+        for region in ("west", "east"):
+            await db.save_region(RegionPack(id=region, name=region))
+        await db.save_locations([
+            LocationNode(id=key, name=name, region_id=region, node_type=kind, neighbors=neighbors, atmosphere="静谧")
+            for key, name, region, kind, neighbors in (
+                ("beacon", "信标", "west", "beacon", ["hollow", "shore"]),
+                ("hollow", "断鸣涧", "west", "wild", ["beacon"]),
+                ("island", "孤岛", "west", "wild", []),
+                ("shore", "码头", "east", "hub", ["beacon"]),
+            )
+        ])
+        await db.update_world_state({"player_location_id": "beacon", "debug_mode": True})
+        await db.save_character(CharacterProfile(
+            id=ROLE, name="莉音", personality="谨慎", current_location_id="beacon", current_activity="值守",
+            visual=VisualProfile(danbooru_name_hint=ROLE),
+            channel_bindings=[ChannelBinding(bound_session_umo=SESSION)],
+        ))
+        await chat.setup()
+        yield SimpleNamespace(db=db, director=director, router=router, bus=bus, data_dir=tmp_path)
+    finally:
+        await chat.teardown()
+        await director.teardown()
+        await db.close()
+
+
+def pair(user=INVITE, actor=ACCEPT, message_id="reply-1"):
+    return [{"role": "user", "content": user}, {"role": "assistant", "content": actor, "message_id": message_id}]
+
+
+async def idle(world, messages, session=SESSION):
+    await world.bus.publish(EventNames.CHAT_IDLE_SUMMARY, ChatIdleSummaryPayload(
+        character_id=ROLE, session_umo=session, messages=messages, trace_id="fixture-intent",
+    ))
+
+
+async def test_private_acceptance_is_only_completed_by_the_formal_movement_transaction(world):
+    moved = AsyncMock()
+    world.bus.on(EventNames.CHARACTER_MOVED, moved)
+    history = pair()
+    await idle(world, history)
+    await idle(world, history)
+    assert world.router.idle_calls == 1
+    await idle(world, history + history)  # same host reply ID, appended again
+    pending, = await world.db.query_pending_npc_movements()
+    assert pending.model_dump() == {"character_id": ROLE, "destination_location_id": "hollow"}
+    role = await world.db.get_character(ROLE)
+    assert (role.current_location_id, role.current_activity) == ("beacon", "值守")
+    assert not (await world.db.read_console_state())["pending_todos"]
+    assert not await world.db.query_recent_events()
+    moved.assert_not_called()
+
+    preview = await world.director.run_tick(dry_run=True)
+    assert preview.dry_run and preview.event.planned_moves == [MOVE]
+    assert world.router.frames[-1]["pending_npc_moves"] == [MOVE]
+    assert ACCEPT not in json.dumps(world.router.frames[-1], ensure_ascii=False)
+    assert await world.db.query_pending_npc_movements() == [pending]
+    assert not await world.db.query_recent_events()
+
+    world.router.include_move = False
+    ignored = await world.director.run_tick()
+    assert ignored.event.scene_mode == "remote" and ignored.event.planned_moves == []
+    world.router.include_move = True
+    world.router.execute = []
+    omitted = await world.director.run_tick()
+    assert omitted.event.planned_moves == []
+    assert await world.db.query_pending_npc_movements() == [pending]
+    moved.assert_not_called()
+
+    await world.db._run(lambda db: db.execute(
+        "CREATE TEMP TRIGGER fail_move BEFORE UPDATE OF data_json ON world_state "
+        "BEGIN SELECT RAISE(ABORT, 'fixture tick write failed'); END"
+    ))
+    world.router.execute = [ROLE]
+    with pytest.raises(DirectorError) as error:
+        await world.director.run_tick()
+    assert error.value.status_code == 500
+    assert (await world.db.get_character(ROLE)).current_location_id == "beacon"
+    assert await world.db.query_pending_npc_movements() == [pending]
+    assert len(await world.db.query_recent_events()) == 2
+    moved.assert_not_called()
+    await world.db._run(lambda db: db.execute("DROP TRIGGER fail_move"))
+
+    committed = await world.director.run_tick()
+    assert committed.event.planned_moves == [MOVE]
+    row = await world.db._run(lambda db: tuple(db.execute(
+        "SELECT status, committed_event_id FROM npc_movement_intents WHERE character_id=?", (ROLE,),
+    ).fetchone()))
+    assert row == ("completed", committed.event.id)
+    assert (await world.db.get_character(ROLE)).current_location_id == "hollow"
+    moved.assert_awaited_once()
+
+    await idle(world, history + history + history)
+    world.router.execute = None
+    later = await world.director.run_tick()
+    assert "pending_npc_moves" not in world.router.frames[-1]
+    assert later.event.planned_moves == []
+    assert not await world.db.query_pending_npc_movements()
+    moved.assert_awaited_once()
+
+
+@pytest.mark.parametrize(("player", "reply", "destination", "index"), [
+    (INVITE, "听起来不错，不过我还没决定。", "断鸣涧", 0),
+    (INVITE, "好，我知道了。", "断鸣涧", 0),
+    (INVITE, "好。我知道了。", "断鸣涧", 0),
+    (INVITE, "好。我不能陪你去断鸣涧。", "断鸣涧", 0),
+    (INVITE, "小明说：\n我会去断鸣涧。", "断鸣涧", 0),
+    ("小明说：\n陪我去断鸣涧好吗？", "好。", "断鸣涧", 0),
+    ("我和队友一起去断鸣涧。", "好。", "断鸣涧", 0),
+    (INVITE, "好。你先去断鸣涧。", "断鸣涧", 0),
+    (INVITE, "好，如果有空我就去断鸣涧。", "断鸣涧", 0),
+    (INVITE, "好，我明天去断鸣涧。", "断鸣涧", 0),
+    (INVITE, "好，我稍后去断鸣涧。", "断鸣涧", 0),
+    (INVITE, "好。18:30 再去断鸣涧。", "断鸣涧", 0),
+    (INVITE, "好，我出发了。", "断鸣涧", 0),
+    (INVITE, "好，到坡口了。", "断鸣涧", 0),
+    (INVITE, "对方说：‘我会去断鸣涧’。", "断鸣涧", 0),
+    (INVITE, "小明说，我会去断鸣涧。", "断鸣涧", 0),
+    (INVITE, "She said:\nI'll go to 断鸣涧.", "断鸣涧", 0),
+    (INVITE, "好，我会去断鸣涧。只是开玩笑。", "断鸣涧", 0),
+    (INVITE, "好，我会去北门秘密据点。", "断鸣涧", 0),
+    (INVITE, "好，我会去「北门秘密据点」。", "断鸣涧", 0),
+    (INVITE, "好，我会去码头。", "断鸣涧", 0),
+    (INVITE, "好，我会去「码头」。", "断鸣涧", 0),
+    (INVITE, "好，我不答应这次邀请。", "断鸣涧", 0),
+    ("我们去断鸣涧附近的秘密据点吧。", "好。", "断鸣涧", 0),
+    ("你愿意去断鸣涧或者码头吗？", "好。", "断鸣涧", 0),
+    ("角色扮演例句：‘我们一起去断鸣涧吧’。", "好。", "断鸣涧", 0),
+    ("我们一起去北门秘密据点吧。", "好。", "北门秘密据点", 0),
+    (INVITE, ACCEPT, "断鸣涧", 99),
+])
+async def test_rejects_ungrounded_model_suggestions(world, player, reply, destination, index):
+    world.router.feedback.update(destination=destination, pair_index=index)
+    await idle(world, pair(player, reply))
+    assert world.router.idle_calls == 1
+    assert not await world.db.query_pending_npc_movements()
+    assert (await world.db.get_character(ROLE)).current_location_id == "beacon"
+
+
+async def test_cancelled_and_unreachable_intents_do_not_move_role(world):
+    history = pair("陪我去孤岛好吗？", "好，我会去孤岛。")
+    world.router.feedback.update(destination="孤岛")
+    await idle(world, history)
+    assert (await world.db.query_pending_npc_movements())[0].destination_location_id == "island"
+    result = await world.director.run_tick()
+    assert "pending_npc_moves" not in world.router.frames[-1] and result.event.planned_moves == []
+    assert await world.db.query_pending_npc_movements()
+
+    world.router.feedback.update(kind="withdraw")
+    history += pair("你还要去孤岛吗？", "抱歉，我不去了。", "reply-2")
+    await idle(world, history)
+    assert not await world.db.query_pending_npc_movements()
+    assert (await world.db.get_character(ROLE)).current_location_id == "beacon"
+
+    world.router.feedback.update(kind="accept", destination="码头")
+    await idle(world, history + pair("我们一起去「码头」吧。", "好，我会去码头。", "reply-3"))
+    result = await world.director.run_tick()
+    assert result.event.planned_moves == [MOVE | {"to_location_id": "shore", "via_beacon_id": "beacon"}]
+    assert (await world.db.get_world_state()).player_location_id == "beacon"
+    assert not await world.db.query_pending_npc_movements()
+
+
+async def test_withdrawal_only_applies_to_the_trip_that_was_cancelled(world):
+    history = pair()
+    await idle(world, history)
+    world.router.feedback["kind"] = "withdraw"
+    history += pair("你还要去断鸣涧吗？", "我不去其他据点，断鸣涧见。", "reply-2")
+    await idle(world, history)
+    assert (await world.db.query_pending_npc_movements())[0].destination_location_id == "hollow"
+
+    history += pair("取消这次去断鸣涧的行程。", "知道了。", "reply-3")
+    await idle(world, history)
+    assert not await world.db.query_pending_npc_movements()
+
+
+@pytest.mark.parametrize("reply", ["好。", "好，我愿意陪你去断鸣涧。"])
+async def test_actor_can_accept_by_name_or_direct_response(world, reply):
+    await idle(world, pair(actor=reply))
+    pending, = await world.db.query_pending_npc_movements()
+    assert pending.destination_location_id == "hollow"
+
+
+@pytest.mark.parametrize(("kind", "index"), [("accept", 0), ("withdraw", 1)])
+async def test_later_confirmation_supersedes_an_earlier_cancellation(world, kind, index):
+    history = pair()
+    history += pair("取消这次去断鸣涧的行程。", "知道了。", "reply-2")
+    history += pair(INVITE, ACCEPT, "reply-3")
+    world.router.feedback.update(kind=kind, pair_index=index)
+
+    await idle(world, history)
+
+    pending, = await world.db.query_pending_npc_movements()
+    assert pending.destination_location_id == "hollow"
+
+
+@pytest.mark.parametrize("cancel_later_trip", [False, True])
+async def test_later_acceptance_replaces_an_earlier_destination(world, cancel_later_trip):
+    history = pair() + pair("我们一起去码头吧。", "好，我会去码头。", "reply-2")
+    if cancel_later_trip:
+        history += pair("取消这次去码头的行程。", "知道了。", "reply-3")
+
+    await idle(world, history)
+
+    pending = await world.db.query_pending_npc_movements()
+    assert [item.destination_location_id for item in pending] == ([] if cancel_later_trip else ["shore"])
+
+
+async def test_disabling_source_binding_withdraws_pending_movement(world):
+    await idle(world, pair())
+    assert await world.db.query_pending_npc_movements()
+
+    await world.db.save_channel_bindings(ROLE, [ChannelBinding(bound_session_umo=SESSION, enabled=False)])
+    await world.db.save_channel_bindings(ROLE, [ChannelBinding(bound_session_umo=SESSION)])
+
+    assert not await world.db.query_pending_npc_movements()
+    result = await world.director.run_tick()
+    assert result.event.planned_moves == []
+
+
+async def test_location_named_inside_the_destination_is_not_a_second_destination(world):
+    await world.db.save_locations([
+        LocationNode(id="short-name", name="断鸣", region_id="west", node_type="wild", atmosphere="静谧"),
+    ])
+
+    await idle(world, pair())
+
+    pending, = await world.db.query_pending_npc_movements()
+    assert pending.destination_location_id == "hollow"
+
+
+async def test_other_private_binding_cannot_cancel_the_source_sessions_intent(world):
+    other = "fixture:PrivateMessage:other"
+    await world.db.save_channel_bindings(ROLE, [
+        ChannelBinding(bound_session_umo=SESSION), ChannelBinding(bound_session_umo=other),
+    ])
+    history = pair()
+    await idle(world, history)
+    world.router.feedback.update(kind="withdraw")
+    cancellation = pair("取消这次去断鸣涧的行程。", "知道了。", "reply-2")
+
+    await idle(world, cancellation, other)
+    assert (await world.db.query_pending_npc_movements())[0].destination_location_id == "hollow"
+
+    await idle(world, history + cancellation)
+    assert not await world.db.query_pending_npc_movements()
+
+
+async def test_bound_group_chat_cannot_create_npc_intent(world):
+    group = "fixture:GroupMessage:public"
+    await world.db.save_channel_bindings(ROLE, [ChannelBinding(bound_session_umo=group)])
+    world.router.phase[None] = {"mood": "安静"}  # Existing idle feedback is unaffected.
+    await idle(world, pair(), group)
+    assert world.router.idle_calls == 1
+    assert (await world.db.get_character(ROLE)).mood == "安静"
+    assert not await world.db.query_pending_npc_movements()
+
+
+@pytest.mark.parametrize("reply", ["我不去了。", "我去不了断鸣涧。", "我不答应。"])
+async def test_pending_trip_is_cancelled_even_if_extractor_omits_the_decision(world, reply):
+    history = pair()
+    await idle(world, history)
+    world.router.feedback = None
+
+    await idle(world, history + pair("你还要去断鸣涧吗？", reply, "reply-2"))
+
+    assert not await world.db.query_pending_npc_movements()
+    assert (await world.director.run_tick()).event.planned_moves == []
+
+
+@pytest.mark.parametrize("kind", ["accept", "withdraw"])
+async def test_accepting_then_cancelling_replacement_does_not_restore_old_trip(world, kind):
+    history = pair()
+    await idle(world, history)
+    history += pair("我们一起去码头吧。", "好，我会去码头。", "reply-2")
+    history += pair("取消这次去码头的行程。", "知道了。", "reply-3")
+    world.router.feedback.update(kind=kind, destination="码头", pair_index=int(kind == "withdraw"))
+
+    await idle(world, history)
+
+    assert not await world.db.query_pending_npc_movements()
+    assert (await world.director.run_tick()).event.planned_moves == []
+
+
+async def test_idle_waits_for_tick_and_watermark_failure_rolls_back_intent(world):
+    await world.db._run(lambda db: db.execute(
+        "CREATE TEMP TRIGGER fail_watermark BEFORE INSERT ON module_kv "
+        "BEGIN SELECT RAISE(ABORT, 'fixture watermark write failed'); END"
+    ))
+    async with world.db.scheduling():
+        processing = asyncio.create_task(idle(world, pair()))
+        async with asyncio.timeout(5):
+            while not world.db._schedule_waiters:
+                await asyncio.sleep(0)
+        assert not processing.done()
+        assert world.router.idle_calls == 0
+        with pytest.raises(DatabaseError, match="世界正在推演中"):
+            await world.director.run_tick()
+    await processing
+    assert not await world.db.query_pending_npc_movements()
+    key = f"idle_watermark:{ROLE}:{SESSION}"
+    assert await world.db.get_module_value("mod_chat_bridge", key) is None
+    await world.db._run(lambda db: db.execute("DROP TRIGGER fail_watermark"))
+
+    await idle(world, pair())
+
+    assert world.router.idle_calls == 2
+    assert await world.db.query_pending_npc_movements()
+    assert (await world.db.get_module_value("mod_chat_bridge", key))["last_message_count"] == 2
+
+
+@pytest.mark.parametrize("change", ["unbind", "move_origin"])
+async def test_concurrent_change_rejects_stale_scene_atomically(world, change, monkeypatch):
+    await idle(world, pair())
+    moved = AsyncMock()
+    world.bus.on(EventNames.CHARACTER_MOVED, moved)
+    other = WorldDatabase(world.data_dir)
+    await other.initialize()
+    review = world.director._review_settlement
+
+    async def review_then_change(*args):
+        moves = await review(*args)
+        if change == "unbind":
+            await other.save_channel_bindings(ROLE, [])
+        else:
+            await other.save_character({"id": ROLE, "current_location_id": "shore"})
+        return moves
+
+    monkeypatch.setattr(world.director, "_review_settlement", review_then_change)
+    try:
+        with pytest.raises(DirectorError) as error:
+            await world.director.run_tick()
+    finally:
+        await other.close()
+    assert error.value.status_code == 409
+    if change == "unbind":
+        assert error.value.code == "NPC_MOVEMENT_INTENT_CHANGED"
+        assert (await world.db.get_character(ROLE)).current_location_id == "beacon"
+        assert not await world.db.query_pending_npc_movements()
+    else:
+        assert error.value.code == "CHARACTER_LOCATION_CHANGED"
+        assert (await world.db.get_character(ROLE)).current_location_id == "shore"
+        assert await world.db.query_pending_npc_movements()
+    assert not await world.db.query_recent_events()
+    assert (await world.db.get_world_state()).tick_count == 0
+    moved.assert_not_awaited()
+
+
+async def test_migration_upgrades_a_populated_v1_database(world, tmp_path):
+    migrations = tmp_path / "legacy-migrations"
+    migrations.mkdir()
+    copyfile(Path(__file__).parents[1] / "kernel/migrations/001_init.sql", migrations / "001_init.sql")
+    data_dir = tmp_path / "legacy-data"
+    legacy = WorldDatabase(data_dir, migrations_dir=migrations)
+    key = f"idle_watermark:{ROLE}:{SESSION}"
+    watermark = {"last_message_count": 2, "last_message_hash": "legacy", "last_summarized_at_iso": TIMESTAMP.isoformat()}
+    try:
+        await legacy.initialize()
+        for region in ("west", "east"):
+            await legacy.save_region(RegionPack(id=region, name=region))
+        await legacy.save_locations((await world.db.read_console_state())["locations"])
+        await legacy.update_world_state({"player_location_id": "beacon"})
+        role = await legacy.save_character(await world.db.get_character(ROLE))
+        await legacy.set_module_value("mod_chat_bridge", key, watermark)
+        assert await legacy._run(lambda db: db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]) == 1
+    finally:
+        await legacy.close()
+
+    for _ in range(2):
+        upgraded = WorldDatabase(data_dir)
+        try:
+            await upgraded.initialize()
+            versions = await upgraded._run(lambda db: [row[0] for row in db.execute(
+                "SELECT version FROM schema_migrations ORDER BY version"
+            )])
+            assert versions == [1, 2]
+            assert await upgraded.get_character(ROLE) == role
+            assert await upgraded.get_module_value("mod_chat_bridge", key) == watermark
+            assert not await upgraded.query_pending_npc_movements()
+        finally:
+            await upgraded.close()
+
+
+async def test_pending_intent_survives_reopen_but_not_story_rollback(world):
+    snapshot = await world.db.create_snapshot("承诺前存档")
+    history = pair()
+    await idle(world, history)
+    second_connection = WorldDatabase(world.data_dir)
+    try:
+        await second_connection.initialize()
+        pending, = await second_connection.query_pending_npc_movements()
+        assert pending.destination_location_id == "hollow"
+    finally:
+        await second_connection.close()
+
+    await world.db.rollback_snapshot(snapshot["id"])
+    await idle(world, history)
+    assert not await world.db.query_pending_npc_movements()
+    assert world.router.idle_calls == 1  # Restoring the story does not reset the chat watermark.
+    assert (await world.db.get_character(ROLE)).current_location_id == "beacon"

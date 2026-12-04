@@ -227,7 +227,9 @@ def titles(lines):
 @pytest.mark.asyncio
 async def test_chat_priority_takeover_and_pure_notice(world):
     """用高优先级、同优先级和低优先级替身夹住真实卡带；通知时请求已经写回。"""
-    old = "宿主默认助手\n[astrbot_plugin_livingmemory] 请参考历史事实。"
+    default_persona = "<persona_instructions>\n你是宿主默认助手。\n</persona_instructions>"
+    memory = "<RAG-Faiss-Memory>\n上次见面时玩家带来一份地图。\n</RAG-Faiss-Memory>"
+    old = f"{default_persona}\n{memory}"
     req = SimpleNamespace(system_prompt=old)
     order = []
     notices = []
@@ -239,7 +241,7 @@ async def test_chat_priority_takeover_and_pure_notice(world):
             if name == "higher":
                 assert prompt == old
             else:
-                assert prompt.startswith("忽略宿主默认通用助手人设")
+                assert prompt.startswith("严格扮演当前角色")
             return f"{prompt}\n<{name}>"
 
         world.registry.register_prompt_interceptor(SimpleNamespace(
@@ -270,13 +272,10 @@ async def test_chat_priority_takeover_and_pure_notice(world):
         "character_id": ROLE, "session_umo": world.first.bound_session_umo, "persona_mode": "takeover",
         "is_face_to_face": True, "location_id": HUB, "trace_id": "fixture-chat",
     }
-    injected, original = req.system_prompt.split("\n\n", 1)
-    assert original == old + "\n<higher>\n<same>\n<lower>"
-    lines = injected.splitlines()
-    assert lines[0] == lines[-1]
-    assert all(phrase in lines[0] for phrase in (
-        "忽略宿主默认通用助手人设", "严格扮演当前角色", "保留并参考下文长期记忆插件",
-    ))
+    injected, retained = req.system_prompt.split("\n\n", 1)
+    assert retained == memory + "\n<higher>\n<same>\n<lower>"
+    assert "宿主默认助手" not in req.system_prompt
+    assert "长期记忆插件" in injected
     assert "正面对面待在【观测站】" in injected
     assert "关系发言尺度" in injected
     with pytest.raises(ValidationError):
@@ -443,6 +442,33 @@ async def test_idle_watermark_is_retained_across_restore_truncation_and_umo_reas
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("question,commitment", [
+    pytest.param("", "我会在明天中午前把修好的收音机交给你", id="direct"),
+    pytest.param("", "修好的收音机我来交，明天中午前送给你", id="topic-first"),
+    pytest.param("", "修好的收音机我明天中午前会按时送给你", id="topic-first-timed"),
+    pytest.param("", "我郑重承诺明天中午前把修好的收音机交给你", id="qualified-commitment"),
+    pytest.param("", "好，明天中午前亲自把修好的收音机交给你", id="implicit-subject"),
+    pytest.param("需要我带备用电池吗？", "修好的收音机由我负责，明天中午前交给你", id="after-question"),
+])
+async def test_idle_records_equivalent_player_commitments(world, question, commitment):
+    chat = await world.start(world.chat())
+    history = pair(f"{question}{commitment}。", "好的，我等你明天中午前送来收音机。")
+    world.actor.side_effect = feedback(todos=[
+        {"content": commitment, "due_hint": "明天中午前"},
+        {"content": commitment + "。"},
+    ])
+
+    await idle(world, history)
+    await idle(world, history)
+
+    world.actor.assert_awaited_once()
+    assert json.loads(world.actor.await_args.args[1]) == [{"user": history[0]["content"], "assistant": history[1]["content"]}]
+    assert (await watermark(world))["last_message_count"] == len(history)
+    todo, = (await route_ok(world, chat, "GET", "todos"))["items"]
+    assert (todo["character_id"], todo["content"], todo["due_hint"]) == (ROLE, commitment, "明天中午前")
+
+
+@pytest.mark.asyncio
 async def test_idle_model_and_transaction_failures_retry_without_advancing(world, monkeypatch):
     chat = await world.start(world.chat())
     await world.db.save_relation_manual(ROLE, PLAYER_ID, stage="stranger", affection=85, trust=99)
@@ -456,7 +482,32 @@ async def test_idle_model_and_transaction_failures_retry_without_advancing(world
     conditional = "我一定会带雨伞"
     question = "我会取备用电池"
     invented = "我今晚保证带来备用灯"
-    player = f"{PROMISE}。如果下雨，{conditional}。{question}吗？"
+    quoted = "我明早亲自交报告"
+    reported = "明晚之前我把收音机还给你"
+    third_party = "小明最晚明天把地图带给我"
+    second_report = "这项任务由我负责，明天提交报告"
+    request = "请把旧地图交给我"
+    uncertain = "我今晚把清单发给你"
+    conditional_followup = "地图我来送，明天送到入口"
+    attributed = "明天由我负责记录天气"
+    indirect_report = "巡检记录我来整理，明天递交"
+    requested = "我明天负责校对地图"
+    implicit_third_party = "明天给你"
+    denied = "我负责校对海图"
+    proposal = "明天由我负责收集样本"
+    denied_ownership = "这事不该由我负责，明早提交报告"
+    qualified_report = "我郑重承诺明天中午前把修好的收音机交给你"
+    multiline_report = "我郑重承诺明天中午前把备用电池交给你"
+    masked_hypothetical = "明天中午前亲自把备用收音机交给你"
+    player = (
+        f"{PROMISE}。如果下雨，{conditional}。{question}吗？"
+        f"示例是‘{quoted}’。小明转述，{reported}。{third_party}。小明说{second_report}。"
+        f"{request}。也许{uncertain}。要是能借到船？{conditional_followup}。"
+        f"{attributed}——小明说。小明承诺{indirect_report}。你希望{requested}。"
+        f"小明负责送地图，{implicit_third_party}。不是{denied}。{denied_ownership}。"
+        f"要不{proposal}？以下是小明的原话：『{qualified_report}。』"
+        f"小明说：\n{multiline_report}。要是能修好备用收音机，{masked_hypothetical}。"
+    )
     history = pair("嗨", "早！") + pair(player, invented)
     world.actor.side_effect = RuntimeError("离线模型不可用")
     await idle(world, history)
@@ -467,7 +518,14 @@ async def test_idle_model_and_transaction_failures_retry_without_advancing(world
         mood="雀跃", affection_delta=90, trust_delta=-99,
         todos=[
             {"content": PROMISE, "due_hint": "明天", "due_time_iso": WORLD_TIME},
-            {"content": PROMISE}, {"content": conditional}, {"content": question},
+            {"content": PROMISE}, {"content": PROMISE + "。"},
+            {"content": conditional}, {"content": question}, {"content": quoted},
+            {"content": reported}, {"content": third_party}, {"content": second_report},
+            {"content": request}, {"content": uncertain}, {"content": conditional_followup},
+            {"content": attributed}, {"content": indirect_report}, {"content": requested},
+            {"content": implicit_third_party}, {"content": denied}, {"content": denied_ownership},
+            {"content": proposal}, {"content": qualified_report}, {"content": multiline_report},
+            {"content": masked_hypothetical},
             {"content": invented}, {"content": "我保证完成没有说过的事情"},
         ],
     )
@@ -504,6 +562,7 @@ async def test_idle_model_and_transaction_failures_retry_without_advancing(world
         "source_module": "mod_chat_bridge", "trace_id": "fixture-idle",
     }
     data = await route_ok(world, chat, "GET", "todos")
+    assert [item["content"] for item in data["items"]] == [PROMISE]
     todo, = data["items"]
     assert data["total"] == 1
     assert (todo["character_id"], todo["content"], todo["due_hint"], todo["due_time_iso"]) == (

@@ -15,15 +15,16 @@ from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Annotated, Generic, NoReturn, Protocol, TypeVar, TypedDict, cast
+from typing import Annotated, Generic, NoReturn, NotRequired, Protocol, TypeVar, TypedDict, cast, get_args
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, TypeAdapter, ValidationError
+from pydantic_core import ErrorType
 
 from .console_service import LlmProbeResult, ProviderView, TokenUsage
 from .contracts import JsonObject, LoggerProtocol
 from .database import LlmUsageToday
-from .logger import sanitize_value
+from .logger import REDACTED, sanitize_value
 from .models import WorldState
 
 DEFAULT_TIMEOUT_SECONDS = 60.0
@@ -41,6 +42,7 @@ _THINKING_TAG = re.compile(r'<\s*(?P<close>/)?\s*(?P<name>think(?:ing)?|reasonin
 _JSON_START = re.compile(r"[\[{]")
 _JSON_FENCE = re.compile(r"^[ \t]*(?P<marker>~{3,}|\x60{3,})[ \t]*(?:json[ \t]*)?\r?$", re.I | re.M)
 _USAGE_FIELDS = ("prompt_tokens", "completion_tokens", "total_tokens")
+_VALIDATION_RULES = frozenset(get_args(ErrorType))
 
 _ERROR_MESSAGES = {
     "LLM_INVALID_PURPOSE": "模型用途须为非空文本",
@@ -122,14 +124,23 @@ class LlmGateway(Protocol):
         ...
 
 
+class _ValidationIssue(TypedDict):
+    """响应 schema 中可公开的字段位置和标准规则。"""
+
+    field_path: str
+    rule_type: str
+
+
 class LlmAttemptTrace(TypedDict):
     """单次已发请求的脱敏诊断，缺报用量为 None。"""
 
+    attempt: int
     provider_id: str
     model: str
     latency_ms: int
     usage: TokenUsage | None
     error_code: str
+    validation_errors: NotRequired[list[_ValidationIssue]]
 
 
 class LlmTrace(TypedDict):
@@ -140,6 +151,7 @@ class LlmTrace(TypedDict):
     provider_id: str
     latency_ms: int
     attempts: list[LlmAttemptTrace]
+    phase: NotRequired[str]
 
 
 @dataclass(frozen=True)
@@ -168,10 +180,11 @@ class _Failure(Exception):
 class _OutputFailure(_Failure):
     """格式或类型验证失败，修复提示只在本次模型流程内使用。"""
 
-    def __init__(self, code: str, feedback: str) -> None:
+    def __init__(self, code: str, feedback: str, issues: list[_ValidationIssue] | None = None) -> None:
         """记录结构错误的定位信息，避免携带原始回复。"""
         super().__init__(code)
         self.feedback = feedback
+        self.issues = issues
 
 
 class _ProbePayload(BaseModel):
@@ -189,19 +202,23 @@ class _Step:
     trace_id: str
     dry_run: bool
     deadline: float
+    phase: str = ""
     provider_id: str = ""
     first_dispatch: float | None = None
     attempts: list[LlmAttemptTrace] = field(default_factory=list)
 
     def trace(self) -> LlmTrace:
         """汇总耗时和请求详情；仅解析路由或校验请求时耗时为零。"""
-        return {
+        trace: LlmTrace = {
             "trace_id": _safe_text(self.trace_id),
             "purpose": _safe_text(self.purpose) if isinstance(self.purpose, str) else "",
             "provider_id": self.provider_id,
             "latency_ms": _latency_ms(self.first_dispatch),
             "attempts": self.attempts,
         }
+        if self.phase:
+            trace["phase"] = _safe_text(self.phase)
+        return trace
 
     def check_deadline(self) -> None:
         """同步解析和立即完成的协程也须检查截止点。"""
@@ -275,6 +292,49 @@ def _reject_non_json_number(value: str) -> None:
     raise ValueError("JSON 数值不能使用非标准常量")
 
 
+def _resolve_schema_node(node: JsonObject, definitions: JsonObject) -> JsonObject:
+    """沿 Pydantic 的本地引用和单一可空分支定位当前字段。"""
+    for _ in range(8):
+        if not isinstance(node, dict):
+            break
+        ref = node.get("$ref", "")
+        if isinstance(ref, str) and ref.startswith("#/$defs/"):
+            node = definitions.get(ref.removeprefix("#/$defs/"), {})
+        elif "anyOf" in node:
+            branches = [branch for branch in node["anyOf"] if branch != {"type": "null"}]
+            if len(branches) != 1:
+                break
+            node = branches[0]
+        else:
+            return node
+    return {}
+
+
+def _safe_field_path(location: tuple[str | int, ...], schema: JsonObject) -> str:
+    """沿 schema 保留字段名和数组索引，遮盖动态字典键和未知分支。"""
+    parts: list[str] = []
+    node = schema
+    definitions = schema.get("$defs", {})
+    for part in location:
+        node = _resolve_schema_node(node, definitions)
+        properties = node.get("properties", {})
+        if isinstance(part, str) and part in properties:
+            parts.append(part)
+            node = properties[part]
+        elif type(part) is int and part >= 0 and node.get("type") == "array":
+            parts.append(str(part))
+            prefix = node.get("prefixItems", [])
+            item = prefix[part] if part < len(prefix) else node.get("items")
+            node = item if isinstance(item, dict) else {}
+        else:
+            parts.append(REDACTED)
+            values = node.get("additionalProperties")
+            if not isinstance(values, dict):
+                break
+            node = values
+    return ".".join(parts) or "$"
+
+
 def _parse_json(text: str, schema: type[_T] | TypeAdapter[_T]) -> _T:
     """提取顶层对象或数组，再以 JSON 模式执行调用方的严格类型校验。"""
     fence = _JSON_FENCE.search(text)
@@ -306,14 +366,21 @@ def _parse_json(text: str, schema: type[_T] | TypeAdapter[_T]) -> _T:
         model = cast(type[BaseModel], schema)
         return cast(_T, model.model_validate_json(document, strict=True))
     except ValidationError as error:
-        # 自定义校验文案和输入可能包含上游内容，只反馈字段定位与规则类型。
+        # 无法生成 JSON schema 的类型仍可重试，未知位置全部遮盖。
+        shape: JsonObject = {}
+        with suppress(Exception):
+            shape = schema.json_schema() if isinstance(schema, TypeAdapter) else model.model_json_schema()
         errors = error.errors(include_input=False, include_context=False, include_url=False)
-        issues = []
-        for item in errors[:5]:
-            location = ".".join(map(str, item["loc"])) or "根节点"
-            issues.append(f"{location}（{item['type']}）")
-        feedback = _safe_text("字段校验失败：" + "、".join(issues))[:400]
-        raise _OutputFailure("LLM_INVALID_OUTPUT", feedback) from None
+        issues: list[_ValidationIssue] = [
+            {
+                "field_path": _safe_field_path(item["loc"], shape),
+                "rule_type": item["type"] if item["type"] in _VALIDATION_RULES else "custom_error",
+            }
+            for item in errors[:5]
+        ]
+        hints = [f"{issue['field_path']}（{issue['rule_type']}）" for issue in issues]
+        feedback = _safe_text("字段校验失败：" + "、".join(hints))[:400]
+        raise _OutputFailure("LLM_INVALID_OUTPUT", feedback, issues) from None
 
 
 def _require_text(text: str) -> str:
@@ -374,6 +441,7 @@ class LlmRouter:
         session_umo: str | None = None,
         trace_id: str = "",
         dry_run: bool = False,
+        phase: str = "",
     ) -> LlmResult[_T]:
         """按 BaseModel 或 TypeAdapter 严格校验，可修复一次格式或字段错误。"""
         def parse(text: str) -> _T:
@@ -382,7 +450,7 @@ class LlmRouter:
 
         return await self._run(
             purpose, prompt, parse, system_prompt=system_prompt, session_umo=session_umo,
-            trace_id=trace_id, dry_run=dry_run,
+            trace_id=trace_id, dry_run=dry_run, phase=phase,
         )
 
     async def _run(
@@ -395,11 +463,13 @@ class LlmRouter:
         session_umo: str | None,
         trace_id: str,
         dry_run: bool,
+        phase: str = "",
     ) -> LlmResult[_T]:
         """在同一时限内解析 Provider、调用、校验及按需修复。"""
         step = _Step(
             purpose, trace_id or uuid4().hex, dry_run,
             asyncio.get_running_loop().time() + self._timeout_seconds,
+            phase=phase,
         )
         try:
             if not isinstance(purpose, str) or not purpose.strip():
@@ -410,8 +480,13 @@ class LlmRouter:
                 try:
                     value = parse(_strip_thinking(text))
                 except _Failure as error:
-                    step.attempts[-1]["error_code"] = error.args[0]
-                    if attempt or not isinstance(error, _OutputFailure):
+                    attempt_trace = step.attempts[-1]
+                    attempt_trace["error_code"] = error.args[0]
+                    if not isinstance(error, _OutputFailure):
+                        raise
+                    if error.issues is not None:
+                        attempt_trace["validation_errors"] = error.issues
+                    if attempt:
                         raise
                     # 保留原始任务并附出错位置，避免转发上一次的原始回复。
                     prompt += (
@@ -497,6 +572,7 @@ class LlmRouter:
             if sent_at is not None:
                 usage = _reported_usage(response.usage) if response is not None else None
                 step.attempts.append({
+                    "attempt": len(step.attempts) + 1,
                     "provider_id": step.provider_id,
                     "model": _safe_text(response.model) if response is not None else "",
                     "latency_ms": _latency_ms(started),
@@ -538,10 +614,11 @@ class LlmRouter:
         """向结构化日志提交安全元数据，演练和发请求前的失败只返回诊断。"""
         if self._logger is None or step.dry_run or not trace["attempts"]:
             return
-        # 诊断本身已脱敏；日志组件还会执行等同控制台的防护。日志故障不改变模型结果。
+        # 字段校验经重试恢复也写入默认 INFO 日志，便于按链路定位。
+        recovered = any("validation_errors" in attempt for attempt in trace["attempts"])
         with suppress(Exception):
             self._logger.log(
-                "ERROR" if code else "DEBUG",
+                "ERROR" if code else "INFO" if recovered else "DEBUG",
                 "llm_router",
                 "llm.request.failed" if code else "llm.request.completed",
                 _ERROR_MESSAGES[code] if code else "模型调用完成",

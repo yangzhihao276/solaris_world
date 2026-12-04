@@ -225,6 +225,7 @@ class ChatIdleSummaryPayload(_EventPayload):
     messages: list[JsonObject]
     trace_id: str
     idle_minutes: int = 10
+    conversation_id: str | None = None
 
 
 class CharacterMovedPayload(_EventPayload):

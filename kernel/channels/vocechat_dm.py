@@ -27,6 +27,7 @@ from .base import BaseChannelAdapter
 DEFAULT_VOCECHAT_BASE_URL = "http://localhost:3000"
 _HANDSHAKE_TEXT = "【索拉里斯世界引擎】这是一条 VoceChat 私聊通道握手测试消息。"
 _MAX_UID = 2**63 - 1
+_BOT_UID_MISMATCH = "VoceChat Bot UID 与 API 密钥归属不一致"
 _LOG = logging.getLogger(__name__)
 
 
@@ -59,6 +60,16 @@ def _normalize_base_url(base_url: str) -> str:
     if port in {8080, 8081} or "vocechat_webhook" in unquote(parts.path).casefold().split("/"):
         raise ValueError("请填写 VoceChat 发信 API 地址，入站 webhook 地址仅用于收信")
     return value.rstrip("/")
+
+
+def _key_owner_uid(key: str) -> int | None:
+    """读取 0.5.41 密钥中 32 字节签名后的 UID 声明，签名由服务端核验。"""
+    try:
+        claims = json.loads(bytes.fromhex(key)[32:])
+    except (ValueError, RecursionError):
+        return None
+    uid = claims.get("uid") if isinstance(claims, dict) else None
+    return uid if type(uid) is int and 1 <= uid <= _MAX_UID else None
 
 
 class VoceChatDMChannel(BaseChannelAdapter):
@@ -123,6 +134,16 @@ class VoceChatDMChannel(BaseChannelAdapter):
         uid = int(digits)
         if uid > _MAX_UID:
             raise _ChannelError("VoceChat 私聊收件人 UID 超出支持范围")
+        return key, uid
+
+    def _delivery_credentials(self, binding: ChannelBinding) -> tuple[str, int]:
+        """发信前拒绝明确的归属冲突，兼容未设置 Bot UID 或无法本地解读的密钥。"""
+        key, uid = self._credentials(binding)
+        bot_uid = binding.bot_uid
+        if bot_uid is not None:
+            key_uid = _key_owner_uid(key)
+            if key_uid is not None and key_uid != bot_uid:
+                raise _ChannelError(_BOT_UID_MISMATCH)
         return key, uid
 
     def _get_session(self) -> aiohttp.ClientSession:
@@ -197,7 +218,7 @@ class VoceChatDMChannel(BaseChannelAdapter):
 
     async def _send_text(self, binding: ChannelBinding, text: str) -> int:
         """以 UTF-8 纯文字发送到本次绑定的收件人，返回请求耗时。"""
-        key, uid = self._credentials(binding)
+        key, uid = self._delivery_credentials(binding)
         _, latency = await self._request(
             "POST",
             f"/api/bot/send_to_user/{uid}",
@@ -222,7 +243,7 @@ class VoceChatDMChannel(BaseChannelAdapter):
         """按 VoceChat 0.5.41 的准备、上传、发送顺序投递私聊图片。"""
         event = "image_prepare"
         try:
-            key, uid = self._credentials(binding)
+            key, uid = self._delivery_credentials(binding)
             if (
                 not image_bytes or not filename.strip() or filename in {".", ".."}
                 or "/" in filename or "\\" in filename or not filename.isprintable()
@@ -275,15 +296,8 @@ class VoceChatDMChannel(BaseChannelAdapter):
             bot_uid = binding.bot_uid
             if type(bot_uid) is not int or not 1 <= bot_uid <= _MAX_UID:
                 raise _ChannelError("请填写有效的 VoceChat Bot UID")
-            # 0.5.41 的十六进制密钥包含 32 字节签名及 JSON 负载。
-            # 客户端仅读取候选身份，签名和有效性由下面的 Bot API 核验。
-            try:
-                encoded = bytes.fromhex(key)
-                claims = json.loads(encoded[32:])
-            except (ValueError, RecursionError):
-                raise _ChannelError("无法核验 VoceChat Bot API 密钥的归属") from None
-            key_uid = claims.get("uid") if isinstance(claims, dict) else None
-            if type(key_uid) is not int or not 1 <= key_uid <= _MAX_UID:
+            key_uid = _key_owner_uid(key)
+            if key_uid is None:
                 raise _ChannelError("无法核验 VoceChat Bot API 密钥的归属")
 
             # 0.5.41 的处理器从查询参数读取 UID，路径与查询均传入同一 UID。
@@ -296,7 +310,7 @@ class VoceChatDMChannel(BaseChannelAdapter):
             ):
                 raise _ChannelError("VoceChat Bot UID 未通过机器人身份核验", bot_latency)
             if bot_uid != key_uid:
-                raise _ChannelError("VoceChat Bot UID 与 API 密钥归属不一致", bot_latency)
+                raise _ChannelError(_BOT_UID_MISMATCH, bot_latency)
 
             user, user_latency = await self._request(
                 "GET", f"/api/bot/user/{uid}", key, params={"uid": uid}, read_json=True,

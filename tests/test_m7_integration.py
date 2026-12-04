@@ -454,6 +454,75 @@ async def test_prompt_chain_order_error_isolation_and_six_field_notice(plugin):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("mode,wrapped,preset_index", [
+    pytest.param("takeover", True, 0, id="astrbot-v4-persona"),
+    pytest.param("takeover", True, 1, id="memory-before-presets"),
+    pytest.param("takeover", True, None, id="unmatched-presets"),
+    pytest.param("takeover", False, None, id="untagged-persona"),
+    pytest.param("append", True, 0, id="append"),
+])
+async def test_host_persona_mode_preserves_independent_memory(plugin, mode, wrapped, preset_index):
+    role, _ = await bound_roles(plugin)
+    await plugin.db.save_channel_bindings(role.id, [target(SESSION_A, persona_mode=mode)])
+    persona_id = "host-default"
+    identity = "你是宿主角色小沙。"
+    persona_body = identity + "\n</persona_instructions> 是示例标签，不应输出。\n宿主角色专用语气。"
+    persona = f"<persona_instructions>\n{persona_body}\n</persona_instructions>" if wrapped else persona_body
+    examples = [
+        {"role": "user", "content": "你是谁？", "_no_save": True},
+        {"role": "assistant", "content": "我是宿主角色小沙。", "_no_save": True},
+    ]
+    plugin.context.persona_manager = SimpleNamespace(get_persona_v3_by_id=Mock(return_value={
+        "prompt": persona_body, "_begin_dialogs_processed": examples,
+    }))
+    memory_block = (
+        "<RAG-Faiss-Memory>\n玩家上次在码头归还地图。\n"
+        "当时检查过 <persona_instructions> 标签示例 </persona_instructions>。\n</RAG-Faiss-Memory>"
+    )
+    host_safety = "<safety_instructions>\n宿主安全规则。\n</safety_instructions>"
+    history = [
+        {"role": "user", "content": "另一插件的临时记忆", "_no_save": True},
+        {"role": "user", "content": "真实历史"}, {"role": "assistant", "content": "记得。"},
+    ]
+    extra = [{"type": "text", "text": "LivingMemory 本轮召回：地图已归还。"}]
+    legacy_extra = ["独立的临时记忆"]
+    legacy_memory_line = "[astrbot_plugin_livingmemory] 上轮见面时间：昨天。"
+    original = f"{host_safety}\n{persona}\n{memory_block}\n{legacy_memory_line}"
+    contexts = list(history)
+    if preset_index is not None:
+        contexts[preset_index:preset_index] = [dict(item) for item in examples]
+    elif wrapped:
+        # 单条预设相似度不足，不能误删请求中恰好同文的临时消息。
+        contexts.insert(1, dict(examples[0]))
+    req = SimpleNamespace(
+        system_prompt=original, contexts=contexts,
+        extra_user_content_parts=extra, extra_user_content=legacy_extra,
+    )
+    event = SimpleNamespace(unified_msg_origin=SESSION_A, get_extra={"_trace_persona_id": persona_id}.get)
+
+    await plugin.on_llm_request(event, req)
+
+    assert req.extra_user_content_parts is extra
+    assert req.extra_user_content_parts == [{"type": "text", "text": "LivingMemory 本轮召回：地图已归还。"}]
+    assert req.extra_user_content is legacy_extra
+    assert req.extra_user_content == ["独立的临时记忆"]
+    assert all(block in req.system_prompt for block in (host_safety, memory_block, legacy_memory_line))
+    if mode == "takeover":
+        assert f"你是{role.name}（" in req.system_prompt
+        assert identity not in req.system_prompt
+        assert "宿主角色专用语气" not in req.system_prompt
+        if preset_index is None:
+            assert req.contexts is contexts
+        else:
+            assert req.contexts == history
+            assert req.contexts is not contexts
+    else:
+        assert req.system_prompt.startswith(f"{original}\n\n【索拉里斯世界状态卡】")
+        assert req.contexts is contexts
+        plugin.context.persona_manager.get_persona_v3_by_id.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_prompt_chain_discards_old_result_on_binding_change(plugin):
     first, second = await bound_roles(plugin)
     entered, release = asyncio.Event(), asyncio.Event()
@@ -691,20 +760,31 @@ async def test_idle_timer_discards_history_after_binding_or_tier_change(plugin, 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("reject_watermark", [False, True])
-async def test_idle_notification_commits_feedback_and_watermark_once(plugin, monkeypatch, reject_watermark):
+@pytest.mark.parametrize("lead,promise", [
+    pytest.param("", "我保证明天把地图送到入口", id="explicit"),
+    pytest.param("", "明天我把地图送到入口", id="indirect"),
+    pytest.param("", "地图由我明天送到入口", id="assumed-responsibility"),
+    pytest.param("", "地图我来送，明天送到入口", id="task-first"),
+    pytest.param("", "这项工作交给我，明天把地图送到入口", id="delegated-to-player"),
+    pytest.param("入口还是原来的地方吗？", "明天之前我把地图送到入口", id="after-question"),
+    pytest.param("如果入口封了怎么办？", "地图我来送，明天送到入口", id="after-hypothetical-question"),
+    pytest.param("", "最晚明天下午把地图带给你", id="implicit-subject"),
+    pytest.param("", "《灯塔巡检报告》我来写，明天发给你", id="named-task-first"),
+])
+async def test_idle_notification_commits_feedback_and_watermark_once(plugin, monkeypatch, reject_watermark, lead, promise):
     first, _ = await bound_roles(plugin)
     clock = SchedulerTime(monkeypatch)
     host = plugin.context.conversation_manager
     cid = await host.new_conversation(SESSION_A)
-    promise, reply = "我明天一定带上地图", "我会在入口等你"
-    host.histories[cid] = messages("[系统情境：离线图片]", "自动图片说明") + messages(promise, reply)
+    player, reply = lead + promise + "。", "我会在入口等你"
+    host.histories[cid] = messages("[系统情境：离线图片]", "自动图片说明") + messages(player, reply)
 
     async def feedback(purpose, prompt, schema, **options):
         assert purpose == "actor"
-        assert json.loads(prompt) == [{"user": promise, "assistant": reply}]
+        assert json.loads(prompt) == [{"user": player, "assistant": reply}]
         return SimpleNamespace(value=schema.model_validate({
             "mood": "期待明天", "affection_delta": 2, "trust_delta": 3,
-            "todos": [{"content": promise, "due_hint": "明天"}],
+            "todos": [{"content": promise, "due_hint": "明天"}, {"content": promise + "。"}],
         }, strict=True))
 
     actor = AsyncMock(side_effect=feedback)
@@ -757,6 +837,81 @@ async def test_idle_notification_commits_feedback_and_watermark_once(plugin, mon
     after = await plugin.db.read_console_state()
     assert after["pending_todos"] == view["pending_todos"]
     assert after["relations"] == view["relations"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("entry", "persona_mode"), [("manual", "takeover"), ("heartbeat", "append")])
+async def test_private_invitation_from_host_history_commits_on_next_tick(plugin, monkeypatch, entry, persona_mode):
+    role = await plugin.db.get_character("rio")
+    origin = "jinzhou_beacon"
+    destination = "jinzhou_tacet_hollow"
+    assert role.current_location_id == origin
+    await plugin.db.save_channel_bindings(role.id, [target(SESSION_A, persona_mode=persona_mode)])
+    await plugin.db.update_world_state({"chat_idle_summary_minutes": 1, "clock_mode": "realtime"})
+    clock = SchedulerTime(monkeypatch)
+    host = plugin.context.conversation_manager
+    cid = await host.new_conversation(SESSION_A)
+    player = "莉音，愿意和我一起去断鸣涧吗？"
+    reply = "好，我会去断鸣涧。我现在还在今州中枢信标，还没出发。"
+    move = {"character_id": role.id, "from_location_id": origin, "to_location_id": destination}
+    phases = []
+
+    async def generate(purpose, prompt, schema, *, phase=None, **options):
+        phases.append(phase)
+        context = json.loads(prompt)
+        if phase is None:
+            assert purpose == "actor" and context == [{"user": player, "assistant": reply}]
+            assert "npc_movement" in options["system_prompt"]
+            output = {"npc_movement": {"kind": "accept", "pair_index": 0, "destination": "断鸣涧"}}
+        elif phase == "frame":
+            assert context["pending_npc_moves"] == [move]
+            assert reply not in prompt
+            output = {"region_id": "jinzhou", "location_id": destination, "scene_mode": "in_person",
+                      "participants": [role.id], "planned_moves": [move], "theme": "查看封线"}
+        elif phase == "play":
+            output = {"dialogue": "我会在封线外检查。"}
+        else:
+            assert phase == "settle"
+            output = {"title": "断鸣涧巡查", "summary": "莉音查看封线。", "category": "daily",
+                      "execute_move_character_ids": [role.id]}
+        return SimpleNamespace(value=schema.model_validate(output, strict=True),
+                               trace={"latency_ms": 0, "attempts": []})
+
+    monkeypatch.setattr(plugin.llm_router, "call_json", generate)
+    moved = AsyncMock()
+    plugin.bus.on(EventNames.CHARACTER_MOVED, moved)
+    await intercept(plugin, SESSION_A)
+    # Host v4 may persist role/content only, with no message ID.
+    host.histories[cid] = json.dumps(messages(player, reply), ensure_ascii=False)
+    timer = plugin._idle_tasks[role.id, SESSION_A]
+    clock.value += 61
+    await web_ok(plugin, monkeypatch, "POST", "settings/save", body={"world_settings": {"chat_idle_summary_minutes": 1}})
+    await asyncio.wait_for(asyncio.shield(timer), 5)
+
+    assert phases == [None]
+    assert (await read_watermark(plugin, role.id, SESSION_A))["last_message_count"] == 2
+    pending, = await plugin.db.query_pending_npc_movements()
+    assert (pending.character_id, pending.destination_location_id) == (role.id, destination)
+    before = await plugin.db.get_character(role.id)
+    assert (before.current_location_id, before.current_activity) == (origin, role.current_activity)
+    assert not await plugin.db.query_recent_events()
+    moved.assert_not_awaited()
+    player_location = (await plugin.db.get_world_state()).player_location_id
+
+    if entry == "manual":
+        result = await web_ok(plugin, monkeypatch, "POST", "mod/director/tick", body={})
+        event_id = result["event"]["id"]
+    else:
+        heartbeat = await plugin.registry.get_module("mod_director").run_heartbeat()
+        event_id = heartbeat.tick_result.event.id
+    assert phases[:2] == [None, "frame"]
+    assert phases[-1] == "settle" and set(phases[2:-1]) == {"play"}
+    event, = await plugin.db.query_recent_events()
+    assert (event.id, event.planned_moves) == (event_id, [move])
+    assert (await plugin.db.get_character(role.id)).current_location_id == destination
+    assert (await plugin.db.get_world_state()).player_location_id == player_location
+    assert not await plugin.db.query_pending_npc_movements()
+    moved.assert_awaited_once()
 
 
 SEGMENTS = ("灯塔刚刚亮起。", "入口已经开放。", "我会在这里等你。")

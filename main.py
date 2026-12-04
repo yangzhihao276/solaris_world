@@ -7,9 +7,10 @@ import importlib
 import inspect
 import json
 import pkgutil
-from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
+import re
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -28,16 +29,20 @@ except ImportError:
 
 try:
     from astrbot.api.event import AstrMessageEvent, filter
-    from astrbot.api.provider import ProviderRequest
+    from astrbot.api.provider import LLMResponse, ProviderRequest
+    from astrbot.core.platform.agent_wakeup_event import AgentWakeupEvent
 except ImportError:
-    AstrMessageEvent = ProviderRequest = Any
+    AstrMessageEvent = LLMResponse = ProviderRequest = Any
+    AgentWakeupEvent = ()
 
     class _OfflineFilter:
         """宿主缺失时保留可直接调用的钩子签名。"""
 
         @staticmethod
-        def on_llm_request():
+        def on_llm_request(**_kwargs: Any):
             return lambda handler: handler
+
+        on_waiting_llm_request = on_agent_begin = on_llm_response = on_llm_request
 
     filter = _OfflineFilter()
 
@@ -110,6 +115,37 @@ _CLOCK_BASIS_FIELDS = {"clock_mode", "speed_multiplier"}
 _INTERNAL_MESSAGE = "服务内部异常，请查看调试日志"
 _SEED_NAMESPACE = "plugin_shell"
 _SEED_KEY = "starter_packs_initialized"
+_LOCATION_GUARD_EXTRA = "_solaris_location_guard"
+_LOCATION_UNAVAILABLE = "我现在无法确认所在位置和行程。"
+
+
+@dataclass(slots=True, repr=False)
+class _BoundChatReply:
+    character_id: str
+    binding: ChannelBinding
+    prompt: str
+    conversation_id: str | None
+    native: bool = False
+
+
+class _CheckedChatProvider:
+    """Only this runner's provider replies pass through the chat check."""
+
+    def __init__(self, provider: Any, check: Callable[[LLMResponse], Awaitable[None]]) -> None:
+        self._provider = provider
+        self._check = check
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._provider, name)
+
+    async def text_chat(self, **kwargs: Any) -> LLMResponse:
+        response = await self._provider.text_chat(**kwargs)
+        await self._check(response)
+        return response
+
+    async def text_chat_stream(self, **kwargs: Any) -> AsyncIterator[LLMResponse]:
+        # An unexpected runner-level stream request still cannot release raw chunks.
+        yield await self.text_chat(**kwargs)
 
 
 def _cartridge_types() -> list[type[module_base.WorldModule]]:
@@ -223,11 +259,11 @@ class _AstrBotConversations:
                 call = signature.bind(cid, user_message, assistant_message)
         await _call_host(method, *call.args, **call.kwargs)
 
-    async def history(self, session_umo: str) -> list[JsonObject]:
+    async def history(self, session_umo: str, *, expected_cid: str | None = None) -> list[JsonObject]:
         """按精确 UMO 读取当前对话，保留宿主原始消息顺序和水位边界。"""
         read = getattr(self.manager, "get_conversation", None)
         cid = await self.get_curr_conversation_id(session_umo) if callable(read) else None
-        if not cid:
+        if not cid or (expected_cid is not None and cid != expected_cid):
             return []
         conversation = await _call_host(read, session_umo, cid)
         # v4 某些版本按 CID 直接读取，仍须核验返回对话归属及选择是否变化。
@@ -400,6 +436,7 @@ class SolarisWorldPlugin(Star):
             "llm_router": self.llm_router, "world_packs_dir": _PLUGIN_ROOT / "world_packs",
             "danbooru_cache_path": self.danbooru_cache_path, "conversation_mgr": self._conversation_mgr,
             "nai_generator": self._nai_generator, "reschedule_heartbeat": self._reschedule_heartbeat,
+            "get_current_conversation_id": self._history.get_curr_conversation_id,
         }
         for cartridge_type in _cartridge_types():
             # 按公开构造参数注入依赖。卡带自己 setup，之后才覆盖启停初值，
@@ -586,6 +623,95 @@ class SolarisWorldPlugin(Star):
         state = view["world_state"]
         return character, binding, state.player_location_id, state.chat_idle_summary_minutes
 
+    @staticmethod
+    def _private_chat_origin(event: AstrMessageEvent) -> str | None:
+        if isinstance(event, AgentWakeupEvent):
+            return None
+        session = getattr(event, "unified_msg_origin", None)
+        parts = session.split(":", 2) if isinstance(session, str) else []
+        is_private = getattr(event, "is_private_chat", None)
+        if (len(parts) == 3 and all(parts) and parts[1] in {"FriendMessage", "PrivateMessage"}
+                and (not callable(is_private) or is_private())):
+            return session
+        return None
+
+    @filter.on_waiting_llm_request(priority=-100)
+    async def prepare_location_reply(self, event: AstrMessageEvent) -> None:
+        # 4.30.0-beta.2 reads this event flag again after the waiting hook, before
+        # fixing both AgentInput.streaming and the platform presentation mode.
+        session = self._private_chat_origin(event)
+        if (session is not None and await self._find_binding(session) is not None
+                and self.registry.is_module_enabled("mod_chat_bridge")):
+            event.set_extra("enable_streaming", False)
+
+    @filter.on_agent_begin()
+    async def prepare_native_location_reply(self, event: AstrMessageEvent, run_context: Any) -> None:
+        guard = event.get_extra(_LOCATION_GUARD_EXTRA)
+        if not isinstance(guard, _BoundChatReply):
+            return
+        context = run_context.context
+        runtime = getattr(context, "_runtime", None)
+        ref = getattr(context, "agent_session", None)
+        if (getattr(ref, "runtime", None) != "astrbot" or guard.conversation_id is None
+                or ref.session_id != guard.conversation_id or context.event is not event):
+            return
+        guard.native = True
+        # In 4.30.0-beta.2 the begin hook exposes the context, whereas the host
+        # owns the runner. Pin the private lookup to this exact main execution.
+        session = getattr(runtime, "_sessions", {}).get(("main", ref.session_id))
+        runner = getattr(session, "_runner", None)
+        if (getattr(session, "umo", None) != guard.binding.bound_session_umo
+                or getattr(runner, "run_context", None) is not run_context):
+            self._log_failure("chat.location_runner_unavailable", RuntimeError())
+            event.stop_event()
+            # The host polls the stop flag. Cancel here before the first model call.
+            raise asyncio.CancelledError()
+
+        async def check(response: LLMResponse) -> None:
+            prompt = guard.prompt
+            for message in reversed(run_context.messages):
+                if message.role == "user":
+                    if getattr(message, "_turn_continuation", False) and isinstance(message.content, list):
+                        prompt = "".join(
+                            part.text for part in message.content
+                            if getattr(part, "type", None) == "text" and not getattr(part, "_no_save", False)
+                        ).strip()
+                    break
+            await self._ground_host_reply(guard, response, prompt)
+
+        # The native runner copies replies into its event journal before calling
+        # on_llm_response. Wrap its own provider references before any model call.
+        runner.streaming = False
+        runner.provider = _CheckedChatProvider(runner.provider, check)
+        runner.fallback_providers = [_CheckedChatProvider(provider, check) for provider in runner.fallback_providers]
+
+    @filter.on_llm_response()
+    async def ground_buffered_location_reply(self, event: AstrMessageEvent, response: LLMResponse) -> None:
+        # Non-native host runners call this with the same buffered response they
+        # use for the result chain and the later local transcript write.
+        guard = event.get_extra(_LOCATION_GUARD_EXTRA)
+        if isinstance(guard, _BoundChatReply) and not guard.native:
+            await self._ground_host_reply(guard, response, guard.prompt)
+
+    async def _ground_host_reply(self, guard: _BoundChatReply, response: LLMResponse, prompt: str) -> None:
+        if not self._ready or self._stopping or response.role != "assistant":
+            return
+        bridge = self.registry.get_module_by_namespace("chat_bridge")
+        if bridge is None or not self.registry.is_module_enabled(bridge.id):
+            return
+        text = response.completion_text or ""
+        final = not response.tools_call_name
+        try:
+            checked = await bridge.ground_location_reply(
+                guard.character_id, guard.binding, prompt, text, final=final,
+            )
+        except Exception as error:
+            self._log_failure("chat.location_check.failed", error)
+            checked = _LOCATION_UNAVAILABLE if final else ""
+        if checked != text:
+            # The beta.2 setter updates the Plain components if a chain exists.
+            response.completion_text = checked
+
     @filter.on_llm_request()
     async def on_llm_request(self, event: AstrMessageEvent, req: ProviderRequest) -> None:
         """宿主钩子只消费精确绑定；运行中的拦截随插件请求一起停机。"""
@@ -598,7 +724,7 @@ class SolarisWorldPlugin(Star):
         if not isinstance(session_umo, str) or not session_umo.strip():
             return
         trace_id = uuid4().hex
-        task = asyncio.create_task(self._intercept_request(req, session_umo, trace_id))
+        task = asyncio.create_task(self._intercept_request(event, req, session_umo, trace_id))
         self._request_tasks.add(task)
         try:
             await task
@@ -610,23 +736,85 @@ class SolarisWorldPlugin(Star):
         finally:
             self._request_tasks.discard(task)
 
-    async def _intercept_request(self, req: ProviderRequest, session_umo: str, trace_id: str) -> None:
+    async def _selected_host_persona(self, event: AstrMessageEvent) -> Mapping[str, Any]:
+        get_extra = getattr(event, "get_extra", None)
+        lookup = getattr(getattr(self.context, "persona_manager", None), "get_persona_v3_by_id", None)
+        if not callable(get_extra) or not callable(lookup):
+            return {}
+        persona_id = get_extra("_trace_persona_id")
+        if not isinstance(persona_id, str) or not persona_id:
+            return {}
+        persona = await _call_host(lookup, persona_id)
+        return persona if isinstance(persona, Mapping) else {}
+
+    @staticmethod
+    def _remove_host_persona_examples(req: ProviderRequest, persona: Mapping[str, Any]) -> None:
+        # AstrBot 把已选人格的预设对话插在历史前。前置插件也可能在它们前面插入临时记忆。
+        contexts = getattr(req, "contexts", None)
+        if not isinstance(contexts, list) or not contexts:
+            return
+        examples = persona.get("_begin_dialogs_processed")
+        if not isinstance(examples, list) or not examples or not all(
+            isinstance(example, Mapping) and example.get("_no_save") is True for example in examples
+        ):
+            return
+        # 仅在开头的临时消息中移除完整、完全匹配的预设对话。
+        for start, message in enumerate(contexts):
+            if not isinstance(message, Mapping) or message.get("_no_save") is not True:
+                break
+            end = start + len(examples)
+            if contexts[start:end] == examples:
+                req.contexts = contexts[:start] + contexts[end:]
+                break
+
+    async def _intercept_request(
+        self, event: AstrMessageEvent, req: ProviderRequest, session_umo: str, trace_id: str,
+    ) -> None:
         match = await self._find_binding(session_umo)
         if match is None:
             return
         character, binding, player_location, _ = match
-        self._reset_idle_timer(character.id, binding, trace_id)
+        # The host request already identifies its conversation on the normal v4 path.
+        # Older request objects may not carry it; pin the host's current selection instead.
+        cid = getattr(getattr(req, "conversation", None), "cid", None)
+        try:
+            if not isinstance(cid, str) or not cid:
+                cid = await self._history.get_curr_conversation_id(session_umo)
+            self._reset_idle_timer(character.id, binding, trace_id, cid)
+        except Exception as error:
+            self._log_failure("chat.idle_schedule.failed", error, trace_id=trace_id)
         ctx = PromptInterceptContext(
             character_id=character.id, session_umo=session_umo, persona_mode=binding.persona_mode,
             is_face_to_face=character.current_location_id == player_location,
             location_id=character.current_location_id, trace_id=trace_id,
         )
         prompt = getattr(req, "system_prompt", None) or ""
+        takeover_applied = False
+        host_persona: Mapping[str, Any] = {}
         for interceptor in self.registry.get_prompt_interceptors():
+            takeover = binding.persona_mode == "takeover" and interceptor.id == "mod_chat_bridge"
+            interceptor_prompt = prompt
+            if takeover:
+                try:
+                    host_persona = await self._selected_host_persona(event)
+                    host_text = host_persona.get("prompt")
+                    if isinstance(host_text, str) and host_text.strip():
+                        # 卡带处理宿主人格标签。只有无标签时才匹配宿主配置的完整原文。
+                        original_text = re.escape(host_text.strip())
+                        wrapped = r"<persona_instructions>\r?\n" + original_text + r"\r?\n</persona_instructions>"
+                        if re.search(wrapped, prompt) is None:
+                            pattern = r"(?m)^" + original_text + r"(?=\r?$)"
+                            interceptor_prompt = re.sub(pattern, "", prompt, count=1)
+                except Exception as error:
+                    self._log_failure("chat.persona_lookup.failed", error, trace_id=trace_id)
             try:
-                revised = await interceptor.intercept_system_prompt(ctx, prompt)
+                revised = await interceptor.intercept_system_prompt(ctx, interceptor_prompt)
                 if not isinstance(revised, str):
                     raise TypeError("拦截器必须返回文本")
+                if takeover:
+                    takeover_applied = revised != interceptor_prompt
+                    if not takeover_applied:
+                        continue
                 prompt = revised
             except Exception as error:
                 self._log_failure("chat.interceptor.failed", error, trace_id=trace_id, interceptor_id=interceptor.id)
@@ -635,7 +823,23 @@ class SolarisWorldPlugin(Star):
         current = await self._find_binding(session_umo)
         if current is None or current[0].id != character.id or current[1] != binding:
             return
+        if takeover_applied:
+            try:
+                self._remove_host_persona_examples(req, host_persona)
+            except Exception as error:
+                self._log_failure("chat.persona_examples.failed", error, trace_id=trace_id)
         req.system_prompt = prompt
+        if (self._private_chat_origin(event) == session_umo and callable(getattr(event, "set_extra", None))
+                and self.registry.is_module_enabled("mod_chat_bridge")):
+            player = getattr(req, "prompt", None)
+            if not isinstance(player, str):
+                player = getattr(event, "message_str", "") or ""
+            address = re.match(r"^\s*@?([^，,：:\s]{2,})[，,：:\s]+", player)
+            if address and character.name.endswith(address[1]):
+                player = player[address.end():]
+            event.set_extra(_LOCATION_GUARD_EXTRA, _BoundChatReply(character.id, binding, player, cid))
+            # The third-party process stage reads the same flag after this hook.
+            event.set_extra("enable_streaming", False)
         proactive_enabled = self.registry.is_module_enabled("mod_proactive")
         await self.bus.publish(EventNames.CHAT_BEFORE_LLM, ChatBeforeLLMPayload(**asdict(ctx)))
         if not proactive_enabled and not self._stopping:
@@ -645,14 +849,17 @@ class SolarisWorldPlugin(Star):
         else:
             self._heartbeat_wakeup.set()
 
-    def _reset_idle_timer(self, character_id: str, binding: ChannelBinding, trace_id: str) -> None:
+    def _reset_idle_timer(
+        self, character_id: str, binding: ChannelBinding, trace_id: str, conversation_id: str | None,
+    ) -> None:
         key = character_id, binding.bound_session_umo
         previous = self._idle_tasks.get(key)
         if previous is not None:
             previous.cancel()
         received_at = asyncio.get_running_loop().time()
         task = self.start_background_task(
-            lambda: self._wait_for_idle(key, binding, received_at, trace_id), name="solaris_chat_idle",
+            lambda: self._wait_for_idle(key, binding, received_at, trace_id, conversation_id),
+            name="solaris_chat_idle",
         )
         if task is not None:
             self._idle_tasks[key] = task
@@ -666,6 +873,7 @@ class SolarisWorldPlugin(Star):
 
     async def _wait_for_idle(
         self, key: tuple[str, str], binding: ChannelBinding, received_at: float, trace_id: str,
+        conversation_id: str | None,
     ) -> None:
         character_id, session_umo = key
         loop = asyncio.get_running_loop()
@@ -686,7 +894,9 @@ class SolarisWorldPlugin(Star):
             if changed.is_set():
                 continue
 
-            messages = await self._history.history(session_umo)
+            if conversation_id is None:
+                return
+            messages = await self._history.history(session_umo, expected_cid=conversation_id)
             current = await self._find_binding(session_umo)
             if current is None or current[0].id != character_id or current[1] != binding:
                 return
@@ -696,7 +906,7 @@ class SolarisWorldPlugin(Star):
                 # M5 按宿主原始历史的消息边界筛选完整问答，并负责原子提交水位。
                 await self.bus.publish(EventNames.CHAT_IDLE_SUMMARY, ChatIdleSummaryPayload(
                     character_id=character_id, session_umo=session_umo, messages=messages,
-                    trace_id=trace_id, idle_minutes=idle_minutes,
+                    trace_id=trace_id, idle_minutes=idle_minutes, conversation_id=conversation_id,
                 ))
             return
 

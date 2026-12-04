@@ -187,6 +187,53 @@ def assert_error(response, status, code):
     assert (response[0], response[1]["code"]) == (status, code)
 
 
+@pytest.mark.parametrize("dry_run", [False, True])
+@pytest.mark.parametrize("terminal", [False, True])
+async def test_tick_validation_diagnostics_persist_only_for_formal_runs(world, dry_run, terminal):
+    world.logger.set_level("INFO")
+    if dry_run:
+        await world.db.update_world_state({"debug_mode": True})
+    before = world.logger.log_path.read_bytes() if world.logger.log_path.exists() else b""
+    if terminal:
+        world.provider.replies["frame"] = frame(mode="private scene value")
+    else:
+        replies = iter((settlement(character_updates=["private patch value"]), settlement()))
+
+        async def settle(_context):
+            return next(replies)
+
+        world.provider.replies["settle"] = settle
+
+    status, data = await route(world, "tick", body={"dry_run": dry_run})
+    if terminal:
+        assert (status, data["code"]) == (502, "LLM_INVALID_OUTPUT")
+    else:
+        assert status == 200 and data["dry_run"] is dry_run
+    after = world.logger.log_path.read_bytes() if world.logger.log_path.exists() else b""
+    assert len(await world.db.query_recent_events(limit=-1)) == int(not dry_run and not terminal)
+    if dry_run:
+        assert after == before
+        return
+
+    appended = after[len(before):].decode("utf-8")
+    assert "private scene value" not in appended and "private patch value" not in appended
+    records = [row for row in map(json.loads, appended.splitlines()) if row["module"] == "llm_router"]
+    log, = records
+    detail = log["detail"]
+    assert detail["phase"] == ("frame" if terminal else "settle")
+    assert log["level"] == ("ERROR" if terminal else "INFO")
+    assert detail["error_code"] == ("LLM_INVALID_OUTPUT" if terminal else "")
+    attempts = detail["attempts"]
+    assert [item["attempt"] for item in attempts] == [1, 2]
+    if terminal:
+        expected = [{"field_path": "scene_mode", "rule_type": "literal_error"}]
+        assert [item["validation_errors"] for item in attempts] == [expected, expected]
+    else:
+        assert log["trace_id"] == data["trace_id"]
+        assert attempts[0]["validation_errors"] == [{"field_path": "character_updates", "rule_type": "dict_type"}]
+        assert attempts[1]["error_code"] == "" and "validation_errors" not in attempts[1]
+
+
 def capture(bus, names):
     """从真实订阅回调采集通知，保留顺序和载荷以供事务边界断言。"""
     captured = []

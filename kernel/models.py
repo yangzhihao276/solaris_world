@@ -385,6 +385,34 @@ class PlayerTodo(ExtensibleModel):
         return value
 
 
+_IntentLocationId = Annotated[str, Field(min_length=1, max_length=200)]
+_IntentSourceHash = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+
+
+class NpcMovementFeedback(BaseModel):
+    """已核对私聊原话和地图的内部动作，不属于玩家待办。"""
+
+    model_config = ConfigDict(strict=True, extra="forbid", hide_input_in_errors=True)
+
+    kind: Literal["accept", "withdraw"]
+    destination_location_id: _IntentLocationId | None
+    source_message_hash: _IntentSourceHash
+
+    @model_validator(mode="after")
+    def _accept_requires_destination(self) -> Self:
+        if self.kind == "accept" and self.destination_location_id is None:
+            raise ValueError("接受邀请须指定目的地")
+        return self
+
+
+class NpcMovementIntent(BaseModel):
+    """待导演考虑的 NPC 行程；无路径、聊天原文或已执行承诺。"""
+
+    character_id: str
+    destination_location_id: _IntentLocationId
+    source_message_hash: _IntentSourceHash = Field(exclude=True, repr=False)
+
+
 class PlayerProfile(ExtensibleModel):
     """唯一的玩家身份和家园锚点，家园引用由业务入口校验。"""
 

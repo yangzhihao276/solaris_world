@@ -20,7 +20,8 @@ import aiohttp
 from aiohttp import web
 import pytest
 import pytest_asyncio
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError, field_validator
+from pydantic_core import PydanticCustomError
 
 from kernel.assets import AssetStore
 from kernel.channels import (
@@ -428,6 +429,37 @@ async def test_llm_abandons_json_repair_after_two_invalid_attempts(llm, response
     assert error.value.code == code
     assert [item["error_code"] for item in error.value.trace["attempts"]] == [code, code]
     assert llm.default.generate.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_llm_validation_diagnostics_redact_dynamic_keys_and_custom_errors(world, llm):
+    class Patch(BaseModel, extra="forbid"):
+        label: str
+
+        @field_validator("label")
+        @classmethod
+        def check_label(cls, value):
+            if value != "valid":
+                raise PydanticCustomError(value, "private validator message")
+            return value
+
+    llm.default.generate.side_effect = provider_replies(
+        LlmProviderResponse(text='[{"private_id":{"label":"private_rule","private_extra":"private_value"}}]'),
+        LlmProviderResponse(text='[{"private_id":{"label":"valid"}}]'),
+    )
+    result = await llm.router.call_json("actor", "private user prompt", TypeAdapter(list[dict[str, Patch]]))
+    expected = [
+        {"field_path": f"0.{REDACTED}.label", "rule_type": "custom_error"},
+        {"field_path": f"0.{REDACTED}.{REDACTED}", "rule_type": "extra_forbidden"},
+    ]
+    raw = world.logger.log_path.read_text(encoding="utf-8")
+    log, = [row for row in map(json.loads, raw.splitlines()) if row["module"] == "llm_router"]
+    assert log["detail"]["attempts"][0]["validation_errors"] == expected
+    assert result.trace["attempts"][0]["validation_errors"] == expected
+    repair_hint = llm.default.generate.await_args.args[0].removeprefix("private user prompt")
+    for private in ("private_id", "private_rule", "private_extra", "private_value", "private validator message"):
+        assert private not in raw and private not in repair_hint
+    assert "private user prompt" not in raw
 
 
 @pytest.mark.parametrize(("response", "code"), [
@@ -849,18 +881,47 @@ async def test_vocechat_concurrent_bots_share_pool_and_keep_per_request_credenti
     assert {row.query["uid"] for row in health_rows} == {"143", "43"}
 
 
+@pytest.mark.parametrize("changes", [
+    pytest.param({}, id="matching-bot-uid"),
+    pytest.param({"bot_uid": None}, id="legacy-no-bot-uid"),
+    pytest.param({"api_key": CREDENTIAL}, id="opaque-key"),
+    pytest.param({"api_key": (bytes(32) + b'{"uid":true}').hex()}, id="no-integer-owner"),
+])
 @pytest.mark.asyncio
-async def test_vocechat_0541_accepts_two_text_messages_then_image(voce_server, voce_channel):
-    """旧版服务按完整 Content-Type 匹配，正文仍须按 UTF-8 发送。"""
-    binding = bot_binding()
+async def test_vocechat_0541_accepts_two_text_messages_then_image(voce_server, voce_channel, changes):
+    """本地预检通过后直接投递，保留旧版服务要求的 Content-Type 和 UTF-8 正文。"""
+    binding = bot_binding(**changes)
     texts = ("第一段文字", "第二段文字")
     for text in texts:
         assert await voce_channel.send_text(binding, text) is True
     assert await voce_channel.send_image(binding, BODY, FILENAME) is True
-    delivered = [row for row in voce_server.requests if row.path == "/api/bot/send_to_user/42"]
+    send_path = "/api/bot/send_to_user/42"
+    assert [(row.method, row.path) for row in voce_server.requests] == [
+        ("POST", path) for path in (send_path, send_path, PREPARE, UPLOAD, send_path)
+    ]
+    assert all(row.key == binding.api_key for row in voce_server.requests)
+    delivered = [row for row in voce_server.requests if row.path == send_path]
     assert [row.content_type for row in delivered] == ["text/plain", "text/plain", "vocechat/file"]
     assert [row.body for row in delivered[:2]] == [text.encode("utf-8") for text in texts]
     assert json.loads(delivered[2].body) == {"path": "fixture-upload/fixture.png"}
+
+
+@pytest.mark.parametrize(("send_method", "args"), [
+    ("send_text", ("测试文字",)),
+    ("send_image", (BODY, FILENAME)),
+], ids=["text", "image"])
+@pytest.mark.asyncio
+async def test_vocechat_ordinary_delivery_rejects_key_owner_mismatch_before_requests(
+    world, voce_server, voce_channel, send_method, args,
+):
+    binding = bot_binding(bot_uid=143)
+    assert await getattr(voce_channel, send_method)(binding, *args) is False
+    assert voce_server.requests == []
+    assert voce_channel._session is None
+    raw = world.logger.log_path.read_text(encoding="utf-8")
+    failure, = [row for row in map(json.loads, raw.splitlines()) if row["module"] == "vocechat_dm"]
+    assert failure["message"] == "VoceChat Bot UID 与 API 密钥归属不一致"
+    assert binding.api_key not in raw
 
 
 @pytest.mark.parametrize(("fail_path", "expected"), [(PREPARE, [PREPARE]), (UPLOAD, [PREPARE, UPLOAD])])

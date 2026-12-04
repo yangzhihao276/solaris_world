@@ -10,6 +10,13 @@ const ASSET_NAME = /^[a-f0-9]{16}\.(png|jpg|webp)$/;
 const MEDIA_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 const MAX_ASSET_BYTES = 5 * 1024 * 1024;
 const DEBUG_REQUIRED = "请先在设置中心开启「开发者调试模式」后再执行此操作";
+// 宿主有时只转发公开文案。散落在 SDK 错误中的文本仅接受完整匹配。
+const PUBLIC_BRIDGE_HINTS = new Set([
+  "素材名称无效",
+  "请提供不带路径或前缀的有效素材名",
+  "未找到该素材",
+  "模型的 JSON 结果未通过字段校验",
+]);
 const mock = new URLSearchParams(location.search).get("mock") === "1" || !window.AstrBotPluginPage;
 
 /** 当前页面是否使用离线引擎。真实请求失败时保留失败，不切换引擎。 */
@@ -40,6 +47,8 @@ async function inspectBridgeError(error) {
   const queue = [error];
   const seen = new Set();
   let backend = null;
+  let reportedCode = null;
+  let publicHint = null;
   let numericStatus = null;
   let textStatus = null;
   let explicitError = false;
@@ -47,6 +56,7 @@ async function inspectBridgeError(error) {
   for (let i = 0; i < queue.length && i < 32; i += 1) {
     const value = readJson(queue[i]);
     if (typeof value === "string") {
+      if (PUBLIC_BRIDGE_HINTS.has(value)) publicHint ??= value;
       const match = value.match(/(?:^\s*|\b(?:HTTP(?:\/\d(?:\.\d)?)?|status(?:\s*code)?)\s*[:=]?\s*)([45]\d\d)\b/i);
       textStatus ??= readHttpStatus(match?.[1]);
       const start = value.indexOf("{");
@@ -55,13 +65,18 @@ async function inspectBridgeError(error) {
     }
     if (!value || typeof value !== "object" || seen.has(value)) continue;
     seen.add(value);
-    explicitError ||= value.status === "error" || value instanceof Error;
+    const isError = value instanceof Error || Object.prototype.toString.call(value) === "[object Error]";
+    explicitError ||= value.status === "error" || isError;
     const status = wrapperHttpStatus(value);
     numericStatus ??= status;
-    const business = typeof value.code === "string" && /^[A-Z][A-Z0-9_]*$/.test(value.code)
-      && typeof value.message === "string" && /[㐀-鿿]/u.test(value.message);
-    if (business && (value.status === "error" || !(value instanceof Error) || status !== null)
-      && (!backend || (backend.status !== "error" && value.status === "error"))) backend = value;
+    const hasCode = typeof value.code === "string" && /^[A-Z][A-Z0-9_]*$/.test(value.code);
+    if (hasCode) {
+      const business = !isError && typeof value.message === "string" && /[㐀-鿿]/u.test(value.message);
+      if (business && (!backend || (backend.status !== "error" && value.status === "error"))) backend = value;
+      if (value.status === "error" || PUBLIC_BRIDGE_HINTS.has(value.error) || PUBLIC_BRIDGE_HINTS.has(value.message)) {
+        reportedCode ??= value.code;
+      }
+    }
     if (value instanceof Response) {
       // 克隆保留 SDK 响应流，同时允许读取 JSON 或包含 HTTP 文本的响应。
       try { queue.push(await value.clone().text()); } catch { /* 仍可使用 HTTP 状态。 */ }
@@ -70,7 +85,7 @@ async function inspectBridgeError(error) {
     }
   }
   const status = readHttpStatus(backend?.http_status) ?? readHttpStatus(backend?.status) ?? numericStatus ?? textStatus;
-  return { backend, status, explicitError };
+  return { backend, reportedCode, publicHint, status, explicitError };
 }
 
 /**
@@ -79,9 +94,9 @@ async function inspectBridgeError(error) {
  * @returns {Promise<Error & {status: "error", http_status: number|null, code: string}>}
  */
 export async function normalizeBridgeError(error) {
-  const { backend, status } = await inspectBridgeError(error);
-  const code = backend?.code ?? (status ? "HTTP_" + status : "BRIDGE_REQUEST_FAILED");
-  const message = backend?.message ?? ({
+  const { backend, reportedCode, publicHint, status } = await inspectBridgeError(error);
+  const code = backend?.code ?? reportedCode ?? (status ? "HTTP_" + status : "BRIDGE_REQUEST_FAILED");
+  const message = backend?.message ?? publicHint ?? ({
     401: "登录已失效，请刷新 AstrBot 后台后重试",
     403: "当前操作不可用或未获授权，请检查权限和调试模式",
     500: "服务内部异常，请查看调试日志",

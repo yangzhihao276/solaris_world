@@ -15,6 +15,7 @@ from collections import defaultdict, deque
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timedelta, timezone
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, NotRequired, TypeVar, TypedDict, cast
 from uuid import uuid4
@@ -30,8 +31,9 @@ from .contracts import (
 from .event_bus import EventBus
 from .logger import API_KEY_CONFIGURED
 from .models import (
-    CharacterProfile, ChannelBinding, LocationNode, PlayerProfile, PlayerTodo,
-    RegionPack, RelationEdge, RelationStage, SecretDiary, StoryArc, WorldEvent, WorldState,
+    CharacterProfile, ChannelBinding, LocationNode, NpcMovementFeedback, NpcMovementIntent,
+    PlayerProfile, PlayerTodo, RegionPack, RelationEdge, RelationStage, SecretDiary, StoryArc,
+    WorldEvent, WorldState,
 )
 
 
@@ -249,9 +251,9 @@ def _day(value: str) -> date:
 
 
 @contextmanager
-def _transaction(db: sqlite3.Connection) -> Iterator[None]:
+def _transaction(db: sqlite3.Connection, *, immediate: bool = True) -> Iterator[None]:
     """整个读改写和提交都在同一个工作线程；异常时只回滚在途事务。"""
-    db.execute("BEGIN IMMEDIATE")
+    db.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")
     try:
         yield
         db.execute("COMMIT")
@@ -318,6 +320,7 @@ class WorldDatabase:
         self._connection_lock = asyncio.Lock()
         self._close_task: asyncio.Task[None] | None = None
         self.schedule_lock = asyncio.Lock()
+        self._schedule_waiters = 0
 
     @property
     def tick_running(self) -> bool:
@@ -325,13 +328,20 @@ class WorldDatabase:
         return self.schedule_lock.locked()
 
     @asynccontextmanager
-    async def scheduling(self) -> AsyncIterator[None]:
-        """心跳、手动 Tick、闲置反哺与恢复共用的立即取得或拒绝上下文。"""
-        if self.schedule_lock.locked():
+    async def scheduling(self, *, wait: bool = False) -> AsyncIterator[None]:
+        """共享调度互斥；主动 API 默认冲突即拒绝，宿主私聊闲置通知可等待。"""
+        # 唤醒已排队的闲置处理时，不能让新的主动请求在交接时插队或阻塞等待。
+        if not wait and (self.schedule_lock.locked() or self._schedule_waiters):
             raise DatabaseError(409, "TICK_IN_PROGRESS", "世界正在推演中，请稍候片刻再操作")
-        # 唯一入口从未在锁上排队；检查与未占用锁的 acquire 间不让出事件循环。
-        async with self.schedule_lock:
+        self._schedule_waiters += 1
+        try:
+            await self.schedule_lock.acquire()
+        finally:
+            self._schedule_waiters -= 1
+        try:
             yield
+        finally:
+            self.schedule_lock.release()
 
     def _wall_time(self, at: datetime | None = None) -> datetime:
         """将调用发生时刻统一换算为东八区，禁止把朴素时间误作宿主本地时间。"""
@@ -762,6 +772,16 @@ class WorldDatabase:
             binding.api_key = matches[0].api_key
         return bindings
 
+    @staticmethod
+    def _unique_chat_character(db: sqlite3.Connection, session_umo: str) -> str | None:
+        matches = db.execute(
+            "SELECT c.id FROM characters c, json_each(c.data_json, '$.channel_bindings') b "
+            "WHERE json_extract(b.value, '$.bound_session_umo')=? "
+            "AND coalesce(json_extract(b.value, '$.enabled'), 1)=1 LIMIT 2",
+            (session_umo,),
+        ).fetchall()
+        return matches[0][0] if len(matches) == 1 else None
+
     def _save_character(
         self, db: sqlite3.Connection, character_id: str, patch: Mapping[str, Any], *,
         replace: bool = False,
@@ -782,6 +802,21 @@ class WorldDatabase:
         )
         self._require_location(db, character.current_location_id)
         _put_model(db, "characters", character)
+        previous = old.channel_bindings if old is not None else []
+        if previous != character.channel_bindings:
+            enabled_sessions = {item.bound_session_umo for item in character.channel_bindings if item.enabled}
+            revoked = {item.bound_session_umo for item in previous if item.enabled} - enabled_sessions
+            # 不同通道可以保存同一 UMO，但宿主事件无法区分这些绑定。
+            revoked.update(
+                session for session in enabled_sessions if session and self._unique_chat_character(db, session) is None
+            )
+            revoked.discard("")
+            if revoked:
+                db.executemany(
+                    "UPDATE npc_movement_intents SET status='withdrawn' "
+                    "WHERE source_session_hash=? AND status='pending'",
+                    ((sha256(session.encode("utf-8")).hexdigest(),) for session in revoked),
+                )
         return character
 
     async def save_character(self, character: CharacterProfile | Mapping[str, Any]) -> CharacterProfile:
@@ -1087,7 +1122,7 @@ class WorldDatabase:
         self, event: WorldEvent, moves: Sequence[Mapping[str, Any]] = (), *,
         character_updates: Mapping[str, Mapping[str, Any]] | None = None,
         relation_deltas: Sequence[RelationDelta] = (), prologue_completed: bool = False,
-        trace_id: str = "",
+        expected_npc_movements: Mapping[str, str] | None = None, trace_id: str = "",
     ) -> WorldEvent:
         """原子结算事件、参与关系、角色移动/动态态、关系增量和序幕标记。
 
@@ -1105,11 +1140,27 @@ class WorldDatabase:
             if mark_prologue and state.prologue_completed:
                 raise DatabaseError(409, "PROLOGUE_ALREADY_COMPLETED", "序幕已完成")
             characters, actual_moves = self._event_moves(db, event, moves)
+            # 同进程由调度锁互斥；另一连接写入或控制台停用角色后，不得执行旧的意图候选。
+            if expected_npc_movements:
+                for move in actual_moves:
+                    key = move["character_id"]
+                    if key in expected_npc_movements and (characters[key].active_tier == "dormant" or not db.execute(
+                        "SELECT 1 FROM npc_movement_intents WHERE character_id=? AND destination_location_id=? "
+                        "AND source_message_hash=? AND status='pending'",
+                        (key, move["to_location_id"], expected_npc_movements[key]),
+                    ).fetchone()):
+                        raise DatabaseError(409, "NPC_MOVEMENT_INTENT_CHANGED", "角色行动意图已变更，请重新定场")
             updates = character_updates or {}
             if updates.keys() - characters.keys():
                 raise DatabaseError(400, "INVALID_CHARACTER", "只能结算本场参与角色的动态状态")
             committed = event.model_copy(update={"planned_moves": actual_moves})
             _put_model(db, "events", committed)
+            # 只有真正发生的位置变化可以履行意图；失败、演练或省略执行项均不消耗。
+            db.executemany(
+                "UPDATE npc_movement_intents SET status='completed', committed_event_id=? "
+                "WHERE status='pending' AND character_id=? AND destination_location_id=?",
+                ((event.id, move["character_id"], move["to_location_id"]) for move in actual_moves),
+            )
             db.execute("DELETE FROM event_participants WHERE event_id=?", (event.id,))
             db.executemany(
                 "INSERT INTO event_participants VALUES (?, ?)",
@@ -1176,11 +1227,108 @@ class WorldDatabase:
 
         return await self._write(save)
 
+    async def query_pending_npc_movements(self) -> list[NpcMovementIntent]:
+        """供导演取用，不把私聊队列或来源标识加入控制台/角色记忆投影。"""
+        return await self._run(lambda db: [
+            NpcMovementIntent(**dict(row)) for row in db.execute(
+                "SELECT character_id, destination_location_id, source_message_hash FROM npc_movement_intents "
+                "WHERE status='pending' ORDER BY created_at, character_id",
+            )
+        ])
+
+    @staticmethod
+    def _pending_npc_movement(
+        db: sqlite3.Connection, character_id: str, session_umo: str,
+    ) -> NpcMovementIntent | None:
+        row = db.execute(
+            "SELECT character_id, destination_location_id, source_message_hash FROM npc_movement_intents "
+            "WHERE character_id=? AND source_session_hash=? AND status='pending'",
+            (character_id, sha256(session_umo.encode("utf-8")).hexdigest()),
+        ).fetchone()
+        return NpcMovementIntent(**dict(row)) if row is not None else None
+
+    async def get_pending_npc_movement(self, character_id: str, session_umo: str) -> NpcMovementIntent | None:
+        """仅查询该私聊能够撤回的行程。"""
+        return await self._run(lambda db: self._pending_npc_movement(db, character_id, session_umo))
+
+    async def read_chat_location(
+        self, character_id: str, binding: ChannelBinding, *, module_id: str,
+    ) -> tuple[str, list[LocationNode], NpcMovementIntent | None] | None:
+        """在同一读边界复核绑定、正式位置和该会话的待结算行程。"""
+        session_umo = binding.bound_session_umo
+
+        def read(db: sqlite3.Connection) -> tuple[str, list[LocationNode], NpcMovementIntent | None] | None:
+            with _transaction(db, immediate=False):
+                if (not _world(db).enabled_modules.get(module_id, True)
+                        or self._unique_chat_character(db, session_umo) != character_id):
+                    return None
+                character = self._character(db, character_id)
+                if character.active_tier == "dormant" or binding not in character.channel_bindings:
+                    return None
+                return (
+                    character.current_location_id,
+                    _objects(db, LocationNode, "SELECT data_json FROM locations ORDER BY id"),
+                    self._pending_npc_movement(db, character_id, session_umo),
+                )
+
+        return await self._run(read)
+
+    async def withdraw_pending_npc_movement(self, session_umo: str, intent: NpcMovementIntent) -> None:
+        """模型反哺失败时仍可撤回已核实的旧意图，不推进聊天水位。"""
+        def withdraw(db: sqlite3.Connection, _notices: list[_Notice]) -> None:
+            if self._unique_chat_character(db, session_umo) == intent.character_id:
+                db.execute(
+                    "UPDATE npc_movement_intents SET status='withdrawn' WHERE character_id=? AND "
+                    "source_session_hash=? AND source_message_hash=? AND status='pending'",
+                    (intent.character_id, sha256(session_umo.encode("utf-8")).hexdigest(), intent.source_message_hash),
+                )
+
+        await self._write(withdraw)
+
+    def _apply_npc_movement_feedback(
+        self, db: sqlite3.Connection, character: CharacterProfile, session_umo: str, feedback: NpcMovementFeedback,
+    ) -> None:
+        """同一水位事务写入或撤回意图，从不修改角色位置。"""
+        # 控制台改绑不持有推演锁。用写入事务内的最新绑定排除竞态和跨通道同 UMO 歧义。
+        if self._unique_chat_character(db, session_umo) != character.id:
+            return
+        destination = feedback.destination_location_id
+        session_hash = sha256(session_umo.encode("utf-8")).hexdigest()
+        if feedback.kind == "withdraw":
+            db.execute(
+                "UPDATE npc_movement_intents SET status='withdrawn' WHERE character_id=? AND "
+                "(? IS NULL OR destination_location_id=?) AND source_session_hash=? AND status='pending'",
+                (character.id, destination, destination, session_hash),
+            )
+        elif (character.id != PLAYER_ID and character.active_tier != "dormant"
+              and _exists(db, "locations", destination)):
+            if destination == character.current_location_id:
+                # An accepted replacement at the current location needs no move, but it retires the old plan.
+                db.execute(
+                    "UPDATE npc_movement_intents SET status='withdrawn' WHERE character_id=? AND status='pending' "
+                    "AND source_message_hash<>?",
+                    (character.id, feedback.source_message_hash),
+                )
+                return
+            db.execute(
+                "INSERT INTO npc_movement_intents "
+                "(character_id, destination_location_id, source_session_hash, source_message_hash, created_at, status) "
+                "VALUES (?, ?, ?, ?, ?, 'pending') ON CONFLICT(character_id) DO UPDATE SET "
+                "destination_location_id=excluded.destination_location_id, source_session_hash=excluded.source_session_hash, "
+                "source_message_hash=excluded.source_message_hash, "
+                "created_at=CASE WHEN npc_movement_intents.status='pending' AND "
+                "npc_movement_intents.destination_location_id=excluded.destination_location_id "
+                "THEN npc_movement_intents.created_at ELSE excluded.created_at END, "
+                "status='pending', committed_event_id=NULL "
+                "WHERE npc_movement_intents.source_message_hash<>excluded.source_message_hash",
+                (character.id, destination, session_hash, feedback.source_message_hash, self._stamp()),
+            )
+
     async def commit_idle_feedback(
         self, character_id: str, session_umo: str, watermark: _Json, *,
         expected_watermark: _Json | None = None, character_updates: Mapping[str, Any] | None = None,
         relation_deltas: Sequence[RelationDelta] = (), todos: Sequence[PlayerTodo] = (),
-        trace_id: str = "",
+        npc_movement: NpcMovementFeedback | None = None, trace_id: str = "",
     ) -> bool:
         """同时写入闲置反哺和新水位；相同水位重试直接返回 False。
 
@@ -1218,6 +1366,9 @@ class WorldDatabase:
                 if validated.character_id != character_id:
                     raise DatabaseError(400, "INVALID_TODO", "只能反哺当前角色的待办")
                 self._put_todo(db, validated)
+            if npc_movement is not None:
+                validated = _model(NpcMovementFeedback, npc_movement, "INVALID_REQUEST", "角色行动意图无效")
+                self._apply_npc_movement_feedback(db, character, session_umo, validated)
             self._apply_relation_batch(db, notices, relation_deltas, "mod_chat_bridge", trace_id)
             self._put_module_value(db, "mod_chat_bridge", key, watermark)
             return True

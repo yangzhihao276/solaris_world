@@ -118,6 +118,46 @@ for (const [label, response, httpStatus] of [
   });
 }
 
+test("SDK Error 的公开提示、业务码与 HTTP 状态可分别恢复", async () => {
+  const asset = "console/assets/get";
+  const assetHint = "素材名称无效";
+  for (const [error, status, code] of [
+    [Object.assign(new Error("SDK failure"), { error: assetHint }), null, "BRIDGE_REQUEST_FAILED"],
+    [Object.assign(new Error("SDK failure"), { error: assetHint, code: "INVALID_ASSET_NAME" }), null, "INVALID_ASSET_NAME"],
+    [Object.assign(new Error("SDK failure"), { error: assetHint, statusCode: "400" }), 400, "HTTP_400"],
+    [Object.assign(new Error("SDK failure"), {
+      error: assetHint, code: "INVALID_ASSET_NAME", response: { status: 400 },
+    }), 400, "INVALID_ASSET_NAME"],
+  ]) {
+    get.set(asset, () => Promise.reject(error));
+    await assert.rejects(apiGet(asset, {}), {
+      name: "Error", status: "error", http_status: status, code, message: assetHint,
+    });
+  }
+
+  const tick = "console/mod/director/tick";
+  post.set(tick, () => Promise.reject(new Error("模型的 JSON 结果未通过字段校验")));
+  await assert.rejects(apiPost(tick, {}), {
+    code: "BRIDGE_REQUEST_FAILED", http_status: null, message: "模型的 JSON 结果未通过字段校验",
+  });
+});
+
+test("未知 SDK 文本即使含中文或公开提示片段也使用安全回退", async () => {
+  const endpoint = "console/assets/get";
+  const privateText = "素材名称无效：上游返回私有路径 C:/private";
+  for (const [error, status, code, message] of [
+    [Object.assign(new Error("SDK failure"), { error: privateText }), null,
+      "BRIDGE_REQUEST_FAILED", "无法完成请求，请检查连接后重试"],
+    [new Error(`HTTP 400 ${privateText}`), 400, "HTTP_400", "请求失败（HTTP 400），请稍后重试"],
+    [Object.assign(runInNewContext("new Error(text)", { text: privateText }), {
+      code: "ERR_NETWORK", status: 403,
+    }), 403, "HTTP_403", "当前操作不可用或未获授权，请检查权限和调试模式"],
+  ]) {
+    get.set(endpoint, () => Promise.reject(error));
+    await assert.rejects(apiGet(endpoint), { code, http_status: status, message });
+  }
+});
+
 test("缺失、畸形响应仍失败，HTTP 401 保留登录失效提示", async () => {
   const endpoint = "console/manifest";
   for (const invalid of [undefined, null, [], "{invalid json", new Error("SDK failure")]) {
