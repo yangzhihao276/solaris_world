@@ -10,6 +10,8 @@ import hashlib
 import inspect
 import json
 import sqlite3
+import statistics
+import time
 import zlib
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
@@ -258,7 +260,7 @@ def test_binding_reference_is_immutable_and_has_no_credentials():
         contracts.WorldMediaRequestedPayload.model_validate(media)
 
 
-@pytest.mark.parametrize("event_name", EVENT_INPUTS)
+@pytest.mark.parametrize("event_name", contracts.PAYLOAD_MODELS)
 @pytest.mark.asyncio
 async def test_event_payload_validation_precedes_dispatch(event_name):
     """对每个冻结事件执行正例，并逐项验证必填字段、类型及零触发。"""
@@ -278,6 +280,13 @@ async def test_event_payload_validation_precedes_dispatch(event_name):
         with pytest.raises(ValidationError) as bad_type:
             await bus.publish(event_name, payload | {field: object()})
         assert bad_type.value.errors()[0]["loc"] == (field,)
+    # 从契约而非样例推导可选字段，新增默认字段也会逐个走发布边界。
+    for name, field_info in model.model_fields.items():
+        if not field_info.is_required():
+            with pytest.raises(ValidationError) as invalid:
+                await bus.publish(event_name, payload | {name: object()})
+            assert invalid.value.errors()[0]["loc"][0] == name
+            handler.assert_not_called()
     handler.assert_not_called()
     assert await bus.publish(event_name, payload) is None
     handler.assert_awaited_once()
@@ -761,6 +770,17 @@ def test_logger_ring_filter_page_and_independent_error_window(tmp_path, wall_clo
         assert ring["items"][-1]["message"] == "12"
         filtered = logger.query(level="WARNING", module="fixture", trace_id=TRACE, keyword="searchterm",
                                 limit=1, offset=1)
+        # 满环上以模块、关键词和页长查询；先确认返回真实页，再预热和计时。
+        params = dict(module="bulk", keyword="4", limit=20)
+        assert len(logger.query_logs(**params)["items"]) == 20
+        durations = []
+        for _ in range(60):
+            start = time.perf_counter()
+            logger.query_logs(**params)
+            durations.append(time.perf_counter() - start)
+        # 保留所有样本，均值覆盖整体成本，中位数反映常态延迟。
+        assert statistics.mean(durations) < 0.005
+        assert statistics.median(durations) < 0.005
         assert filtered["total"] == 3 and filtered["items"][0]["message"] == "匹配 1"
         assert filtered["recent_error_count"] == 1
         query = logger.query_logs(module="missing")
@@ -805,6 +825,9 @@ def test_logger_redaction_tail_and_export(tmp_path, wall_clock):
         assert (group["first_ts_iso"], group["last_ts_iso"]) == tuple(
             row["ts_iso"] for row in group["records"]
         )
+        # 桥接实参是完整 JSON 行，解析后比较可避免只匹配到详情里的同名文字。
+        assert json.loads(host.info.call_args_list[0].args[0])["message"] == normal
+        assert json.loads(host.error.call_args.args[0])["message"] == f"中文前缀 Bearer {REDACTED}，中文后缀"
         assert group["records"][0]["message"] == normal
         error, = pack["error_summary"]["recent_errors"]
         assert pack["error_summary"]["recent_error_count"] == 1
@@ -930,9 +953,10 @@ def test_asset_upload_read_dto_and_idempotent_name(tmp_path, filename, extension
     assert list((tmp_path / "assets").iterdir()) == [tmp_path / "assets" / name]
 
 
-def test_asset_short_hash_collision_preserves_original(tmp_path, monkeypatch):
+@pytest.mark.asyncio
+async def test_asset_short_hash_collision_preserves_original(world, tmp_path, monkeypatch):
     """注入共用短前缀的全文哈希，并用等长图片确保命中完整哈希比较。"""
-    store = AssetStore(tmp_path)
+    store = world.store
     saved = store.upload("first.png", "image/png", b64(PNG))
     collision = PNG[:-1] + b"X"
     digest = hashlib.sha256
@@ -947,6 +971,11 @@ def test_asset_short_hash_collision_preserves_original(tmp_path, monkeypatch):
         patch.setattr(assets.hashlib, "sha256", fake_sha256)
         with pytest.raises(AssetError) as error:
             store.upload("collision.png", "image/png", b64(collision))
+        # 同一碰撞再次通过控制台触发，验证路由保留业务状态码。
+        status, response = await world.console.dispatch("POST", "console/assets/upload", body={
+            "filename": "collision.png", "mime_type": "image/png", "data_base64": b64(collision),
+        })
+        assert (status, response["code"]) == (409, "ASSET_HASH_COLLISION")
     assert_error(error, 409, "ASSET_HASH_COLLISION")
     path = tmp_path / "assets" / saved["asset_name"]
     assert path.read_bytes() == PNG
@@ -1562,15 +1591,19 @@ async def test_console_snapshot_and_asset_writes_refresh_only_on_success(world, 
     assert (await db.get_world_state()).last_player_activity_at_iso == wall_clock.value.isoformat()
     previous = wall_clock.value.isoformat()
     wall_clock.value += timedelta(hours=48)
+    snapshot_list = await db.list_snapshots()
     for route, payload, expected_status, expected_code in (
         ("snapshots/create", {"label": ""}, 400, "INVALID_REQUEST"),
         ("snapshots/delete", {"snapshot_id": auto["id"]}, 400, "AUTO_SNAPSHOT_PROTECTED"),
+        ("snapshots/restore", {"snapshot_id": "missing-snapshot"}, 404, "SNAPSHOT_NOT_FOUND"),
         ("snapshots/delete", {"snapshot_id": "missing-snapshot"}, 404, "SNAPSHOT_NOT_FOUND"),
         ("assets/upload", {"filename": "test.png", "mime_type": "image/png", "data_base64": "%%%"}, 400, "INVALID_ASSET"),
     ):
         status, response = await world.console.dispatch("POST", f"console/{route}", body=payload)
         assert (status, response["code"]) == (expected_status, expected_code)
         assert (await db.get_world_state()).last_player_activity_at_iso == previous
+    # 拒绝读档后，逐条比对既有快照，捕捉额外生成的保护备份。
+    assert await db.list_snapshots() == snapshot_list
     deleted = await console_ok(world, "POST", "snapshots/delete", keys={"deleted_id"},
                                body={"snapshot_id": manual["id"]})
     assert deleted["deleted_id"] == manual["id"]
@@ -1946,7 +1979,96 @@ async def test_console_debug_probe_failures_and_log_routes(world, wall_clock, mo
     assert (await world.db.get_world_state()).last_player_activity_at_iso == WALL_TIME.isoformat()
 
 
+@pytest.mark.asyncio
+async def test_disabled_module_manifest_projections(world):
+    """两个卡带先注册，再停用其中一个；直接投影和路由投影都须反映现态。"""
+    first, second = cartridge("first"), cartridge("second")
+    for module in (first, second):
+        world.registry.register_module(module)
+    world.registry.set_module_enabled(first.id, False)
+    status, manifest = await world.console.dispatch("GET", "console/manifest")
+    assert status == 200
+    for projection in (world.registry.manifest(), manifest):
+        enabled = {item["id"]: item["enabled"] for item in projection["modules"]}
+        assert enabled[first.id] is False
+        assert enabled[second.id] is True
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("flag", ["force_proactive", "dry_run"])
+async def test_debug_mode_forwards_privileged_tick_flags(world, flag):
+    """从已注册卡带的转发入口分别传入两个特权参数，由异步处理器回显实参。"""
+    calls = []
+
+    async def tick(query, body):
+        calls.append((query, body.copy()))
+        return 200, {"accepted": body[flag]}
+
+    route = RouteSpec(method="POST", path="tick", handler=tick, require_debug=False)
+    director = cartridge("director", web_routes=lambda: [route])
+    world.registry.register_module(director)
+    mounted, = director.web_routes()
+    await world.db.update_world_state({"debug_mode": True})
+    body = {flag: True}
+    assert await world.console.dispatch_module_route("director", mounted, body=body) == (200, {"accepted": True})
+    assert calls == [({}, body)]
 
 
+@pytest.mark.asyncio
+async def test_clear_archive_failure_preserves_full_ring_and_active_file(world, monkeypatch):
+    """在控制台请求中触发真实文件切换失败，比较原活动文件及全部五百条记录。"""
+    await world.db.update_world_state({"debug_mode": True})
+    logger = world.logger
+    for index in range(500):
+        logger.info("fixture", "persist", str(index))
+    before = logger.query_logs(limit=500)["items"]
+    original = logger.log_path.read_bytes()
+    assert len(before) == 500
+    replace = Path.replace
+    failures = []
+
+    def fail_activate(path, destination):
+        if path.name.startswith(".solaris-"):
+            failures.append(path)
+            raise OSError("模拟归档切换失败")
+        return replace(path, destination)
+
+    monkeypatch.setattr(Path, "replace", fail_activate)
+    status, response = await world.console.dispatch("POST", "console/debug/logs/clear", body={"archive": True})
+    assert len(failures) == 1
+    assert (status, response) == (500, {"code": "INTERNAL_ERROR", "message": "服务内部异常，请查看调试日志"})
+    assert [path for path in logger.log_path.parent.rglob("*") if path.is_file()] == [logger.log_path]
+
+    after_bytes = logger.log_path.read_bytes()
+    assert after_bytes.startswith(original)
+    line, = after_bytes[len(original):].splitlines()
+    record = json.loads(line)
+    assert record["level"] == "ERROR"
+    assert record["module"] == "console_service"
+    assert record["event"] == "route.failed"
+    assert record["trace_id"]
+    assert record["detail"] == {"route": "console/debug/logs/clear", "exception_type": "LoggerStorageError"}
+    assert "模拟归档切换失败" not in json.dumps(record, ensure_ascii=False)
+
+    after_items = logger.query_logs(limit=500)["items"]
+    assert len(after_items) == 500
+    assert after_items[0] == record
+    assert after_items[1:] == before[:499]
+
+
+@pytest.mark.asyncio
+async def test_restore_keeps_current_schema_version(world):
+    """先以旧版本状态创建真实压缩快照，再改变版本与剧情，验证两类字段各自的来源。"""
+    db = world.db
+    await db.update_world_state({"schema_version": "1.9", "tick_count": 7})
+    snapshot = await db.create_snapshot("旧版本剧情")
+    blob = await db._run(lambda conn: conn.execute(
+        "SELECT payload_blob FROM snapshots WHERE id=?", (snapshot["id"],)
+    ).fetchone()[0])
+    saved = json.loads(zlib.decompress(blob))["world_state"][0]["data_json"]
+    assert (saved["schema_version"], saved["tick_count"]) == ("1.9", 7)
+    current = await db.update_world_state({"schema_version": "2.0", "tick_count": 19})
+    assert (current.schema_version, current.tick_count) == ("2.0", 19)
+    await db.rollback_snapshot(snapshot["id"])
+    restored = await db.get_world_state()
+    assert (restored.schema_version, restored.tick_count) == ("2.0", 7)
