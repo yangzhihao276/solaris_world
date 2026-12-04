@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+const calls = [];
+const get = new Map();
+const post = new Map();
+let readyCalls = 0;
+globalThis.location = { search: "" };
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+globalThis.window = {
+  AstrBotPluginPage: {
+    async ready() { readyCalls += 1; },
+    apiGet(endpoint, params) {
+      calls.push(["GET", endpoint, params]);
+      return get.get(endpoint)();
+    },
+    apiPost(endpoint, body) {
+      calls.push(["POST", endpoint, body]);
+      return post.get(endpoint)();
+    },
+  },
+};
+
+const { apiGet, apiPost, isMockMode } = await import("../views/world_console/js/api.js");
+const store = await import("../views/world_console/js/store.js");
+
+test("宿主直接返回的清单和首屏 DTO 能完成首次连接", async () => {
+  const manifest = { panels: [{ id: "map", order: 0 }] };
+  const bootstrap = {
+    world_state: { player_location_id: "harbor", tick_count: 5 },
+    regions: [{ id: "coast" }],
+    locations: [{ id: "harbor", region_id: "coast" }],
+  };
+  get.set("console/manifest", () => manifest);
+  get.set("console/bootstrap", () => bootstrap);
+
+  assert.equal(isMockMode(), false);
+  const state = await store.bootstrap();
+  assert.equal(state.phase, "ready");
+  assert.equal(state.error, null);
+  assert.equal(state.manifest, manifest);
+  assert.equal(state.world_state, bootstrap.world_state);
+  assert.equal(state.activePanel.id, "map");
+  assert.equal(state.currentLocation.id, "harbor");
+  assert.equal(state.currentRegion.id, "coast");
+  assert.equal(readyCalls, 1);
+  assert.deepEqual(calls.slice(0, 2), [
+    ["GET", "console/manifest", undefined],
+    ["GET", "console/bootstrap", undefined],
+  ]);
+});
+
+test("裸 DTO 保留业务状态、诊断结果和 GET/POST 入参", async () => {
+  const endpoint = "console/mod/content_compiler/drafts";
+  const query = { status: "pending" };
+  const drafts = { items: [{ id: "draft-1", status: "pending" }], total: 1 };
+  get.set(endpoint, () => drafts);
+  assert.equal(await apiGet(endpoint, query), drafts);
+  assert.deepEqual(calls.at(-1), ["GET", endpoint, query]);
+
+  const probe = "console/debug/llm/test";
+  const body = { purpose: "world_director" };
+  const outcome = { ok: false, provider_id: "", latency_ms: 0, sample_preview: "", detail_zh: "探测失败" };
+  post.set(probe, () => outcome);
+  assert.equal(await apiPost(probe, body), outcome);
+  assert.deepEqual(calls.at(-1), ["POST", probe, body]);
+
+  get.set(endpoint, () => JSON.stringify({ status: "pending", data: { id: "draft-1" } }));
+  assert.deepEqual(await apiGet(endpoint), { status: "pending", data: { id: "draft-1" } });
+});
+
+const dto = { world_state: { tick_count: 12 } };
+const success = { status: "ok", data: dto };
+
+for (const [label, response] of [
+  ["插件信封", () => success],
+  ["外层 SDK 信封", () => ({ status: 200, data: success })],
+  ["JSON 字符串信封", () => JSON.stringify(success)],
+  ["外层 SDK 的 JSON 字符串信封", () => ({ data: JSON.stringify(success) })],
+  ["Fetch Response", () => Response.json(success)],
+]) {
+  test(`继续支持${label}`, async () => {
+    const endpoint = "console/bootstrap";
+    get.set(endpoint, response);
+    assert.deepEqual(await apiGet(endpoint), dto);
+  });
+}
+
+const denied = {
+  status: "error",
+  code: "DEBUG_MODE_REQUIRED",
+  message: "请先开启开发者调试模式",
+};
+
+for (const [label, response, httpStatus] of [
+  ["直接业务错误", () => denied, null],
+  ["已解包的业务错误", () => ({ code: denied.code, message: denied.message }), null],
+  ["内层业务错误", () => ({ status: 200, data: JSON.stringify(denied) }), null],
+  ["外层 HTTP 错误", () => ({ statusCode: "403", data: denied }), 403],
+  ["内层 HTTP 错误", () => ({ status: "ok", data: { http_status: 403, ...denied } }), 403],
+  ["SDK 错误对象", () => ({ response: { status: 403, data: denied } }), 403],
+  ["非成功 Fetch Response", () => Response.json(denied, { status: 403 }), 403],
+  ["SDK Promise reject", () => Promise.reject({ response: { status: 403, data: denied } }), 403],
+]) {
+  test(`${label}保留错误码、提示及可用的 HTTP 状态`, async () => {
+    const endpoint = "console/debug/llm/test";
+    post.set(endpoint, response);
+    await assert.rejects(apiPost(endpoint), (error) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.status, "error");
+      assert.equal(error.http_status, httpStatus);
+      assert.equal(error.code, denied.code);
+      assert.equal(error.message, denied.message);
+      return true;
+    });
+  });
+}
+
+test("缺失、畸形响应仍失败，HTTP 401 保留登录失效提示", async () => {
+  const endpoint = "console/manifest";
+  for (const invalid of [undefined, null, [], "{invalid json", new Error("SDK failure")]) {
+    get.set(endpoint, () => invalid);
+    await assert.rejects(apiGet(endpoint), { code: "BRIDGE_REQUEST_FAILED", http_status: null });
+  }
+  get.set(endpoint, () => new Response("cannot expose host error", { status: 401 }));
+  await assert.rejects(apiGet(endpoint), {
+    code: "HTTP_401",
+    http_status: 401,
+    message: "登录已失效，请刷新 AstrBot 后台后重试",
+  });
+});
+
+test("离线示例仍能返回清单并保留业务拒绝", async () => {
+  globalThis.location.search = "?mock=1";
+  // 离线开关在模块加载时决定，因此加载独立模块实例。
+  const preview = await import("../views/world_console/js/api.js?mock");
+  globalThis.location.search = "";
+  assert.equal(preview.isMockMode(), true);
+  assert.ok((await preview.apiGet("console/manifest")).panels.length > 0);
+  await assert.rejects(preview.apiGet("console/debug/logs"), { code: "DEBUG_MODE_REQUIRED", http_status: 403 });
+});
