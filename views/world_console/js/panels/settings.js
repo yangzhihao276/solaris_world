@@ -2,6 +2,8 @@
  * 设置中心只消费外壳状态与 Bridge DTO。编辑表单、向导、快照和日志分别保留
  * 本地状态，避免轮询或单项操作失败重建整页。可见的外部文本一律用 DOM 文本节点。
  */
+import { BOT_UID_HELP, parseBotUid } from "../bot_uid.js";
+
 const LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"];
 const KEY_MASK = "***已配置***";
 const DIRECTOR = "console/mod/director/";
@@ -580,7 +582,8 @@ function bindingWizard(ui) {
   const identityFields = node("div", "settings-fields");
   identityFields.append(role.wrapper, channel.wrapper, entry.wrapper, session.wrapper);
   identity.append(identityFields, node("p", "muted settings-help", "会话占用仅作提示。停用项不占用其他角色的会话名额。"));
-  const uid = field(spec("bot_uid", "Bot UID", "int", { default: null, required: false }), null, "settings-voce-uid");
+  const uid = field(spec("bot_uid", "Bot UID", "string", { description: BOT_UID_HELP }), "", "settings-voce-uid");
+  uid.input.inputMode = "numeric";
   const target = field(spec("target_id", "目标 ID", "string"), "", "settings-voce-target");
   const key = field(spec("api_key", "私聊 API Key", "string"), "", "settings-voce-key");
   key.input.type = "password";
@@ -703,9 +706,14 @@ function bindingWizard(ui) {
   entry.input.addEventListener("change", hydrateBinding);
   back.addEventListener("click", () => showStep(activeStep - 1, true));
   next.addEventListener("click", () => {
-    if (activeStep === 1 && (!uid.input.reportValidity() || (!uid.input.disabled && uid.input.value && !Number.isSafeInteger(uid.read())))) {
-      showFeedback("Bot UID 请输入整数或留空。", true);
-      return;
+    if (activeStep === 1) {
+      try {
+        parseBotUid(uid.read());
+      } catch (error) {
+        showFeedback(error.message, true);
+        uid.input.focus();
+        return;
+      }
     }
     showFeedback("");
     showStep(activeStep + 1, true);
@@ -718,12 +726,21 @@ function bindingWizard(ui) {
   });
   submit(ui, form, save, Symbol("binding"), async () => {
     if (activeStep !== 2 || !character()) return;
+    let bot_uid;
+    try {
+      bot_uid = parseBotUid(uid.read());
+    } catch (error) {
+      showStep(1);
+      showFeedback(error.message, true);
+      uid.input.focus();
+      return;
+    }
     const id = role.read();
     const previous = selected();
     const value = {
       ...previous,
       channel_type: channel.read(), bound_session_umo: session.read(),
-      bot_uid: uid.input.value === "" ? null : uid.read(),
+      bot_uid,
       target_id: target.read().trim(), api_key: key.read(),
       persona_mode: persona.read(), enabled: enabled.read(), is_primary: primary.read(),
     };
@@ -1240,11 +1257,23 @@ function debugTools(ui) {
     const response = await ui.api.apiPost(DEBUG + route, body());
     if (allowed()) diagnostic(result, response);
   }));
-  probe(channelForm, testChannel, "channel/test", () => ({
-    character_id: character.read(),
-    ...(binding.read() !== "" ? { binding_index: Number(binding.read()) } : {}),
-    send_handshake: handshake.input.checked,
-  }), channelResult);
+  submit(ui, channelForm, testChannel, testChannel, () => debugRun(async () => {
+    const character_id = character.read();
+    const index = binding.read() === "" ? null : Number(binding.read());
+    const entries = characters.find(({ id }) => id === character_id)?.channel_bindings ?? [];
+    const enabled = entries.filter((entry) => entry.enabled);
+    const selected = index === null ? enabled.find((entry) => entry.is_primary) ?? enabled[0] : entries[index];
+    if (selected?.enabled && selected.channel_type === "vocechat_dm" && selected.bot_uid == null) {
+      diagnostic(channelResult, { ok: false, detail_zh: "角色 Bot UID 在连通测试和握手消息中必填。请先保存该绑定的 Bot UID。" });
+      return;
+    }
+    const response = await ui.api.apiPost(DEBUG + "channel/test", {
+      character_id,
+      ...(index !== null ? { binding_index: index } : {}),
+      send_handshake: handshake.input.checked,
+    });
+    if (allowed()) diagnostic(channelResult, response);
+  }));
   probe(modelForm, testModel, "llm/test", () => ({ purpose: purpose.read() }), modelResult);
 
   let characters;

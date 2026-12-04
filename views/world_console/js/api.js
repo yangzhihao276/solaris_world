@@ -3,6 +3,8 @@
  * 信封和缓存，调用方只处理公开 DTO，无需了解 SDK 包装和浏览器存储。
  */
 
+import { BOT_UID_ERROR, parseBotUid } from "./bot_uid.js";
+
 const PLUGIN = "astrbot_plugin_solaris_world";
 const ASSET_NAME = /^[a-f0-9]{16}\.(png|jpg|webp)$/;
 const MEDIA_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
@@ -1233,8 +1235,17 @@ function characterBindings(entries, previous, characterId) {
     shape(entry, Object.keys(model), code);
     const { bot_uid, ...rest } = entry;
     validateLike(rest, model, code);
-    if (bot_uid !== undefined && bot_uid !== null && !Number.isInteger(bot_uid)) invalid(code);
-    const binding = makeBinding(entry);
+    let uid;
+    if (bot_uid != null) {
+      if (!Number.isSafeInteger(bot_uid) && typeof bot_uid !== "string") invalid(code, BOT_UID_ERROR);
+      try {
+        uid = parseBotUid(String(bot_uid));
+      } catch {
+        invalid(code, BOT_UID_ERROR);
+      }
+      if (uid === null) invalid(code, BOT_UID_ERROR);
+    }
+    const binding = makeBinding({ ...rest, bot_uid: uid ?? null });
     if (!["takeover", "append"].includes(binding.persona_mode)) invalid(code);
     if (binding.api_key === "***已配置***") {
       const match = previous.filter((item) => item.channel_type === binding.channel_type

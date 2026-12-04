@@ -2,6 +2,8 @@
  * 角色控制台只依赖外壳提供的 DTO、请求和资源作用域。
  * 表单节点只在切换编辑对象或保存成功后替换，状态轮询和业务拒绝均保留输入。
  */
+import { BOT_UID_HELP, parseBotUid } from "../bot_uid.js";
+
 const ROUTES = {
   upload: "console/assets/upload",
   character: "console/mod/world_packs/character/save",
@@ -640,8 +642,8 @@ export async function mount(container, { api, store, toast, utils }) {
       const type = select(channelChoices(old.channel_type || "vocechat_dm"), "通道类型");
       type.value = old.channel_type || "vocechat_dm";
       const session = select([], "AstrBot 会话");
-      const uid = input("bot_uid", old.bot_uid, "number");
-      uid.step = "1";
+      const uid = input("bot_uid", old.bot_uid);
+      uid.inputMode = "numeric";
       const target = input("target_id", old.target_id);
       const enabled = checkbox("启用", old.enabled ?? true);
       const primary = checkbox("设为主绑定", old.is_primary ?? false);
@@ -679,7 +681,9 @@ export async function mount(container, { api, store, toast, utils }) {
         row.remove();
         editor.dirty = true;
       }));
-      row.append(field("通道类型", type), field("AstrBot 会话", session), field("Bot UID", uid),
+      const uidField = field("Bot UID", uid);
+      uidField.append(el("small", "muted", BOT_UID_HELP));
+      row.append(field("通道类型", type), field("AstrBot 会话", session), uidField,
         field("目标 ID", target), field("对话人设模式", persona), field("API Key", key), toggles);
       bindingRows.append(row);
       if (focus) type.focus();
@@ -723,10 +727,21 @@ export async function mount(container, { api, store, toast, utils }) {
       }, { ...visual, wardrobe: visual.wardrobe ?? {} });
       if (Object.keys(visualPatch).length) patch.visual = visualPatch;
 
-      const nextBindings = rows.map((row) => {
+      const uids = [];
+      for (const row of rows) {
+        try {
+          uids.push(parseBotUid(row.uid.value));
+        } catch (error) {
+          showNotice(bindingNotice, error.message);
+          toast.error(error.message);
+          row.uid.focus();
+          return;
+        }
+      }
+      const nextBindings = rows.map((row, index) => {
         const binding = {
           channel_type: row.type.value, enabled: row.enabled.checked, is_primary: row.primary.checked,
-          bot_uid: row.uid.value === "" ? null : Number(row.uid.value), target_id: row.target.value,
+          bot_uid: uids[index], target_id: row.target.value,
           bound_session_umo: row.session.value, persona_mode: row.persona.value, ext: row.old.ext ?? {},
         };
         // 空密钥只替原身份续用掩码。换到另一会话时不沿用旧会话的密钥。
@@ -734,12 +749,6 @@ export async function mount(container, { api, store, toast, utils }) {
         binding.api_key = row.key.value || (matches.length === 1 && matches[0].api_key === KEY_MASK ? KEY_MASK : "");
         return binding;
       });
-      if (nextBindings.some(({ bot_uid }) => bot_uid !== null && !Number.isSafeInteger(bot_uid))) {
-        const message = "Bot UID 必须为有效整数";
-        showNotice(bindingNotice, message);
-        toast.error(message);
-        return;
-      }
       const bindingFields = (binding) => [binding.channel_type ?? "vocechat_dm", binding.enabled ?? true,
         binding.is_primary ?? false, binding.bot_uid ?? null, binding.target_id ?? "", binding.bound_session_umo ?? "",
         binding.persona_mode ?? "takeover", binding.api_key ?? "", binding.ext ?? {}];

@@ -166,13 +166,18 @@ def _view(model: BaseModel, model_type: type[BaseModel], **nested: object) -> Js
     }
 
 
+def _browser_bot_uid(uid: int | None) -> int | str | None:
+    """保留浏览器 JSON 数字无法精确表示的角色 Bot UID。"""
+    return str(uid) if type(uid) is int and abs(uid) > 2**53 - 1 else uid
+
+
 def _character_view(character: CharacterProfile) -> JsonObject:
     """单独投影角色及绑定，先区分空密钥和已配置密钥，再做全局脱敏。"""
     return _view(
         character, CharacterProfile,
         visual=_view(character.visual, VisualProfile),
         channel_bindings=[
-            _view(binding, ChannelBinding, api_key=mask_channel_api_key(binding.api_key))
+            _view(binding, ChannelBinding, bot_uid=_browser_bot_uid(binding.bot_uid), api_key=mask_channel_api_key(binding.api_key))
             for binding in character.channel_bindings
         ],
     )
@@ -478,6 +483,12 @@ class ConsoleService:
                 character = data["character"]
                 bindings = character.get("channel_bindings")
                 if isinstance(bindings, list):
+                    if is_character_save:
+                        bindings = [
+                            {**item, "bot_uid": _browser_bot_uid(item["bot_uid"])}
+                            if isinstance(item, dict) and "bot_uid" in item else item
+                            for item in bindings
+                        ]
                     data = {**data, "character": {**character, "channel_bindings": [
                         {**item, "api_key": mask_channel_api_key(item.get("api_key", ""))}
                         if isinstance(item, dict) else item
