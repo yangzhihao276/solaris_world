@@ -49,10 +49,14 @@ env/
 *.cer
 *.p12
 *.pfx
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+**/.claude/settings.local.json
 credentials.json
 secrets.*
-*handoff*.md
-SERVER_HANDOFF.md
+*[Hh][Aa][Nn][Dd][Oo][Ff][Ff]*.md
 !docs/SERVER_HANDOFF.example.md
 
 # Local browser profiles & Node dependencies

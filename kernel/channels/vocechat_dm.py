@@ -202,7 +202,7 @@ class VoceChatDMChannel(BaseChannelAdapter):
             "POST",
             f"/api/bot/send_to_user/{uid}",
             key,
-            headers={"Content-Type": "text/plain; charset=utf-8"},
+            headers={"Content-Type": "text/plain"},
             data=text,
         )
         return latency
@@ -269,23 +269,50 @@ class VoceChatDMChannel(BaseChannelAdapter):
         return True
 
     async def health_check(self, binding: ChannelBinding) -> ChannelCheckResult:
-        """以只读用户信息接口校验连通性、Bot 密钥及目标 UID。"""
+        """以只读接口验证密钥归属、机器人身份及私聊收件人。"""
         try:
             key, uid = self._credentials(binding)
-            # 0.5.41 将路由定义为 /user/:uid，但处理器从 Query<i64> 读取 UID，
-            # 所以路径与查询参数都传入相同的本次收件人 ID。
-            user, latency = await self._request(
+            bot_uid = binding.bot_uid
+            if type(bot_uid) is not int or not 1 <= bot_uid <= _MAX_UID:
+                raise _ChannelError("请填写有效的 VoceChat Bot UID")
+            # 0.5.41 的十六进制密钥包含 32 字节签名及 JSON 负载。
+            # 客户端仅读取候选身份，签名和有效性由下面的 Bot API 核验。
+            try:
+                encoded = bytes.fromhex(key)
+                claims = json.loads(encoded[32:])
+            except (ValueError, RecursionError):
+                raise _ChannelError("无法核验 VoceChat Bot API 密钥的归属") from None
+            key_uid = claims.get("uid") if isinstance(claims, dict) else None
+            if type(key_uid) is not int or not 1 <= key_uid <= _MAX_UID:
+                raise _ChannelError("无法核验 VoceChat Bot API 密钥的归属")
+
+            # 0.5.41 的处理器从查询参数读取 UID，路径与查询均传入同一 UID。
+            bot, bot_latency = await self._request(
+                "GET", f"/api/bot/user/{bot_uid}", key, params={"uid": bot_uid}, read_json=True,
+            )
+            if (
+                not isinstance(bot, dict) or type(bot.get("uid")) is not int
+                or bot["uid"] != bot_uid or bot.get("is_bot") is not True
+            ):
+                raise _ChannelError("VoceChat Bot UID 未通过机器人身份核验", bot_latency)
+            if bot_uid != key_uid:
+                raise _ChannelError("VoceChat Bot UID 与 API 密钥归属不一致", bot_latency)
+
+            user, user_latency = await self._request(
                 "GET", f"/api/bot/user/{uid}", key, params={"uid": uid}, read_json=True,
             )
-            # 反向代理可能为未知路径返回 HTTP 200，需确认返回的是所查询用户。
+            latency = bot_latency + user_latency
             if not isinstance(user, dict) or type(user.get("uid")) is not int or user["uid"] != uid:
                 raise _ChannelError("VoceChat 用户查询响应与收件人 UID 不符", latency)
         except _ChannelError as error:
             return self._failure("health_check", error)
-        return {"ok": True, "latency_ms": latency, "detail_zh": "VoceChat 连通性、鉴权与收件人检查通过"}
+        return {"ok": True, "latency_ms": latency, "detail_zh": "VoceChat Bot 身份、鉴权与收件人检查通过"}
 
     async def send_test_handshake(self, binding: ChannelBinding) -> ChannelCheckResult:
-        """用户显式触发时，向指定收件人发送一条中文握手消息。"""
+        """核验绑定后，按用户请求发送一条中文握手消息。"""
+        checked = await self.health_check(binding)
+        if not checked["ok"]:
+            return checked
         try:
             latency = await self._send_text(binding, _HANDSHAKE_TEXT)
         except _ChannelError as error:

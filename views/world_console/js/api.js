@@ -3,6 +3,8 @@
  * 信封和缓存，调用方只处理公开 DTO，无需了解 SDK 包装和浏览器存储。
  */
 
+import { BOT_UID_ERROR, parseBotUid } from "./bot_uid.js";
+
 const PLUGIN = "astrbot_plugin_solaris_world";
 const ASSET_NAME = /^[a-f0-9]{16}\.(png|jpg|webp)$/;
 const MEDIA_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
@@ -33,17 +35,14 @@ function wrapperHttpStatus(value) {
     ?? readHttpStatus(value?.statusCode) ?? readHttpStatus(value?.httpStatus) ?? readHttpStatus(value?.status_code);
 }
 
-/**
- * 将 SDK reject（Error、Response、字符串或嵌套对象）统一为 Error。
- * @param {unknown} error SDK 提供的原始拒绝或错误回包
- * @returns {Promise<Error & {status: "error", http_status: number|null, code: string}>}
- */
-export async function normalizeBridgeError(error) {
+/** 从 SDK 的错误形态中提取业务错误、HTTP 状态和显式错误标记。 */
+async function inspectBridgeError(error) {
   const queue = [error];
   const seen = new Set();
   let backend = null;
   let numericStatus = null;
   let textStatus = null;
+  let explicitError = false;
   // HTTP 状态可能在外层，中文业务错误却在内层。独立提取并优先使用结构化状态。
   for (let i = 0; i < queue.length && i < 32; i += 1) {
     const value = readJson(queue[i]);
@@ -56,6 +55,7 @@ export async function normalizeBridgeError(error) {
     }
     if (!value || typeof value !== "object" || seen.has(value)) continue;
     seen.add(value);
+    explicitError ||= value.status === "error" || value instanceof Error;
     const status = wrapperHttpStatus(value);
     numericStatus ??= status;
     const business = typeof value.code === "string" && /^[A-Z][A-Z0-9_]*$/.test(value.code)
@@ -70,6 +70,16 @@ export async function normalizeBridgeError(error) {
     }
   }
   const status = readHttpStatus(backend?.http_status) ?? readHttpStatus(backend?.status) ?? numericStatus ?? textStatus;
+  return { backend, status, explicitError };
+}
+
+/**
+ * 将 SDK reject（Error、Response、字符串或嵌套对象）统一为 Error。
+ * @param {unknown} error SDK 提供的原始拒绝或错误回包
+ * @returns {Promise<Error & {status: "error", http_status: number|null, code: string}>}
+ */
+export async function normalizeBridgeError(error) {
+  const { backend, status } = await inspectBridgeError(error);
   const code = backend?.code ?? (status ? "HTTP_" + status : "BRIDGE_REQUEST_FAILED");
   const message = backend?.message ?? ({
     401: "登录已失效，请刷新 AstrBot 后台后重试",
@@ -103,7 +113,7 @@ async function getBridge() {
   return sdk;
 }
 
-/** 解包成功 data，任何错误信封都交给统一错误边界。 */
+/** 读取插件信封或宿主已解包的 DTO，错误回包交给统一错误边界。 */
 async function unwrap(response) {
   let value = response;
   if (value instanceof Response) {
@@ -115,6 +125,10 @@ async function unwrap(response) {
   if (value?.status !== "error" && wrapperHttpStatus(value) === null && wrapperHttpStatus(inner) === null) {
     if (value?.status === "ok") return value.data;
     if (inner?.status === "ok") return inner.data;
+    if (Object.prototype.toString.call(value) === "[object Object]") {
+      const { backend, status, explicitError } = await inspectBridgeError(value);
+      if (!backend && status === null && !explicitError) return value;
+    }
   }
   throw value;
 }
@@ -1221,8 +1235,17 @@ function characterBindings(entries, previous, characterId) {
     shape(entry, Object.keys(model), code);
     const { bot_uid, ...rest } = entry;
     validateLike(rest, model, code);
-    if (bot_uid !== undefined && bot_uid !== null && !Number.isInteger(bot_uid)) invalid(code);
-    const binding = makeBinding(entry);
+    let uid;
+    if (bot_uid != null) {
+      if (!Number.isSafeInteger(bot_uid) && typeof bot_uid !== "string") invalid(code, BOT_UID_ERROR);
+      try {
+        uid = parseBotUid(String(bot_uid));
+      } catch {
+        invalid(code, BOT_UID_ERROR);
+      }
+      if (uid === null) invalid(code, BOT_UID_ERROR);
+    }
+    const binding = makeBinding({ ...rest, bot_uid: uid ?? null });
     if (!["takeover", "append"].includes(binding.persona_mode)) invalid(code);
     if (binding.api_key === "***已配置***") {
       const match = previous.filter((item) => item.channel_type === binding.channel_type

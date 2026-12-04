@@ -434,6 +434,15 @@ async def test_invalid_scene_stops_before_actor_or_commit(world, candidate, expe
     commit.assert_not_awaited()
 
 
+async def test_scene_frame_prompt_lists_both_allowed_modes(world, monkeypatch):
+    generate = AsyncMock(wraps=world.provider.generate)
+    monkeypatch.setattr(world.provider, "generate", generate)
+    result = await world.director.run_tick()
+    prompt = generate.await_args_list[0].kwargs["system_prompt"]
+    assert "现场使用 in_person" in prompt and "远程使用 remote" in prompt
+    assert result.event.scene_mode == "in_person"
+
+
 @pytest.mark.parametrize("mode", ["walk", "cross-region", "remote", "cancel-plan", "unplanned-move"])
 async def test_scene_plan_and_actual_moves(world, monkeypatch, mode):
     if mode == "cross-region":

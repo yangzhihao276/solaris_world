@@ -22,6 +22,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ValidationError
 from pydantic_core import PydanticSerializationError
 
+from .channels.vocechat_dm import _MAX_UID
 from .contracts import (
     ASSET_URL_PREFIX, PLAYER_ID, RELATION_STAGES, CharacterMovedPayload, EventNames,
     RelationChangedPayload,
@@ -694,6 +695,17 @@ class WorldDatabase:
             return None
         return binding.channel_type, binding.bound_session_umo
 
+    @staticmethod
+    def _check_bot_uid(value: Any) -> int | None:
+        """控制台以十进制文本传输大 UID，存储和适配器仍使用整数。"""
+        if value is None:
+            return None
+        if isinstance(value, str) and re.fullmatch(r"[0-9]{1,19}", value):
+            value = int(value)
+        if type(value) is not int or not 1 <= value <= _MAX_UID:
+            raise DatabaseError(400, "INVALID_CHANNEL_BINDING", f"Bot UID 必须是 1 至 {_MAX_UID} 之间的正整数，也可留空")
+        return value
+
     def _checked_bindings(
         self, db: sqlite3.Connection, character_id: str, values: Any,
         old_bindings: Sequence[ChannelBinding],
@@ -701,10 +713,13 @@ class WorldDatabase:
         """先查同角色双份声明，再查跨角色启用占用，最后检查主绑定及掩码。"""
         if not isinstance(values, list):
             raise DatabaseError(400, "INVALID_CHANNEL_BINDING", "通道绑定须为数组")
-        bindings = [
-            _model(ChannelBinding, value, "INVALID_CHANNEL_BINDING", "通道绑定字段无效")
-            for value in values
-        ]
+        bindings = []
+        for value in values:
+            if isinstance(value, ChannelBinding):
+                value = value.model_dump(mode="python", warnings=False)
+            if isinstance(value, Mapping) and "bot_uid" in value:
+                value = {**value, "bot_uid": self._check_bot_uid(value["bot_uid"])}
+            bindings.append(_model(ChannelBinding, value, "INVALID_CHANNEL_BINDING", "通道绑定字段无效"))
         seen: set[tuple[str, str]] = set()
         enabled: set[tuple[str, str]] = set()
         for binding in bindings:

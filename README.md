@@ -6,9 +6,9 @@
 
 ## 三步接入 VoceChat
 
-1. **为角色创建独立 Bot**。在 VoceChat 的管理界面为每个需要私聊的角色创建 Bot，记下 Bot UID、Bot API Key 和接收主动私聊的玩家 UID。密钥只保存在本地，勿写入截图、日志或公开文档。
+1. **为角色创建独立 Bot**。在 VoceChat 管理界面为每个需要私聊的角色创建 Bot，查看并记下该 Bot 的用户 ID（Bot UID）、Bot API Key 和接收主动私聊的玩家 UID。角色 Bot UID 用于核验绑定的 Bot 身份及密钥归属，玩家 UID 用于指定私聊收件人。密钥只保存在本地，勿写入截图、日志或公开文档。
 2. **让 AstrBot 收到私聊**。在 AstrBot 的 VoceChat 聊天适配器中，为每个角色 Bot 建立独立平台实例并分配单独的可达监听端口。把 Bot 的入站 Webhook 指向 `http://<ASTRBOT_WEBHOOK_HOST>:<ROLE_WEBHOOK_PORT>/vocechat_webhook`。从 VoceChat 给角色发一条私聊，AstrBot 会识别并生成该角色会话的 UMO，也就是会话在 AstrBot 内的唯一标识。
-3. **绑定角色并测试发信**。进入「索拉里斯世界控制台 → 设置中心 → VoceChat 绑定向导」，选择目标角色和上一步已有的会话，填写 `bot_uid`（角色 Bot UID）、`api_key`（角色 Bot API Key）和 `target_id`（玩家 UID）。按需选择「全权接管人设并兼容长期记忆」或「仅追加世界状态卡」。保存后在开发者调试模式运行「通道连通测试」，可勾选握手，确认测试消息送到了目标私聊。各角色共享 `vocechat_base_url` 指向的发信 API，地址写作 `http://<VOCECHAT_API_HOST>:<VOCECHAT_API_PORT>`，每次发送使用对应角色绑定的凭据。
+3. **绑定角色并测试发信**。进入「索拉里斯世界控制台 → 设置中心 → VoceChat 绑定向导」，选择目标角色和上一步已有的会话，填写 `bot_uid`（角色 Bot UID）、`api_key`（角色 Bot API Key）和 `target_id`（玩家 UID）。按需选择「全权接管人设并兼容长期记忆」或「仅追加世界状态卡」。Bot UID 可留空，仍可保存绑定及进行日常私聊。在开发者调试模式运行「通道连通测试」或发送握手测试消息时，必须先填写并保存角色 Bot UID。勾选握手后，可确认测试消息是否送达目标私聊。各角色共享 `vocechat_base_url` 指向的发信 API，地址写作 `http://<VOCECHAT_API_HOST>:<VOCECHAT_API_PORT>`，每次发送使用对应角色绑定的凭据。
 
 ## 安装与部署
 

@@ -656,10 +656,12 @@ async def test_llm_trace_logs_and_real_console_probe_redact_credentials(world, l
 
 
 def bot_binding(uid=42, **changes):
-    """构造无首发角色或真实凭据的私聊绑定。"""
+    """构造无真实凭据的绑定，签名校验由测试服务代替。"""
+    claims = json.dumps({"uid": uid + 100}).encode("utf-8")
+    synthetic_credential = (bytes(32) + claims).hex()
     return ChannelBinding(**({
         "bot_uid": uid + 100, "target_id": str(uid), "bound_session_umo": f"{SESSION}_{uid}",
-        "api_key": f"{CREDENTIAL}-{uid}",
+        "api_key": synthetic_credential,
     } | changes))
 
 
@@ -765,8 +767,11 @@ async def voce_server():
                 record.body.append((field.name, field.filename, bytes(await field.read())))
             return web.json_response({"path": "fixture-upload/fixture.png"})
         if request.path.startswith("/api/bot/user/"):
-            return web.json_response({"uid": int(request.match_info["uid"])})
+            uid = int(request.match_info["uid"])
+            return web.json_response({"uid": uid, "is_bot": uid in {142, 143}})
         record.body = await request.read()
+        if request.path.startswith("/api/bot/send_to_user/") and record.content_type not in {"text/plain", "vocechat/file"}:
+            return web.Response(status=415)
         return web.Response(status=200)
 
     app = web.Application()
@@ -825,6 +830,7 @@ async def test_vocechat_concurrent_bots_share_pool_and_keep_per_request_credenti
         ("POST", "/api/bot/send_to_user/42", old.api_key),
         ("POST", "/api/bot/send_to_user/42", rotated.api_key),
         ("POST", "/api/bot/send_to_user/43", other.api_key),
+        ("GET", "/api/bot/user/143", other.api_key),
         ("GET", "/api/bot/user/43", other.api_key),
     ])
     old_requests = [row for row in rows if row.key == old.api_key]
@@ -839,8 +845,22 @@ async def test_vocechat_concurrent_bots_share_pool_and_keep_per_request_credenti
     assert json.loads(send.body) == {"path": "fixture-upload/fixture.png"}
     outgoing = {row.key: row.body for row in rows if row.content_type.startswith("text/plain")}
     assert outgoing == {other.api_key: "另一 Bot 的正文".encode(), rotated.api_key: "换钥后的正文".encode()}
-    health_row, = [row for row in rows if row.method == "GET"]
-    assert health_row.query == {"uid": "43"}
+    health_rows = [row for row in rows if row.method == "GET"]
+    assert {row.query["uid"] for row in health_rows} == {"143", "43"}
+
+
+@pytest.mark.asyncio
+async def test_vocechat_0541_accepts_two_text_messages_then_image(voce_server, voce_channel):
+    """旧版服务按完整 Content-Type 匹配，正文仍须按 UTF-8 发送。"""
+    binding = bot_binding()
+    texts = ("第一段文字", "第二段文字")
+    for text in texts:
+        assert await voce_channel.send_text(binding, text) is True
+    assert await voce_channel.send_image(binding, BODY, FILENAME) is True
+    delivered = [row for row in voce_server.requests if row.path == "/api/bot/send_to_user/42"]
+    assert [row.content_type for row in delivered] == ["text/plain", "text/plain", "vocechat/file"]
+    assert [row.body for row in delivered[:2]] == [text.encode("utf-8") for text in texts]
+    assert json.loads(delivered[2].body) == {"path": "fixture-upload/fixture.png"}
 
 
 @pytest.mark.parametrize(("fail_path", "expected"), [(PREPARE, [PREPARE]), (UPLOAD, [PREPARE, UPLOAD])])
@@ -856,16 +876,31 @@ async def test_vocechat_image_stops_after_failed_prepare_or_upload(voce_server, 
 
 @pytest.mark.asyncio
 async def test_vocechat_health_is_read_only_and_handshake_is_explicit(voce_server, voce_channel):
-    """健康检查只 GET 查询收件人，显式握手才发送有正文的私聊。"""
+    """健康检查只 GET 核验 Bot 与收件人，显式握手才发送消息。"""
     target = bot_binding()
     assert (await voce_channel.health_check(target))["ok"] is True
-    row, = voce_server.requests
-    assert (row.method, row.path, row.query, row.key) == ("GET", "/api/bot/user/42", {"uid": "42"}, target.api_key)
+    expected = [("GET", f"/api/bot/user/{uid}", {"uid": str(uid)}, target.api_key) for uid in (142, 42)]
+    assert [(row.method, row.path, row.query, row.key) for row in voce_server.requests] == expected
     assert (await voce_channel.send_test_handshake(target))["ok"] is True
-    assert len(voce_server.requests) == 2
+    assert [(row.method, row.path, row.query, row.key) for row in voce_server.requests[:-1]] == expected * 2
     sent = voce_server.requests[-1]
     assert (sent.method, sent.path, sent.key) == ("POST", "/api/bot/send_to_user/42", target.api_key)
     assert "握手" in sent.body.decode("utf-8")
+
+
+@pytest.mark.parametrize(("bot_uid", "expected_detail"), [
+    (42, "机器人身份核验"),
+    (143, "API 密钥归属不一致"),
+])
+@pytest.mark.asyncio
+async def test_vocechat_rejects_wrong_bot_identity_before_sending(voce_server, voce_channel, bot_uid, expected_detail):
+    binding = bot_binding(bot_uid=bot_uid)
+    for check in (voce_channel.health_check, voce_channel.send_test_handshake):
+        result = await check(binding)
+        assert result["ok"] is False and expected_detail in result["detail_zh"]
+    assert [(row.method, row.query) for row in voce_server.requests] == [
+        ("GET", {"uid": str(bot_uid)}), ("GET", {"uid": str(bot_uid)}),
+    ]
 
 
 @pytest.mark.parametrize("changes", [
@@ -894,7 +929,7 @@ def test_vocechat_rejects_invalid_scheme_and_webhook_ports(base_url, reason):
 @pytest.mark.asyncio
 async def test_vocechat_does_not_follow_redirect_with_bot_credentials(voce_server, voce_channel):
     """服务端重定向为显式失败，跳转目标不会收到携带 Bot 凭据的请求。"""
-    voce_server.fail_path = "/api/bot/user/42"
+    voce_server.fail_path = "/api/bot/user/142"
     voce_server.fail_status = 307
     assert (await voce_channel.health_check(bot_binding()))["ok"] is False
     assert [row.path for row in voce_server.requests] == [voce_server.fail_path]
@@ -936,7 +971,7 @@ async def test_vocechat_owned_session_close_is_shared_and_terminal(voce_server, 
     assert session.closed
     assert await voce_channel.send_text(target, "停机后") is False
     assert (await voce_channel.health_check(target))["ok"] is False
-    assert len(voce_server.requests) == 1 and voce_channel._session is None
+    assert len(voce_server.requests) == 2 and voce_channel._session is None
 
 
 @pytest.mark.asyncio
@@ -950,7 +985,7 @@ async def test_vocechat_borrowed_session_remains_open(voce_server):
             assert not external.closed
             assert await channel.send_text(bot_binding(), "停机后") is False
             async with external.get(f"{voce_server.url}/api/bot/user/42") as response:
-                assert await response.json() == {"uid": 42}
+                assert await response.json() == {"uid": 42, "is_bot": False}
         finally:
             await channel.close()
 
@@ -975,7 +1010,8 @@ async def test_vocechat_real_console_probe_gate_success_failure_and_safe_logs(wo
     failed = await console_ok(world.console, "POST", "debug/channel/test", body=request)
     assert failed["ok"] is False and "鉴权" in failed["detail_zh"]
     assert [(row.method, row.path) for row in voce_server.requests] == [
-        ("GET", "/api/bot/user/42"), ("GET", "/api/bot/user/42"),
+        ("GET", "/api/bot/user/142"), ("GET", "/api/bot/user/42"),
+        ("GET", "/api/bot/user/142"), ("GET", "/api/bot/user/42"),
     ]
     raw = world.logger.log_path.read_text(encoding="utf-8")
     assert any(json.loads(line)["event"] == "health_check" for line in raw.splitlines())
@@ -1006,14 +1042,26 @@ class ConsoleResources(HTMLParser):
         super().__init__()
         self.styles = []
         self.modules = []
+        self.inline_module = False
 
     def handle_starttag(self, tag, attrs):
-        """按标签属性区分样式、模块以及不参与检查的图标。"""
+        """按标签属性区分样式和外部或内联入口模块。"""
         fields = dict(attrs)
         if tag == "link" and "stylesheet" in (fields.get("rel") or "").lower().split():
             self.styles.append(fields.get("href"))
         if tag == "script" and (fields.get("type") or "").lower() == "module":
-            self.modules.append(fields.get("src"))
+            if "src" in fields:
+                self.modules.append(fields["src"])
+            else:
+                self.inline_module = True
+
+    def handle_data(self, data):
+        if self.inline_module:
+            self.modules.extend(specifier for _, specifier in MODULE_SPECIFIER.findall(data))
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.inline_module = False
 
 
 @pytest.fixture(scope="module")

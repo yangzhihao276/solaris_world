@@ -18,6 +18,7 @@ import pytest
 import pytest_asyncio
 
 from kernel.assets import AssetStore
+from kernel.channels.vocechat_dm import _MAX_UID
 from kernel.console_service import ConsoleService
 from kernel.contracts import CollectedContent, EventNames
 from kernel.database import DatabaseError, DatabaseStorageError, WorldDatabase
@@ -487,6 +488,33 @@ async def test_character_binding_identity_conflicts_and_reordered_masks(world, s
         "id": second, "channel_bindings": [common | {"enabled": True}],
     })
     assert (await world.db.get_character(second)).channel_bindings[0].enabled
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bot_uid", [0, -1, _MAX_UID + 1, str(_MAX_UID + 1)])
+async def test_character_save_rejects_invalid_bot_uid(world, starter, bot_uid):
+    character = (await world.db.read_console_state())["characters"][0]
+    request = {"id": character.id, "channel_bindings": [binding("", bot_uid=bot_uid)]}
+    message = route_error(await dispatch(world, starter, "character/save", body=request), 400, "INVALID_CHANNEL_BINDING")
+    assert "Bot UID" in message and str(_MAX_UID) in message
+    assert (await world.db.get_character(character.id)).channel_bindings == character.channel_bindings
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("bot_uid", "stored", "display"), [
+    (None, None, None), (1, 1, 1), (_MAX_UID, _MAX_UID, str(_MAX_UID)),
+    (str(_MAX_UID), _MAX_UID, str(_MAX_UID)),
+])
+async def test_character_save_preserves_valid_bot_uid(world, starter, bot_uid, stored, display):
+    character = (await world.db.read_console_state())["characters"][0]
+    request = {"id": character.id, "channel_bindings": [binding("", bot_uid=bot_uid)]}
+    result = await route_ok(world, starter, "character/save", body=request)
+    assert result["character"]["channel_bindings"][0]["bot_uid"] == display
+    assert (await world.db.get_character(character.id)).channel_bindings[0].bot_uid == stored
+    status, snapshot = await world.console.dispatch("GET", "console/settings")
+    assert status == 200
+    view = next(item for item in snapshot["characters"] if item["id"] == character.id)
+    assert view["channel_bindings"][0]["bot_uid"] == display
 
 
 @pytest.mark.asyncio
