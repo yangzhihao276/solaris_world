@@ -859,7 +859,7 @@ function timeMachine(ui) {
       const restore = controlButton("恢复");
       bind(ui, restore, lock, withControlsLocked(async () => {
         if (!await ui.utils.confirmAction(
-          `恢复「${item.label}」？读档会先创建安全备份，仅回滚剧情。模型设置、演练模式、Bot 密钥、已上传底图和头像及已送达记录保留。`,
+          `恢复「${item.label}」？读档会先创建安全备份，仅回滚剧情。模型设置、演练模式、Bot 密钥、已上传素材及已送达记录保留。`,
           { title: "恢复快照", confirmLabel: "恢复" },
         ) || !ui.alive()) return;
         const result = await ui.api.apiPost("console/snapshots/restore", { snapshot_id: item.id });

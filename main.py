@@ -8,6 +8,7 @@ import inspect
 import json
 import pkgutil
 import re
+import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass
@@ -47,7 +48,7 @@ except ImportError:
     filter = _OfflineFilter()
 
 try:
-    from astrbot.api.web import JSONResponse, request
+    from astrbot.api.web import JSONResponse, file_response, request
 except ImportError:
     request = None
 
@@ -61,9 +62,23 @@ except ImportError:
             self.headers = dict(headers or {})
             self.body = json.dumps(content, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
+    @dataclass(frozen=True)
+    class _OfflineFileResponse:
+        path: Path
+        headers: dict[str, str]
+        status_code: int = 200
+
+        @property
+        def body(self) -> bytes:
+            return self.path.read_bytes()
+
+    def file_response(path: Path, *, content_type: str, headers: dict[str, str]) -> _OfflineFileResponse:
+        return _OfflineFileResponse(path, {"Content-Type": content_type, **headers})
+
+
 # AstrBot 从数据目录的插件包加载 main，离线可从仓库根目录直接 import main。
 if __package__:
-    from .kernel.assets import AssetStore
+    from .kernel.assets import DEFAULT_UPLOAD_MIB, MIB, AssetStore, base64_length
     from .kernel.channels import VoceChatDMChannel
     from .kernel.clock import HeartbeatSchedule, WeatherEngine, WorldClock
     from .kernel.console_service import ConsoleService, ProviderView, SessionView
@@ -79,11 +94,12 @@ if __package__:
         InstantAdvanceTimePolicy, MapCatalog, MapLoadError, MapLoadStatus, RouteService,
         TravelService, list_map_versions, load_map_catalog, normalize_map_version,
     )
+    from .kernel.map_web import MapImageError, MapImages
     from .kernel.models import ChannelBinding, CharacterProfile, UIPanelSpec
     from .kernel.registry import Registry
     from .modules import base as module_base
 else:
-    from kernel.assets import AssetStore
+    from kernel.assets import DEFAULT_UPLOAD_MIB, MIB, AssetStore, base64_length
     from kernel.channels import VoceChatDMChannel
     from kernel.clock import HeartbeatSchedule, WeatherEngine, WorldClock
     from kernel.console_service import ConsoleService, ProviderView, SessionView
@@ -99,6 +115,7 @@ else:
         InstantAdvanceTimePolicy, MapCatalog, MapLoadError, MapLoadStatus, RouteService,
         TravelService, list_map_versions, load_map_catalog, normalize_map_version,
     )
+    from kernel.map_web import MapImageError, MapImages
     from kernel.models import ChannelBinding, CharacterProfile, UIPanelSpec
     from kernel.registry import Registry
     from modules import base as module_base
@@ -119,6 +136,8 @@ _HEARTBEAT_ROUTES = {
     "console/mod/director/tick",
     "console/mod/director/god_drop", "console/mod/director/prologue",
 }
+_UPLOAD_PATH = f"/{PLUGIN_NAME}/console/assets/upload"
+_UPLOAD_JSON_OVERHEAD = 64 * 1024
 _CLOCK_BASIS_FIELDS = {"clock_mode", "speed_multiplier"}
 _INTERNAL_MESSAGE = "服务内部异常，请查看调试日志"
 _LOCATION_GUARD_EXTRA = "_solaris_location_guard"
@@ -352,7 +371,15 @@ class SolarisWorldPlugin(Star):
         auto_start = config.get("auto_start_heartbeat")
         self.enabled = True if enabled is None else enabled
         self.auto_start_heartbeat = True if auto_start is None else auto_start
+        upload_mib = config.get("max_upload_size_mb")
+        self._invalid_upload_limit = upload_mib is not None and (type(upload_mib) is not int or upload_mib < 0)
+        self.max_upload_size_mb = DEFAULT_UPLOAD_MIB if upload_mib is None or self._invalid_upload_limit else upload_mib
+        self.max_upload_bytes = self.max_upload_size_mb * MIB
+        # The transport receives Base64 plus a JSON envelope.
+        self.upload_body_limit = base64_length(self.max_upload_bytes) + _UPLOAD_JSON_OVERHEAD if self.max_upload_bytes else 0
+        self._dashboard_upload_limits: tuple = ()
         self._maps_root = maps_root if maps_root is not None else _PLUGIN_ROOT / "maps"
+        self._map_images = MapImages(self._maps_root)
         self._configured_map_version = config.get("map_version")
         self.map_version = normalize_map_version(self._configured_map_version)
         self.supported_versions: tuple[str, ...] = ()
@@ -399,7 +426,7 @@ class SolarisWorldPlugin(Star):
         self.registry: Registry | None = None
         self.channel: VoceChatDMChannel | None = None
         self._modules: list[module_base.WorldModule] = []
-        self._web_handlers: set[Callable[[], Awaitable[JSONResponse]]] = set()
+        self._web_handlers: set[Callable[..., Awaitable[Any]]] = set()
         self._background_tasks: set[asyncio.Task] = set()
         self._request_tasks: set[asyncio.Task] = set()
         self._startup_task: asyncio.Task[None] | None = None
@@ -426,7 +453,12 @@ class SolarisWorldPlugin(Star):
         logger = self.world_logger = StructuredLogger(self.data_dir, host_logger=getattr(self, "logger", None))
         self.bus = EventBus(logger)
         registry = self.registry = Registry(logger)
-        self.assets = AssetStore(self.data_dir)
+        if self._invalid_upload_limit:
+            logger.warning(
+                "plugin_shell", "upload.limit.invalid",
+                f"max_upload_size_mb 必须为非负整数，已使用默认值 {DEFAULT_UPLOAD_MIB} MiB",
+            )
+        self.assets = AssetStore(self.data_dir, max_upload_bytes=self.max_upload_bytes)
         await self._load_map(logger)
         db = self.db = WorldDatabase(
             self.data_dir, self.bus, map_catalog=self.map_catalog, route_service=self.route_service,
@@ -442,6 +474,7 @@ class SolarisWorldPlugin(Star):
             db, registry, logger, self.assets, list_providers=getattr(self._gateway, "list_providers", None),
             list_sessions=self._list_sessions, llm_router=self.llm_router,
             now=self.clock.wall_time, plugin_version=PLUGIN_VERSION, supported_versions=self.supported_versions,
+            map_images=self._map_images,
         )
         registry.register_ui_panel(UIPanelSpec(
             id="settings", title="设置中心", icon="⚙", order=50,
@@ -958,6 +991,12 @@ class SolarisWorldPlugin(Star):
         register = getattr(self.context, "register_web_api", None)
         if register is None:
             return
+        self._register_dashboard_upload_limit()
+        for kind, description in (("tiles", "读取地图瓦片"), ("overlays", "读取地图叠加层")):
+            handler = self._map_file_handler(kind)
+            path = f"/{PLUGIN_NAME}/console/map/{kind}/<path:path>"
+            self._web_handlers.add(handler)
+            register(path, handler, ["GET"], description)
         routes = [(spec.path, spec, None) for spec in self.console.web_routes()]
         for cartridge in registry.get_modules():
             namespace = cartridge.route_namespace
@@ -972,6 +1011,36 @@ class SolarisWorldPlugin(Star):
             # 先登记撤销信息，宿主即使在写入后抛错，半启动也能清理。
             self._web_handlers.add(handler)
             register(full_path, handler, methods, spec.description)
+
+    def _register_dashboard_upload_limit(self) -> None:
+        # AstrBot v4's FastAPI middleware consults this table before plugin dispatch.
+        dashboard = sys.modules.get("astrbot.dashboard.server")
+        limits = getattr(dashboard, "_BODY_LIMIT_OVERRIDES", None)
+        if not isinstance(limits, tuple):
+            return
+        limit = self.upload_body_limit or float("inf")
+        self._dashboard_upload_limits = tuple(
+            (prefix + _UPLOAD_PATH, limit) for prefix in ("/api/plug", "/api/v1/plugins/extensions")
+        )
+        dashboard._BODY_LIMIT_OVERRIDES = self._dashboard_upload_limits + limits
+
+    def _map_file_handler(self, kind: str) -> Callable[..., Awaitable[Any]]:
+        async def handler(path: str) -> Any:
+            if self._stopping or not self._ready:
+                return self._unavailable()
+            try:
+                file, mime = await asyncio.to_thread(self._map_images.resolve, kind, path)
+            except MapImageError as error:
+                return JSONResponse(
+                    {"status": "error", "code": "MAP_IMAGE_UNAVAILABLE", "message": str(error)},
+                    status_code=error.status,
+                )
+            return file_response(file, content_type=mime, headers={
+                "Cache-Control": "private, max-age=86400",
+                "X-Content-Type-Options": "nosniff",
+            })
+
+        return handler
 
     async def _after_console_write(self, path: str, body: JsonObject) -> None:
         if path in _IDLE_ROUTES:
@@ -997,6 +1066,14 @@ class SolarisWorldPlugin(Star):
             query_values = getattr(request, "query", None)
             query = dict(getattr(request, "args", {}) if query_values is None else query_values)
             read_body = getattr(request, "body", None)
+            if path == _UPLOAD_PATH and self.upload_body_limit:
+                declared = getattr(request, "headers", {}).get("content-length", "")
+                if ((declared.isdecimal() and int(declared) > self.upload_body_limit)
+                        or (read_body and len(await read_body()) > self.upload_body_limit)):
+                    return JSONResponse({
+                        "status": "error", "code": "UPLOAD_BODY_TOO_LARGE",
+                        "message": f"图片上传上限为 {self.max_upload_size_mb} MiB",
+                    }, status_code=413)
             if spec.method == "GET":
                 # 显式请求体违反 GET DTO 约定，仍交服务层先检查调试和启停门禁。
                 body = None if read_body is not None and await read_body() else {}
@@ -1116,6 +1193,14 @@ class SolarisWorldPlugin(Star):
             owned = {id(handler) for handler in self._web_handlers}
             routes[:] = [entry for entry in routes if id(entry[1]) not in owned]
         self._web_handlers.clear()
+        if self._dashboard_upload_limits:
+            dashboard = sys.modules.get("astrbot.dashboard.server")
+            if dashboard is not None:
+                dashboard._BODY_LIMIT_OVERRIDES = tuple(
+                    entry for entry in dashboard._BODY_LIMIT_OVERRIDES
+                    if not any(entry is owned for owned in self._dashboard_upload_limits)
+                )
+            self._dashboard_upload_limits = ()
 
     async def _shutdown(self) -> None:
         """先取消任务，再卸载卡带、关闭通道、SQLite，最后刷新日志。"""

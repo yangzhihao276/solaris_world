@@ -32,7 +32,8 @@ MODULE_IDS = {
 # 独立于 Registry 声明路由，避免漏挂接口时测试跟随生产列表一起减少。
 ROUTES = {
     "console": {
-        "GET": "manifest bootstrap status snapshots assets/get debug/logs debug/logs/export clock settings map/catalog map/route",
+        "GET": "manifest bootstrap status snapshots assets/get debug/logs debug/logs/export clock settings map/catalog map/route map/image "
+               "map/tiles/<path:path> map/overlays/<path:path>",
         "POST": "clock player/move settings/save snapshots/create snapshots/restore snapshots/delete "
                 "assets/upload debug/channel/test debug/llm/test debug/logs/clear",
     },
@@ -206,6 +207,7 @@ def test_plugin_metadata_boot_schema_and_cartridge_discovery():
         "vocechat_base_url": ("string", f"http://{IPv4Address(0x7F000001)}:3000"),
         "danbooru_cache_path": ("string", ""),
         "map_version": ("string", "V1.0"),
+        "max_upload_size_mb": ("int", 50),
     }
     assert set(schema) == set(expected)
     assert schema["map_version"]["options"] == ["V1.0", "V2.0"]
@@ -259,7 +261,7 @@ async def test_registered_web_routes_and_http_contract(plugin, monkeypatch):
         for short in paths.split()
     }
     registered = plugin.context.registered_web_apis
-    assert len(registered) == len(expected) == 41
+    assert len(registered) == len(expected) == 44
     assert {(path, method) for path, _, (method,), _ in registered} == expected
     assert all(description and "/console/console/" not in path and "/mod_" not in path
                for path, _, _, description in registered)
@@ -1264,12 +1266,12 @@ async def test_console_writes_wake_heartbeat_and_reset_only_clock_basis(make_plu
 
 @pytest.mark.asyncio
 async def test_assets_reject_size_magic_and_traversal_through_console(plugin, monkeypatch, tmp_path):
-    size_limit = 5 * 1024 * 1024
+    size_limit = plugin.max_upload_bytes
     at_limit = PNG + bytes(size_limit - len(PNG))
     previous = tmp_path / "outside.png"
     previous.write_bytes(PNG)
     for filename, image, message in (
-        ("too-large.png", at_limit + b"x", "5 MB"),
+        ("too-large.png", at_limit + b"x", "50 MiB"),
         ("wrong-magic.png", b"no-image-header", "文件头"),
         ("../outside.png", PNG, "文件名"),
     ):

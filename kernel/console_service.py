@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import inspect
 import json
 import math
@@ -34,6 +35,7 @@ from .logger import (
     sanitize_value,
 )
 from .map import MapLoadStatus
+from .map_web import MapImageError, MapImages
 from .models import (
     ChannelBinding,
     CharacterProfile,
@@ -307,12 +309,15 @@ class ConsoleService:
         now: Callable[[], datetime] = _wall_now,
         plugin_version: str = "2.0.0",
         supported_versions: Sequence[str] | None = None,
+        map_images: MapImages | None = None,
     ) -> None:
         """注入业务依赖和现实墙钟。服务不获取或持有宿主网络连接。"""
         self.db = db
         self.registry = registry
         self.logger = logger
         self.assets = assets
+        self._map_images = map_images
+        self._map_image_inventory: JsonObject | None = None
         self._list_providers = list_providers
         self._list_sessions = list_sessions
         self._llm_router = llm_router
@@ -344,6 +349,7 @@ class ConsoleService:
             self._route("POST", "clock", self._save_clock, "更新时钟和巡航设置"),
             self._route("POST", "player/move", self._move_player, "移动玩家"),
             self._route("GET", "map/catalog", self._map_catalog, "读取地图目录"),
+            self._route("GET", "map/image", self._map_image, "通过控制台 Bridge 读取地图图片"),
             self._route("GET", "map/route", self._preview_route, "预览地图路线"),
             self._route("POST", "settings/save", self._save_settings, "热保存运行设置"),
             self._route("GET", "snapshots", self._list_snapshots, "列出世界快照"),
@@ -561,6 +567,8 @@ class ConsoleService:
         catalog = self.db.map_catalog
         if catalog is None:
             raise DatabaseError(503, "MAP_UNAVAILABLE", "地图目录未装配")
+        if self._map_images is not None and self._map_image_inventory is None:
+            self._map_image_inventory = await asyncio.to_thread(self._map_images.inventory, catalog)
         names = {node.id: node.name for node in (await self.db.read_console_state())["locations"]}
         return {
             **self._map_status_view(),
@@ -572,7 +580,26 @@ class ConsoleService:
             "edges": [edge.model_dump(mode="json") for edge in catalog.list_edges()],
             "places": [place.model_dump(mode="json") for place in catalog.places],
             "placement": catalog.placement.model_dump(mode="json"),
+            "imagery": self._map_image_inventory or {"tiles": {}, "overlays": []},
         }
+
+    async def _map_image(self, query: JsonObject) -> JsonObject:
+        """Bridge API 返回 JSON。直接 HTTP 图片请求则由宿主发送文件。"""
+        _object(query, {"kind", "path"})
+        kind, path = (_required_text(query, key) for key in ("kind", "path"))
+        if self._map_images is None:
+            raise DatabaseError(404, "MAP_IMAGE_NOT_FOUND", "未找到地图图片")
+
+        def read() -> JsonObject:
+            try:
+                file, mime = self._map_images.resolve(kind, path)
+                return {"mime_type": mime, "data_base64": base64.b64encode(file.read_bytes()).decode("ascii")}
+            except MapImageError as error:
+                raise DatabaseError(error.status, "MAP_IMAGE_UNAVAILABLE", str(error)) from None
+            except FileNotFoundError:
+                raise DatabaseError(404, "MAP_IMAGE_NOT_FOUND", "未找到地图图片") from None
+
+        return await asyncio.to_thread(read)
 
     async def preview_route(self, origin_id: str, destination_id: str) -> JsonObject:
         """预览基于当前剧情解锁状态的最短路线。"""
@@ -598,6 +625,7 @@ class ConsoleService:
         return {
             **self._map_status_view(),
             "world_state": _world_view(world),
+            "max_upload_bytes": self.assets.max_upload_bytes,
             "player_profile": _player_view(world, state["player_profile"]),
             "regions": [_view(region, RegionPack, locations=[
                 _view(node, LocationNode) for node in region.locations

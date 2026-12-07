@@ -985,7 +985,7 @@ async def test_asset_short_hash_collision_preserves_original(world, tmp_path, mo
 
 def test_asset_decoded_limit_and_early_base64_rejection(tmp_path, monkeypatch):
     """两个边界载荷编码长度相同，另用解码探针证明超长请求未分配解码内存。"""
-    store = AssetStore(tmp_path)
+    store = AssetStore(tmp_path, max_upload_bytes=BYTES_5_MIB)
     edge = PNG.ljust(BYTES_5_MIB, b"x")
     valid, oversized = b64(edge), b64(edge + b"x")
     assert len(valid) == len(oversized)
@@ -1515,7 +1515,7 @@ STATUS_KEYS = {
 BOOTSTRAP_KEYS = {
     "world_state", "player_profile", "regions", "locations", "characters", "relations", "active_arcs",
     "pending_todos", "available_providers", "available_sessions", "badges", "llm_usage_today",
-    "map_status", "supported_versions",
+    "map_status", "supported_versions", "max_upload_bytes",
 }
 SETTINGS_KEYS = {"world_state", "player_profile", "enabled_modules", "module_settings"}
 
@@ -1636,11 +1636,11 @@ async def test_console_route_inventory_bootstrap_status_and_move(world, monkeypa
     """核对 21 个登记入口，首屏和状态用同一账本，重复移动使用同一精简投影。"""
     routes = {(spec.method, spec.path.removeprefix("console/")): spec for spec in world.console.web_routes()}
     get_paths = {"manifest", "bootstrap", "status", "snapshots", "assets/get", "debug/logs", "debug/logs/export",
-                 "clock", "settings", "map/catalog", "map/route"}
+                 "clock", "settings", "map/catalog", "map/route", "map/image"}
     post_paths = {"clock", "player/move", "settings/save", "snapshots/create", "snapshots/restore",
                   "snapshots/delete", "assets/upload", "debug/channel/test", "debug/llm/test", "debug/logs/clear"}
     assert set(routes) == {("GET", path) for path in get_paths} | {("POST", path) for path in post_paths}
-    assert len(routes) == len(world.console.web_routes()) == 21
+    assert len(routes) == len(world.console.web_routes()) == 22
     assert all(spec.path == f"console/{path}" for (_, path), spec in routes.items())
     assert all(spec.require_debug == path.startswith("debug/") for (_, path), spec in routes.items())
     module = cartridge()

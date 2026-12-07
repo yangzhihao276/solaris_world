@@ -103,7 +103,7 @@ export function bootstrap() {
     .then(([manifest, data]) => {
       if (!Array.isArray(manifest?.panels) || !data?.world_state) throw new Error("控制台收到无效的首屏数据");
       if (!initial && start !== revision) return state;
-      return setState({ ...data, manifest, status: null, phase: "ready", error: null });
+      return setState({ ...data, manifest, status: null, mapPresence: null, phase: "ready", error: null });
     })
     .catch((error) => {
       if (initial) setState({ phase: "error", error });
@@ -138,6 +138,7 @@ export function refreshStatus() {
     if (statusRequest === entry && entry.revision === revision) {
       const fields = {
         status, llm_usage_today: status.llm_usage_today,
+        ...(status.map_status ? { map_status: status.map_status, supported_versions: status.supported_versions } : {}),
         badges: { ...state.badges, recent_errors: status.recent_error_count },
       };
       if (state.world_state) {
