@@ -77,7 +77,7 @@ def test_both_maps_and_read_only_catalog(catalogs):
 
 @pytest.mark.parametrize(("value", "expected"), [
     (None, "V1.0"), ("", "V1.0"), (" \t", "V1.0"), (" v1.0 ", "V1.0"),
-    ("v2.0", "V2.0"), ("  v3.0 ", "  v3.0 "), (0, 0),
+    ("v2.0", "V2.0"), ("  v3.0 ", "V3.0"), (0, 0),
 ])
 def test_normalize_map_version(value, expected):
     assert normalize_map_version(value) == expected
@@ -337,7 +337,7 @@ async def test_failed_clock_prevents_arrival(catalogs):
     ({}, "V1.0", True), ({"map_version": None}, "V1.0", True),
     ({"map_version": "  "}, "V1.0", True), ({"map_version": "V1.0"}, "V1.0", True),
     ({"map_version": "V2.0"}, "V2.0", True), ({"map_version": " v2.0 "}, "V2.0", True),
-    ({"map_version": "V9.9"}, "V9.9", False), ({"map_version": " v9.9 "}, " v9.9 ", False),
+    ({"map_version": "V9.9"}, "V9.9", False), ({"map_version": " v9.9 "}, "V9.9", False),
 ])
 async def test_plugin_loads_configured_version(config, requested, ready, tmp_path):
     plugin = assembly.SolarisWorldPlugin(config={"auto_start_heartbeat": False, **config}, data_root=tmp_path)

@@ -15,6 +15,7 @@ import tempfile
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VERSION_SCALES = {"V1.0": 100 / 3, "V2.0": 100}
 DEFAULT_VERSION = "V1.0"
+VERSION_PATTERN = re.compile(r"V([0-9]+)\.([0-9]+)")
 SCHEMA_VERSION = "v3"
 COORDINATES = ("world_x", "world_y", "stitched_x", "stitched_y")
 ASSET_PATTERNS = {
@@ -81,9 +82,11 @@ def read_version(source, version):
     # The source encodes its version in the file name and scale, not a JSON key.
     require(config.get("version", version) == version, f"{version}: travel_config version mismatch")
     scale = config.get("world_units_per_meter")
-    expected_scale = VERSION_SCALES[version]
-    require(positive_number(scale) and math.isclose(scale, expected_scale, rel_tol=1e-9),
-            f"{version}: world_units_per_meter must be {expected_scale}")
+    require(positive_number(scale), f"{version}: world_units_per_meter must be positive and finite")
+    expected_scale = VERSION_SCALES.get(version)
+    if expected_scale is not None:
+        require(math.isclose(scale, expected_scale, rel_tol=1e-9),
+                f"{version}: world_units_per_meter must be {expected_scale}")
     config["version"] = version
 
     nodes_by_kuro_id = {}
@@ -103,9 +106,21 @@ def read_version(source, version):
         nodes_by_kuro_id[kuro_id] = node
         kuro_id_by_node_id[node_id] = kuro_id
 
+    units = {node["unit"] for node in nodes_by_kuro_id.values()}
+    declared_units = metadata.get("units", sorted(units))
+    require(isinstance(declared_units, list) and all(nonblank(unit) for unit in declared_units)
+            and set(declared_units) == units and len(declared_units) == len(units),
+            f"{version}: metadata.units must match node units")
+    edges = master.get("edges")
+    require(isinstance(edges, list) and all(isinstance(edge, dict) for edge in edges),
+            f"{version}.edges must be an array of objects")
+    require(metadata.get("total_nodes", len(nodes_by_kuro_id)) == len(nodes_by_kuro_id)
+            and metadata.get("total_edges", len(edges)) == len(edges),
+            f"{version}: metadata totals must match nodes and edges")
+
     topology = Counter()
     edge_ids = set()
-    for index, edge in enumerate(records(master.get("edges"), f"{version}.edges")):
+    for index, edge in enumerate(edges):
         label = f"{version}.edges[{index}]"
         if "id" in edge:
             edge_id = edge["id"]
@@ -118,28 +133,24 @@ def read_version(source, version):
                     f"{label}: unknown edge endpoint {endpoint!r}")
         require(positive_number(edge.get("world_minutes")),
                 f"{label}.world_minutes must be a positive finite number")
-        topology[kuro_id_by_node_id[start], kuro_id_by_node_id[end]] += 1
+        direction = edge.get("direction")
+        require(direction is None or direction in ("双向", "单向", "待核"), f"{label}.direction is invalid")
+        origin, destination = kuro_id_by_node_id[start], kuro_id_by_node_id[end]
+        if direction in {"双向", "待核"}:
+            origin, destination = sorted((origin, destination))
+        topology[origin, destination, direction] += 1
 
     return master, config, nodes_by_kuro_id, topology
 
 
 def validate_versions(versions):
-    first, _, first_nodes, first_topology = versions["V1.0"]
-    second, _, second_nodes, second_topology = versions["V2.0"]
-    require(first_nodes.keys() == second_nodes.keys(), "V1.0 and V2.0 have different kuro_id sets")
-    require(first_nodes == second_nodes, "V1.0 and V2.0 have different node data")
-    require(first_topology == second_topology, "V1.0 and V2.0 have different edge topology")
-
-    def edge_details(master):
-        return Counter(json_bytes({key: value for key, value in edge.items()
-                                   if key not in {"world_minutes", "minutes_basis"}})
-                       for edge in master["edges"])
-
-    require(edge_details(first) == edge_details(second),
-            "V1.0 and V2.0 differ in edge fields outside travel estimates")
-    shared_keys = (first.keys() | second.keys()) - {"nodes", "edges"}
-    require(all(key in first and key in second and first[key] == second[key] for key in shared_keys),
-            "V1.0 and V2.0 differ in master data outside the graph")
+    """Require the same IDs and directed connections when exporting paired estimates."""
+    first, *others = versions
+    _, _, first_nodes, first_topology = versions[first]
+    for version in others:
+        _, _, nodes, topology = versions[version]
+        require(first_nodes.keys() == nodes.keys(), f"{first} and {version} have different kuro_id sets")
+        require(first_topology == topology, f"{first} and {version} have different edge topology")
 
 
 def asset_files(shared, name):
@@ -292,17 +303,35 @@ def publish(staging, output):
             lock.rmdir()
 
 
-def export_map(source, output, *, check_only=False):
+def select_versions(source, requested):
+    if requested is None:
+        names = [path.name for path in source.iterdir()
+                 if path.is_dir() and VERSION_PATTERN.fullmatch(path.name)]
+    else:
+        names = [name.strip().upper() for name in requested]
+    require(names and all(VERSION_PATTERN.fullmatch(name) for name in names),
+            "select at least one version in V<major>.<minor> format")
+    require(len(set(names)) == len(names), "duplicate map versions")
+
+    def sort_key(name):
+        return (*map(int, VERSION_PATTERN.fullmatch(name).groups()), name)
+
+    return sorted(names, key=sort_key)
+
+
+def export_map(source, output, *, check_only=False, versions=None, strict_same_topology=False):
     source = source.resolve()
-    versions = {version: read_version(source, version) for version in VERSION_SCALES}
-    validate_versions(versions)
+    versions = {version: read_version(source, version) for version in select_versions(source, versions)}
+    if strict_same_topology:
+        validate_versions(versions)
     shared = source / "拼接定稿"
     places, placement, assets = read_shared(shared)
 
     documents = {"shared/places.json": json_bytes(places),
                  "shared/placement.json": json_bytes(placement)}
-    manifest = {"manifest_version": 1, "default_version": DEFAULT_VERSION,
-                "supported_versions": list(VERSION_SCALES), "versions": {}, "shared": {}}
+    default = DEFAULT_VERSION if DEFAULT_VERSION in versions else next(iter(versions))
+    manifest = {"manifest_version": 1, "default_version": default,
+                "supported_versions": list(versions), "versions": {}, "shared": {}}
     for version, (master, config, _, _) in versions.items():
         for map_info in records(master.get("maps"), f"{version}.maps"):
             # These image paths target previews/_basemaps in the source checkout.
@@ -313,6 +342,7 @@ def export_map(source, output, *, check_only=False):
             "schema_version": master["metadata"]["schema_version"],
             "node_count": len(master["nodes"]),
             "edge_count": len(master["edges"]),
+            "region_count": len({node["unit"] for node in master["nodes"]}),
             "world_units_per_meter": config["world_units_per_meter"],
         }
     if check_only:
@@ -344,6 +374,9 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, default=REPO_ROOT / "maps",
                         help="output directory (default: repository maps/)")
     parser.add_argument("--check-only", action="store_true", help="validate without writing output")
+    parser.add_argument("--versions", nargs="+", help="export only the listed versions")
+    parser.add_argument("--strict-same-topology", action="store_true",
+                        help="require identical beacon IDs and edge topology across versions")
     args = parser.parse_args(argv)
     source = args.source
     if source is None:
@@ -352,7 +385,8 @@ def main(argv=None):
             parser.error("provide --source or set SOLARIS_MAP_SOURCE")
         source = Path(source_from_env)
     try:
-        export_map(source, args.output, check_only=args.check_only)
+        export_map(source, args.output, check_only=args.check_only, versions=args.versions,
+                   strict_same_topology=args.strict_same_topology)
     except (OSError, ValueError) as error:
         parser.exit(1, f"map export: {error}\n")
     print("Map source validation passed." if args.check_only else f"Exported maps to {args.output}")

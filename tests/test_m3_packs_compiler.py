@@ -201,7 +201,7 @@ async def test_reload_preserves_evolved_edges_manual_locks_and_binding(world, st
     )
     assert (evolved.affection, evolved.trust) != (original.affection, original.trust)
     await route_ok(world, starter, "region/save", body={"id": "瑝珑-今州", "name": "人工大区"})
-    await route_ok(world, starter, "location/save", body={"id": SAFEHOUSE, "x": 19, "y": 28})
+    await route_ok(world, starter, "location/save", body={"id": SAFEHOUSE, "atmosphere": "人工氛围"})
     await route_ok(world, starter, "character/save", body={
         "id": original.source_id, "title": "人工称号",
         "channel_bindings": [binding("fixture-hot-reload", api_key=FIRST_MARKER)],
@@ -225,7 +225,9 @@ async def test_reload_preserves_evolved_edges_manual_locks_and_binding(world, st
     assert (region["name"], region["locked_fields"]) == ("人工大区", ["name"])
     assert "今州城" in region["description"]
     location = next(data for data in updated["locations"] if data["id"] == SAFEHOUSE)
-    assert (location["x"], location["y"], location["locked_fields"]) == (19, 28, ["x", "y"])
+    assert (location["atmosphere"], location["locked_fields"]) == ("人工氛围", ["atmosphere"])
+    source = load_map_catalog().get_node(SAFEHOUSE)
+    assert (location["x"], location["y"]) == (source.pct_x, source.pct_y)
     current_role = await world.db.get_character(original.source_id)
     assert current_role.title == old_role.title == "人工称号"
     assert current_role.locked_fields == old_role.locked_fields == ["title", "channel_bindings"]
@@ -360,11 +362,11 @@ async def test_region_and_location_save_routes(world, starter):
     }), 400, "INVALID_REGION")
 
     single = (await route_ok(world, starter, "location/save", body={
-        "id": SAFEHOUSE, "x": 9, "y": 23,
+        "id": SAFEHOUSE, "danger_level": 2, "current_weather": "rain",
     }))["locations"]
     assert len(single) == 1
-    assert (single[0]["id"], single[0]["x"], single[0]["y"], single[0]["locked_fields"]) == (
-        SAFEHOUSE, 9, 23, ["x", "y"],
+    assert (single[0]["id"], single[0]["danger_level"], single[0]["current_weather"], single[0]["locked_fields"]) == (
+        SAFEHOUSE, 2, "rain", ["danger_level", "current_weather"],
     )
 
     a, b = "fixture_map_a", "fixture_map_b"

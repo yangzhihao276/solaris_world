@@ -407,10 +407,18 @@ def _location_mentions(text: str, token: str) -> Iterator[tuple[int, int]]:
         yield match.span()
 
 
+def _location_aliases(node: LocationNode) -> set[str]:
+    aliases = node.ext.get("aliases")
+    names = {node.id, node.name}
+    if isinstance(aliases, list):
+        names.update(alias.strip() for alias in aliases if isinstance(alias, str) and alias.strip())
+    return names
+
+
 def _mentioned_locations(text: str, nodes: list[LocationNode]) -> set[str]:
     mentions: dict[tuple[int, int], set[str]] = {}
     for node in nodes:
-        for alias in {node.id, node.name}:
+        for alias in _location_aliases(node):
             for span in _location_mentions(text, alias):
                 mentions.setdefault(span, set()).add(node.id)
     # 同一处「东门广场」不额外计为「东门」，但保留其他位置的独立提及与重名歧义。
@@ -441,7 +449,7 @@ def _leading_locations(text: str, nodes: list[LocationNode]) -> set[str]:
     """定位紧跟谓语的地名，优先使用完整名称。"""
     text = text.lstrip(_LOCATION_BRACKETS + " ")
     aliases = [
-        (end, node.id) for node in nodes for alias in {node.name, node.id}
+        (end, node.id) for node in nodes for alias in _location_aliases(node)
         for start, end in _location_mentions(text, alias) if start == 0
     ]
     longest = max((end for end, _ in aliases), default=0)
@@ -503,7 +511,7 @@ def _unsupported_location_claim(
 
 def _ground_location_reply(
     player: str, reply: str, current_id: str, nodes: list[LocationNode], pending_id: str | None,
-    *, final: bool,
+    *, final: bool, map_ready: bool = True,
 ) -> str:
     current = next((node for node in nodes if node.id == current_id), None)
     destination = next((node for node in nodes if node.id == pending_id), None)
@@ -515,12 +523,14 @@ def _ground_location_reply(
             status += "我还没为这趟行程出发。"
     else:
         status += "目前没有待结算的行程。"
+    if not map_ready:
+        status = "地图暂不可用，我现在无法确认所在位置和行程。"
     status = redact_secrets(status)
     if final and _location_question(player, nodes):
         return status
 
     # 引语里的标点和第一人称不进入识别，同时保留原文偏移。纯地名引号仍可用于位置声明。
-    names = {alias.casefold() for node in nodes for alias in (node.name, node.id)}
+    names = {alias.casefold() for node in nodes for alias in _location_aliases(node)}
     unquoted = _QUOTED_TEXT.sub(
         lambda match: f" {match[0][1:-1]} " if match[0][1:-1].casefold() in names else " " * len(match[0]),
         reply,
@@ -664,7 +674,7 @@ def _accepted_trip(player: str, reply: str, location: LocationNode, token: str, 
             if _NPC_REPORTED_PREFIX.search(clause[:travel.start()]):
                 continue
             suffix = clause[travel.end():]
-            if not any(_travel_destination(suffix, alias) for alias in (location.id, location.name)):
+            if not any(_travel_destination(suffix, alias) for alias in _location_aliases(location)):
                 # 不复述地名时，只允许无地点的明确承接语，例如「我这就出发」。
                 if not re.fullmatch(r"\s*(?:的|那里|那儿|那边|过去|there|now|right away)?\s*", suffix, re.IGNORECASE):
                     return False
@@ -700,7 +710,9 @@ def _feedback_npc_movement(
     grounded_decision = False
     if item is not None and item.pair_index in eligible:
         token = item.destination.strip()
-        destinations = [node for node in nodes if token.casefold() in (node.id.casefold(), node.name.casefold())]
+        destinations = [
+            node for node in nodes if token.casefold() in {alias.casefold() for alias in _location_aliases(node)}
+        ]
         if len(destinations) == 1 and len(destinations[0].id) <= 200:
             target, = destinations
             player, reply = (_npc_unquoted(text, token) for text in pairs[item.pair_index])
@@ -724,7 +736,7 @@ def _feedback_npc_movement(
                     continue
                 if any(
                     _accepted_trip(_npc_unquoted(player, alias), _npc_unquoted(reply, alias), target, alias, nodes)
-                    for alias in (target.id, target.name)
+                    for alias in _location_aliases(target)
                 ):
                     location, accepted_this_batch = target, True
                     kind, destination, pair_index = "accept", target.id, index
@@ -734,7 +746,7 @@ def _feedback_npc_movement(
         if location is not None and (
             _unnamed_trip_cancellation(player, reply, nodes) or any(
                 _cancelled_trip(_npc_unquoted(player, alias), _npc_unquoted(reply, alias), location.id, alias, nodes)
-                for alias in (location.id, location.name)
+                for alias in _location_aliases(location)
             )
         ):
             # 本批新行程已取代该私聊的旧行程，撤回新行程也不能使旧行程复活。
@@ -872,6 +884,48 @@ class ChatBridgeModule(WorldModule):
         ]
         return matches[0] if len(matches) == 1 else None
 
+    def _catalog_locations(self, locations: list[LocationNode]) -> list[LocationNode]:
+        catalog = self._db.map_catalog
+        if catalog is None:
+            return locations
+        grounded = []
+        for location in locations:
+            beacon = catalog.get_node(location.id)
+            if beacon is not None:
+                aliases = sorted(_location_aliases(location) | set(catalog.beacon_aliases(beacon)))
+                location = location.model_copy(update={"ext": {**location.ext, "aliases": aliases}})
+            grounded.append(location)
+        return grounded
+
+    async def lookup_places(self, query: str) -> JsonObject:
+        """查询地名目录及可解析为旅行端点的信标，保留别名歧义。"""
+        self._db.check_map_ready()
+        catalog = self._db.map_catalog
+        if catalog is None:
+            raise DatabaseError(503, "MAP_UNAVAILABLE", "地图目录未装配")
+        view = await self._db.read_console_state()
+        needle = query.strip().casefold()
+        source_matches = {beacon.kuro_id for beacon in catalog.resolve_beacons(query)}
+        matches = [
+            {"kuro_id": node.id, "display_name": node.name, "region_id": node.region_id}
+            for node in view["locations"]
+            if node.id in source_matches or (
+                catalog.get_node(node.id) is not None
+                and needle
+                and needle in {alias.casefold() for alias in _location_aliases(node)}
+            )
+        ]
+        exact = [node for node in matches if node["kuro_id"].casefold() == needle]
+        return {
+            "beacons": exact or matches,
+            "places": [item.model_dump(mode="json") for item in catalog.find_places_by_text(query)],
+        }
+
+    async def travel_minutes(self, origin_id: str, destination_id: str) -> float:
+        """查询当前解锁状态下两个信标之间的预计世界分钟。"""
+        state = await self._db.get_world_state()
+        return self._db.find_map_route(origin_id, destination_id, state).total_minutes
+
     async def ground_location_reply(
         self, character_id: str, binding: ChannelBinding, player: str, reply: str, *, final: bool,
     ) -> str:
@@ -883,7 +937,9 @@ class ChatBridgeModule(WorldModule):
             return reply
         current_id, nodes, pending = snapshot
         return _ground_location_reply(
-            player, reply, current_id, nodes, pending.destination_location_id if pending else None, final=final,
+            player, reply, current_id, self._catalog_locations(nodes),
+            pending.destination_location_id if pending else None, final=final,
+            map_ready=self._db.map_status is None or self._db.map_status.ready,
         )
 
     async def intercept_system_prompt(self, ctx: PromptInterceptContext, system_prompt: str) -> str:
@@ -899,7 +955,10 @@ class ChatBridgeModule(WorldModule):
         locations = {location.id: location for location in view["locations"]}
         location = locations.get(character.current_location_id)
         location_name = location.name if location else character.current_location_id
-        if state.player_location_id == character.current_location_id:
+        map_ready = self._db.map_status is None or self._db.map_status.ready
+        if not map_ready:
+            scene = "地图暂不可用，无法核实当前位置或旅行时间。"
+        elif state.player_location_id == character.current_location_id:
             scene = f"此刻正面对面待在【{location_name}】。"
         else:
             scene = f"此刻通过索拉里斯加密终端远程联络，角色位于【{location_name}】。"
@@ -923,11 +982,18 @@ class ChatBridgeModule(WorldModule):
                 for todo in open_todos
             ) or "暂无"),
         ))
-        if _is_private_session(ctx.session_umo):
+        if map_ready and _is_private_session(ctx.session_umo):
             pending = await self._db.get_pending_npc_movement(character.id, ctx.session_umo)
             destination = locations.get(pending.destination_location_id) if pending else None
             if destination is not None:
                 card += f"\n行程意图：前往【{destination.name}】，尚未结算，须由世界推演验证路线并提交。"
+                if self._db.route_service is not None:
+                    try:
+                        route = self._db.find_map_route(character.current_location_id, destination.id, state)
+                    except DatabaseError as error:
+                        card += f" {error.message}。"
+                    else:
+                        card += f" 预计耗时 {route.total_minutes:g} 世界分钟。"
             card += "\n仅以正式世界位置为准；对话中的行动承诺不是出发或抵达记录，也不能替玩家移动。"
         if binding.persona_mode == "append":
             return f"{system_prompt}\n\n{redact_secrets(card)}" if system_prompt else redact_secrets(card)
@@ -1007,7 +1073,10 @@ class ChatBridgeModule(WorldModule):
             matched = self._binding(view, payload.session_umo)
             if matched is None or matched[0].id != payload.character_id or not await self._current_conversation(payload):
                 return
-            await self._consume_history(payload, matched[1], view["locations"])
+            nodes = self._catalog_locations(view["locations"])
+            if self._db.map_catalog is not None:
+                nodes = [node for node in nodes if self._db.map_catalog.get_node(node.id) is not None]
+            await self._consume_history(payload, matched[1], nodes)
 
     async def _current_conversation(self, payload: ChatIdleSummaryPayload) -> bool:
         return payload.conversation_id is None or (
@@ -1036,7 +1105,9 @@ class ChatBridgeModule(WorldModule):
             last_summarized_at_iso=stamp,
         )
         feedback = _IdleFeedback()
-        private = _is_private_session(session_umo)
+        private = _is_private_session(session_umo) and (
+            self._db.map_status is None or self._db.map_status.ready
+        )
         pending = await self._db.get_pending_npc_movement(character_id, session_umo) if private and pairs else None
         pending_destination = pending.destination_location_id if pending else None
         # 相同 UMO 转绑后，第一次只建立新角色的边界，避免把上一角色的对话发送给模型。

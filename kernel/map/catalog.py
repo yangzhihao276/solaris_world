@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -19,7 +20,7 @@ from .models import (
 )
 
 DEFAULT_MAP_VERSION = "V1.0"
-_KNOWN_VERSIONS = (DEFAULT_MAP_VERSION, "V2.0")
+_VERSION_PATTERN = re.compile(r"V[0-9]+\.[0-9]+")
 _DEFAULT_MAPS_ROOT = Path(__file__).resolve().parents[2] / "maps"
 _Model = TypeVar("_Model", bound=_MapModel)
 
@@ -45,14 +46,14 @@ def normalize_map_version(value: object) -> object: ...
 
 
 def normalize_map_version(value: object) -> object:
-    """采用默认版本或规范化受支持的字符串，原样保留其他显式配置。"""
+    """采用默认版本或规范化符合版本格式的字符串，原样保留其他显式配置。"""
     if value is None:
         return DEFAULT_MAP_VERSION
     if isinstance(value, str):
         canonical = value.strip().upper()
         if not canonical:
             return DEFAULT_MAP_VERSION
-        if canonical in _KNOWN_VERSIONS:
+        if _VERSION_PATTERN.fullmatch(canonical):
             return canonical
     return value
 
@@ -79,6 +80,7 @@ class _VersionInfo(_MapModel):
     schema_version: Literal["v3"]
     node_count: int = Field(gt=0)
     edge_count: int = Field(ge=0)
+    region_count: int | None = Field(default=None, gt=0)
     world_units_per_meter: float = Field(gt=0)
     files: _VersionFiles
 
@@ -140,6 +142,7 @@ class MapCatalog:
     places: tuple[PlaceLabel, ...]
     placement: MapPlacement
     layers: tuple[Mapping[str, object], ...]
+    supported_versions: tuple[str, ...]
     _nodes: Mapping[str, BeaconNode]
     _edges: Mapping[str, MapEdge]
     _by_region: Mapping[str, tuple[BeaconNode, ...]]
@@ -175,6 +178,30 @@ class MapCatalog:
 
     def list_regions(self) -> tuple[MapRegion, ...]:
         return self._regions
+
+    @staticmethod
+    def beacon_aliases(node: BeaconNode) -> tuple[str, ...]:
+        """提供可精确匹配的编号、点位名和地名。共享别名会返回所有匹配信标。"""
+        return tuple(dict.fromkeys(filter(None, (
+            node.kuro_id, node.id, node.display_name, node.display_name.partition("·")[2],
+            node.region, node.area_l2, node.area_l3, node.unit,
+        ))))
+
+    def resolve_beacons(self, query: str) -> tuple[BeaconNode, ...]:
+        needle = query.strip().casefold()
+        if not needle:
+            return ()
+        exact_id = self.get_node(needle)
+        if exact_id is not None:
+            return (exact_id,)
+        return tuple(node for node in self._nodes.values()
+                     if needle in {alias.casefold() for alias in self.beacon_aliases(node)})
+
+    def find_places_by_text(self, query: str) -> tuple[PlaceLabel, ...]:
+        needle = query.strip().casefold()
+        return tuple(place for place in self.places if needle and any(
+            needle in field.casefold() for field in (place.name, place.parent_name or "", place.unit or "")
+        ))
 
     def find_nodes_by_text(self, query: str) -> tuple[BeaconNode, ...]:
         """按官方/内部编号、地名及信标描述执行不区分大小写的子串搜索。"""
@@ -260,7 +287,8 @@ def _read_manifest(root: Path) -> _Manifest:
     manifest = _parse(_Manifest, _read_bytes(_asset_path(root, relative), relative), relative)
     versions = manifest.supported_versions
     if (len(set(versions)) != len(versions) or set(versions) != manifest.versions.keys()
-            or manifest.default_version not in versions):
+            or manifest.default_version not in versions
+            or any(not _VERSION_PATTERN.fullmatch(version) for version in versions)):
         raise MapIntegrityError("manifest.json 的版本列表、版本明细或默认版本不一致")
     return manifest
 
@@ -310,7 +338,8 @@ def _summarize_regions(units: tuple[str, ...], by_region: Mapping[str, list[Beac
 
 
 def _assemble_catalog(version: str, info: _VersionInfo, master: _Master,
-                      config: MapTravelConfig, places: _Places, placement: MapPlacement) -> MapCatalog:
+                      config: MapTravelConfig, places: _Places, placement: MapPlacement,
+                      supported_versions: tuple[str, ...]) -> MapCatalog:
     metadata = master.metadata
     if metadata.schema_version != info.schema_version:
         raise MapIntegrityError("master.json 的 schema_version 与 manifest.json 不一致")
@@ -331,6 +360,8 @@ def _assemble_catalog(version: str, info: _VersionInfo, master: _Master,
     unit_names = {node.unit for node in master.nodes}
     if set(metadata.units) != unit_names or len(metadata.units) != len(unit_names):
         raise MapIntegrityError("master.json 的分区列表与信标分区不一致")
+    if info.region_count is not None and info.region_count != len(unit_names):
+        raise MapIntegrityError("master.json 的分区数量与 manifest.json 不一致")
 
     hubs = tuple(node for node in master.nodes if node.is_hub)
     hub_counts = Counter(node.unit for node in hubs)
@@ -347,31 +378,40 @@ def _assemble_catalog(version: str, info: _VersionInfo, master: _Master,
     search_text = tuple(
         (node, "\n".join((
             node.kuro_id, node.id, node.unit, node.country, node.region, node.area_l2, node.area_l3,
-            node.layer, node.category, node.kuro_description, node.location_description, node.note,
+            node.layer, node.category, node.display_name, node.kuro_description, node.location_description, node.note,
         )).casefold())
         for node in master.nodes
     )
     return MapCatalog(
         version=version, schema_version=metadata.schema_version,
         world_units_per_meter=config.world_units_per_meter, travel_config=config,
-        places=places.labels, placement=placement, layers=master.maps,
+        places=places.labels, placement=placement, layers=master.maps, supported_versions=supported_versions,
         _nodes=MappingProxyType(nodes), _edges=MappingProxyType(edges),
         _by_region=MappingProxyType({name: tuple(group) for name, group in by_region.items()}),
         _regions=_summarize_regions(metadata.units, by_unit, edges), _hubs=hubs, _search_text=search_text,
     )
 
 
-def load_map_catalog(version: str, maps_root: Path | None = None, verify_assets: bool = False) -> MapCatalog:
-    """加载清单列明的版本。始终校验四份核心 JSON，可选校验瓦片及叠图。"""
+def _maps_root(maps_root: Path | None) -> Path:
     try:
-        root = (maps_root if maps_root is not None else _DEFAULT_MAPS_ROOT).resolve()
+        return (maps_root if maps_root is not None else _DEFAULT_MAPS_ROOT).resolve()
     except (OSError, RuntimeError) as exc:
         raise MapIntegrityError("无法定位 maps 目录") from exc
+
+
+def list_map_versions(maps_root: Path | None = None) -> tuple[str, ...]:
+    """读取清单声明，选中版本的文件损坏时仍可查询可选版本。"""
+    return _read_manifest(_maps_root(maps_root)).supported_versions
+
+
+def load_map_catalog(version: object = None, maps_root: Path | None = None, verify_assets: bool = False) -> MapCatalog:
+    """加载清单列明的版本。始终校验四份核心 JSON，可选校验瓦片及叠图。"""
+    root = _maps_root(maps_root)
     manifest = _read_manifest(root)
-    if isinstance(version, str) and version not in manifest.supported_versions:
-        canonical = version.strip().upper()
-        if canonical in manifest.supported_versions:
-            version = canonical
+    if version is None or isinstance(version, str) and not version.strip():
+        version = manifest.default_version
+    else:
+        version = normalize_map_version(version)
     if not isinstance(version, str) or version not in manifest.supported_versions:
         raise MapVersionError(
             f"不支持地图版本 {version!r}，可选版本：{', '.join(manifest.supported_versions)}"
@@ -385,4 +425,4 @@ def load_map_catalog(version: str, maps_root: Path | None = None, verify_assets:
     if verify_assets:
         _verify_asset_tree(root, shared.tiles, "shared/tiles")
         _verify_asset_tree(root, shared.overlays, "shared/overlays")
-    return _assemble_catalog(version, info, master, config, places, placement)
+    return _assemble_catalog(version, info, master, config, places, placement, manifest.supported_versions)

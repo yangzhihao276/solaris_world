@@ -83,10 +83,11 @@ class TravelService:
     async def travel(
         self, actor_id: str, origin_id: str, destination_id: str, departed_at: str, *,
         route_options: RouteOptions | None = None, advance_clock: AdvanceClock | None = None,
+        hooks: TravelHooks | None = None,
     ) -> TravelResult:
         """departed_at 沿用 WorldState.world_time_iso 的带 +08:00 偏移字符串。
 
-        可选推进器接收世界分钟数。调用方负责同步实际世界时间及持久化副作用。
+        可选推进器接收世界分钟数。调用方可提供本次回调，在提交后转发通知。
         """
         route = self.route_service.find_route(origin_id, destination_id, route_options)
         eta = _world_datetime(departed_at) + timedelta(minutes=route.total_minutes)
@@ -95,4 +96,4 @@ class TravelService:
             destination_id=destination_id, route=route, map_version=route.map_version,
             departed_at=departed_at, eta_at=eta.isoformat(),
         )
-        return await self.policy.execute(journey, advance_clock=advance_clock, hooks=self.hooks)
+        return await self.policy.execute(journey, advance_clock=advance_clock, hooks=hooks or self.hooks)

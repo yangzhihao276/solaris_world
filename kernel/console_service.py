@@ -33,6 +33,7 @@ from .logger import (
     mask_channel_api_key,
     sanitize_value,
 )
+from .map import MapLoadStatus
 from .models import (
     ChannelBinding,
     CharacterProfile,
@@ -305,6 +306,7 @@ class ConsoleService:
         llm_router: LlmProbe | None = None,
         now: Callable[[], datetime] = _wall_now,
         plugin_version: str = "2.0.0",
+        supported_versions: Sequence[str] | None = None,
     ) -> None:
         """注入业务依赖和现实墙钟。服务不获取或持有宿主网络连接。"""
         self.db = db
@@ -316,6 +318,7 @@ class ConsoleService:
         self._llm_router = llm_router
         self._now = now
         self._plugin_version = plugin_version
+        self._supported_versions = tuple(supported_versions) if supported_versions is not None else None
         self._started_at = self.wall_time()
         # 让依赖旧值的掩码解析、数据库提交和同步启停按请求顺序完成。
         self._settings_lock = asyncio.Lock()
@@ -333,13 +336,15 @@ class ConsoleService:
         return tuple(self._routes.values())
 
     def _build_routes(self) -> tuple[RouteSpec, ...]:
-        """登记冻结的 17 条接口及任务要求补充的只读时钟和设置接口。"""
+        """登记控制台基础业务及只读地图接口。"""
         return (
             self._route("GET", "manifest", self._manifest, "查询能力清单"),
             self._route("GET", "bootstrap", self._bootstrap, "读取控制台首屏"),
             self._route("GET", "status", self._status, "查询世界运行状态"),
             self._route("POST", "clock", self._save_clock, "更新时钟和巡航设置"),
             self._route("POST", "player/move", self._move_player, "移动玩家"),
+            self._route("GET", "map/catalog", self._map_catalog, "读取地图目录"),
+            self._route("GET", "map/route", self._preview_route, "预览地图路线"),
             self._route("POST", "settings/save", self._save_settings, "热保存运行设置"),
             self._route("GET", "snapshots", self._list_snapshots, "列出世界快照"),
             self._route("POST", "snapshots/create", self._create_snapshot, "创建手动快照"),
@@ -542,6 +547,48 @@ class ConsoleService:
         _object(query, set())
         return self.registry.manifest()
 
+    def _map_status_view(self) -> JsonObject:
+        catalog = self.db.map_catalog
+        status = self.db.map_status or MapLoadStatus(
+            ready=False, requested_version="", error_message="地图目录未装配",
+        )
+        supported = catalog.supported_versions if catalog is not None else self._supported_versions or ()
+        return {"map_status": status.model_dump(mode="json"), "supported_versions": list(supported)}
+
+    async def _map_catalog(self, query: JsonObject) -> JsonObject:
+        _object(query, set())
+        self.db.check_map_ready()
+        catalog = self.db.map_catalog
+        if catalog is None:
+            raise DatabaseError(503, "MAP_UNAVAILABLE", "地图目录未装配")
+        names = {node.id: node.name for node in (await self.db.read_console_state())["locations"]}
+        return {
+            **self._map_status_view(),
+            "regions": [region.model_dump(mode="json") for region in catalog.list_regions()],
+            "beacons": [
+                {**node.model_dump(mode="json"), "display_name": names.get(node.kuro_id, node.display_name)}
+                for node in catalog.list_nodes()
+            ],
+            "edges": [edge.model_dump(mode="json") for edge in catalog.list_edges()],
+            "places": [place.model_dump(mode="json") for place in catalog.places],
+            "placement": catalog.placement.model_dump(mode="json"),
+        }
+
+    async def preview_route(self, origin_id: str, destination_id: str) -> JsonObject:
+        """预览基于当前剧情解锁状态的最短路线。"""
+        route = self.db.find_map_route(origin_id, destination_id, await self.db.get_world_state())
+        catalog = self.db.map_catalog
+        return {
+            **route.model_dump(mode="json"),
+            "cross_region": bool(catalog and len({catalog.get_node(key).unit for key in route.node_ids}) > 1),
+            "uses_hub_teleport": any(step.kind == "hub_teleport" for step in route.steps),
+            "uses_floor_change": any(step.kind == "floor_change" for step in route.steps),
+        }
+
+    async def _preview_route(self, query: JsonObject) -> JsonObject:
+        _object(query, {"origin_id", "destination_id"})
+        return await self.preview_route(_required_text(query, "origin_id"), _required_text(query, "destination_id"))
+
     async def _bootstrap(self, query: JsonObject) -> JsonObject:
         """聚合同一数据库视图、宿主可选项及当前日志角标。"""
         _object(query, set())
@@ -549,6 +596,7 @@ class ConsoleService:
         characters = state["characters"]
         world = state["world_state"]
         return {
+            **self._map_status_view(),
             "world_state": _world_view(world),
             "player_profile": _player_view(world, state["player_profile"]),
             "regions": [_view(region, RegionPack, locations=[
@@ -575,6 +623,7 @@ class ConsoleService:
         state = data["world_state"]
         cruising, interval = self._cruise(state)
         return {
+            **self._map_status_view(),
             "latest_event_id": data["latest_event_id"],
             "tick_running": data["tick_running"],
             "today_proactive_count": data["today_proactive_count"],
@@ -617,17 +666,23 @@ class ConsoleService:
     async def _move_player(self, body: JsonObject) -> JsonObject:
         """移动复用数据库事务，返回同一次移动得到的在场角色精简视图。"""
         location_id = _required_text(_object(body, {"location_id"}), "location_id")
-        state, present = await self.db.move_player(location_id)
-        # 既有移动事务只处理位置和在场视图。活动时间用独立局部补丁刷新，
-        # 响应仍保留对应本次移动的状态，避免并发移动造成角色视图错配。
-        await self.record_player_activity()
-        return {
+        state, present, journey = await self.db.move_player_with_journey(location_id, activity_at=self.wall_time())
+        result = {
             "world_state": _world_view(state),
             "present_characters": [{
                 **character.model_dump(mode="json", include=_PRESENT_FIELDS),
                 "visual": character.visual.model_dump(mode="json", include={"avatar_url", "halo_mode"}),
             } for character in present],
         }
+        if self.db.route_service is not None:
+            result.update(
+                journey_id=journey.journey_id if journey else None,
+                total_minutes=journey.route.total_minutes if journey else 0,
+                map_version=journey.map_version if journey else self.db.route_service.map_version,
+                steps=[step.model_dump(mode="json") for step in journey.route.steps] if journey else [],
+                world_time=state.world_time_iso,
+            )
+        return result
 
     @staticmethod
     def _settings_view(state: WorldState, player: PlayerProfile | None) -> JsonObject:

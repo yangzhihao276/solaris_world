@@ -92,6 +92,10 @@ class RouteService:
         }
 
     @property
+    def catalog(self) -> MapCatalog:
+        return self._catalog
+
+    @property
     def map_version(self) -> str:
         return self._catalog.version
 

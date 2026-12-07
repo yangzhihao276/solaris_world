@@ -2,7 +2,7 @@
 
 from .catalog import (
     DEFAULT_MAP_VERSION, MapCatalog, MapIntegrityError, MapLoadError, MapVersionError,
-    load_map_catalog, normalize_map_version,
+    list_map_versions, load_map_catalog, normalize_map_version,
 )
 from .models import (
     BeaconNode, EdgeKind, Journey, JourneyStatus, MapEdge, MapLoadStatus, MapPlacement,
@@ -20,5 +20,5 @@ __all__ = [
     "MapSeedAdapter", "MapTravelConfig", "MapVersionError", "PlaceLabel", "RouteError", "RouteNotFoundError",
     "RouteOptions", "RoutePlan", "RouteService", "RouteStep", "TravelCallback", "TravelHooks",
     "TravelPolicy", "TravelResult", "TravelService", "UnknownBeaconError",
-    "WorldMapProjection", "load_map_catalog", "normalize_map_version",
+    "WorldMapProjection", "list_map_versions", "load_map_catalog", "normalize_map_version",
 ]

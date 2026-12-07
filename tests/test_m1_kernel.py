@@ -1510,11 +1510,12 @@ async def console_ok(world, method, suffix, *, keys, **request):
 STATUS_KEYS = {
     "tick_count", "tick_running", "debug_mode", "world_time_iso", "global_weather", "latest_event_id",
     "today_proactive_count", "today_image_count", "recent_error_count", "low_power_mode",
-    "effective_tick_interval_minutes", "llm_usage_today",
+    "effective_tick_interval_minutes", "llm_usage_today", "map_status", "supported_versions",
 }
 BOOTSTRAP_KEYS = {
     "world_state", "player_profile", "regions", "locations", "characters", "relations", "active_arcs",
     "pending_todos", "available_providers", "available_sessions", "badges", "llm_usage_today",
+    "map_status", "supported_versions",
 }
 SETTINGS_KEYS = {"world_state", "player_profile", "enabled_modules", "module_settings"}
 
@@ -1632,14 +1633,14 @@ async def test_console_snapshot_and_asset_writes_refresh_only_on_success(world, 
 
 @pytest.mark.asyncio
 async def test_console_route_inventory_bootstrap_status_and_move(world, monkeypatch, wall_clock):
-    """核对 19 个登记入口，首屏和状态用同一账本，重复移动使用同一精简投影。"""
+    """核对 21 个登记入口，首屏和状态用同一账本，重复移动使用同一精简投影。"""
     routes = {(spec.method, spec.path.removeprefix("console/")): spec for spec in world.console.web_routes()}
     get_paths = {"manifest", "bootstrap", "status", "snapshots", "assets/get", "debug/logs", "debug/logs/export",
-                 "clock", "settings"}
+                 "clock", "settings", "map/catalog", "map/route"}
     post_paths = {"clock", "player/move", "settings/save", "snapshots/create", "snapshots/restore",
                   "snapshots/delete", "assets/upload", "debug/channel/test", "debug/llm/test", "debug/logs/clear"}
     assert set(routes) == {("GET", path) for path in get_paths} | {("POST", path) for path in post_paths}
-    assert len(routes) == len(world.console.web_routes()) == 19
+    assert len(routes) == len(world.console.web_routes()) == 21
     assert all(spec.path == f"console/{path}" for (_, path), spec in routes.items())
     assert all(spec.require_debug == path.startswith("debug/") for (_, path), spec in routes.items())
     module = cartridge()

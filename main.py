@@ -77,7 +77,7 @@ if __package__:
     from .kernel.logger import StructuredLogger, sanitize_value
     from .kernel.map import (
         InstantAdvanceTimePolicy, MapCatalog, MapLoadError, MapLoadStatus, RouteService,
-        TravelService, load_map_catalog, normalize_map_version,
+        TravelService, list_map_versions, load_map_catalog, normalize_map_version,
     )
     from .kernel.models import ChannelBinding, CharacterProfile, UIPanelSpec
     from .kernel.registry import Registry
@@ -97,7 +97,7 @@ else:
     from kernel.logger import StructuredLogger, sanitize_value
     from kernel.map import (
         InstantAdvanceTimePolicy, MapCatalog, MapLoadError, MapLoadStatus, RouteService,
-        TravelService, load_map_catalog, normalize_map_version,
+        TravelService, list_map_versions, load_map_catalog, normalize_map_version,
     )
     from kernel.models import ChannelBinding, CharacterProfile, UIPanelSpec
     from kernel.registry import Registry
@@ -344,6 +344,7 @@ class SolarisWorldPlugin(Star):
         list_sessions: Callable[[], Sequence[SessionView] | Awaitable[Sequence[SessionView]]] | None = None,
         conversation_mgr: Any = None, nai_generator: Any = None,
         reschedule_heartbeat: Callable[[HeartbeatSchedule], Awaitable[None]] | None = None,
+        maps_root: Path | None = None,
     ) -> None:
         super().__init__(context)
         config = config if config is not None else {}
@@ -351,7 +352,10 @@ class SolarisWorldPlugin(Star):
         auto_start = config.get("auto_start_heartbeat")
         self.enabled = True if enabled is None else enabled
         self.auto_start_heartbeat = True if auto_start is None else auto_start
-        self.map_version = normalize_map_version(config.get("map_version"))
+        self._maps_root = maps_root if maps_root is not None else _PLUGIN_ROOT / "maps"
+        self._configured_map_version = config.get("map_version")
+        self.map_version = normalize_map_version(self._configured_map_version)
+        self.supported_versions: tuple[str, ...] = ()
         requested_version = self.map_version if isinstance(self.map_version, str) else repr(self.map_version)
         self.map_status = MapLoadStatus(ready=False, requested_version=requested_version)
         self.map_catalog: MapCatalog | None = None
@@ -423,9 +427,12 @@ class SolarisWorldPlugin(Star):
         self.bus = EventBus(logger)
         registry = self.registry = Registry(logger)
         self.assets = AssetStore(self.data_dir)
-        db = self.db = WorldDatabase(self.data_dir, self.bus)
-        await db.initialize()
         await self._load_map(logger)
+        db = self.db = WorldDatabase(
+            self.data_dir, self.bus, map_catalog=self.map_catalog, route_service=self.route_service,
+            travel_service=self.travel_service, map_status=self.map_status,
+        )
+        await db.initialize()
         self.clock = WorldClock()
         self.weather = WeatherEngine()
         self.llm_router = LlmRouter(db, self._gateway, logger=logger)
@@ -434,7 +441,7 @@ class SolarisWorldPlugin(Star):
         self.console = ConsoleService(
             db, registry, logger, self.assets, list_providers=getattr(self._gateway, "list_providers", None),
             list_sessions=self._list_sessions, llm_router=self.llm_router,
-            now=self.clock.wall_time, plugin_version=PLUGIN_VERSION,
+            now=self.clock.wall_time, plugin_version=PLUGIN_VERSION, supported_versions=self.supported_versions,
         )
         registry.register_ui_panel(UIPanelSpec(
             id="settings", title="设置中心", icon="⚙", order=50,
@@ -478,8 +485,10 @@ class SolarisWorldPlugin(Star):
         """地图故障留在地图状态，独立于世界库和卡带的启动流程。"""
         requested_version = self.map_status.requested_version
         try:
-            catalog = await asyncio.to_thread(load_map_catalog, self.map_version, _PLUGIN_ROOT / "maps")
+            catalog = await asyncio.to_thread(load_map_catalog, self._configured_map_version, self._maps_root)
         except MapLoadError as error:
+            with suppress(MapLoadError):
+                self.supported_versions = await asyncio.to_thread(list_map_versions, self._maps_root)
             message = str(error)
             self.map_status = MapLoadStatus(
                 ready=False, requested_version=requested_version, error_message=message,
@@ -489,6 +498,9 @@ class SolarisWorldPlugin(Star):
             })
             return
 
+        self.map_version = catalog.version
+        self.supported_versions = catalog.supported_versions
+        requested_version = catalog.version
         route_service = RouteService(catalog)
         self.travel_service = TravelService(route_service, policy=InstantAdvanceTimePolicy())
         self.route_service = route_service

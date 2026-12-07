@@ -144,7 +144,7 @@ def test_invalid_graph_preserves_existing_output(source, tmp_path, section, fiel
     master[section][-1][field] = value
     write_json(path, master)
 
-    result = run_export(source, output)
+    result = run_export(source, output, "--strict-same-topology")
     assert result.returncode != 0
     assert message in result.stderr
     assert snapshot(output) == {"marker": b"previous release"}

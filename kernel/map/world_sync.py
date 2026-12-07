@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from collections import Counter
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
@@ -11,7 +10,6 @@ from hashlib import sha256
 
 from ..models import DEFAULT_LOCATION_ID, LocationNode, RegionPack
 from .catalog import MapCatalog
-from .models import BeaconNode
 from .routing import RouteService
 
 
@@ -20,23 +18,6 @@ class WorldMapProjection:
     regions: dict[str, RegionPack]
     locations: dict[str, LocationNode]
     digest: str
-
-
-def _display_name(beacon: BeaconNode) -> str:
-    if beacon.is_hub and not beacon.area_l3:
-        point = "城区主中枢" if "城区主中枢" in beacon.note else beacon.category
-        return f"{beacon.region}·{point}"
-    # 样例的原表编号在分号之前，保留后面的实地点位说明。
-    note = beacon.note.strip()
-    if note.startswith("原表 "):
-        _, _, note = note.partition("；")
-    if note and not note.startswith(("原拟", "官方原始", "清单")):
-        place = re.split(r"[；。]", note, maxsplit=1)[0]
-    else:
-        description = beacon.location_description.removeprefix("位于")
-        place = re.split(r"[，。；]", description, maxsplit=1)[0]
-    place = place.removeprefix(beacon.region)
-    return f"{beacon.region}·{place or beacon.area_l3 or beacon.category}"
 
 
 class MapSeedAdapter:
@@ -64,7 +45,7 @@ class MapSeedAdapter:
         }
         beacons = catalog.list_nodes()
         names = {
-            beacon.kuro_id: self.location_overrides.get(beacon.kuro_id, {}).get("name", _display_name(beacon))
+            beacon.kuro_id: self.location_overrides.get(beacon.kuro_id, {}).get("name", beacon.display_name)
             for beacon in beacons
         }
         if any(not isinstance(name, str) or not name.strip() for name in names.values()):

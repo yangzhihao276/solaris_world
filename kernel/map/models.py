@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 from enum import StrEnum
 from types import MappingProxyType
@@ -96,6 +97,23 @@ class BeaconNode(_MapModel):
     @property
     def is_hub(self) -> bool:
         return self.category == "中枢信标"
+
+    @property
+    def display_name(self) -> str:
+        if self.is_hub and not self.area_l3:
+            point = "城区主中枢" if "城区主中枢" in self.note else self.category
+            return f"{self.region}·{point}"
+        # 样例的原表编号在分号之前，保留后面的实地点位说明。
+        note = self.note.strip()
+        if note.startswith("原表 "):
+            _, _, note = note.partition("；")
+        if note and not note.startswith(("原拟", "官方原始", "清单")):
+            place = re.split(r"[；。]", note, maxsplit=1)[0]
+        else:
+            description = self.location_description.removeprefix("位于")
+            place = re.split(r"[，。；]", description, maxsplit=1)[0]
+        place = place.removeprefix(self.region)
+        return f"{self.region}·{place or self.area_l3 or self.category}"
 
 
 class _ApproachWaypoints(_MapModel):

@@ -154,18 +154,21 @@ def _edited(old: BaseModel | None, patch: JsonObject) -> JsonObject:
     return {**data, **patch, "locked_fields": list(locks)}
 
 
-def _with_locks(incoming: _Model, old: _Model | None, context: str) -> _Model:
+def _with_locks(
+    incoming: _Model, old: _Model | None, context: str, *, source_fields: Set[str] = frozenset(),
+) -> _Model:
     """合并正式库字段锁，包括模型当前版本尚未定义的扩展字段。"""
     if old is None or not getattr(old, "locked_fields", None):
         return incoming
     current = old.model_dump()
     merged = incoming.model_dump()
-    for field in old.locked_fields:
+    retained_locks = [field for field in old.locked_fields if field not in source_fields]
+    for field in retained_locks:
         if field in current:
             merged[field] = current[field]
         else:
             merged.pop(field, None)
-    merged["locked_fields"] = old.locked_fields
+    merged["locked_fields"] = retained_locks
     return _validate(type(incoming), merged, _PACK_ERROR, context)
 
 
@@ -447,7 +450,7 @@ class WorldPacksModule(WorldModule):
                         self.db._reset_world(conn)
                     nodes = self._write_map(conn, projection)
                     warnings = self._import_pack(conn, pack, nodes)
-                elif previous["catalog_digest"] != projection.digest:
+                elif previous["catalog_digest"] != projection.digest or not previous.get("source_fields_protected"):
                     self._write_and_sync_map(conn, previous, projection, warnings)
                 elif previous["map_version"] == catalog.version:
                     return False, []
@@ -466,12 +469,14 @@ class WorldPacksModule(WorldModule):
         self.db._set_map_metadata(conn, {
             "map_format": storage.MAP_FORMAT, "map_version": catalog.version, "catalog_digest": projection.digest,
             "location_ids": list(projection.locations), "region_ids": list(projection.regions),
+            "source_fields_protected": True,
         })
 
     async def load_world_packs(self, world_packs_dir: str | Path | None = None) -> JsonObject:
         """重导内容和当前地图，保留字段锁及回退行为。"""
         root = self.world_packs_dir if world_packs_dir is None else Path(world_packs_dir)
         async with self._load_lock:
+            self.db.check_map_ready()
             catalog = self.map_catalog
             if catalog is None:
                 catalog = await asyncio.to_thread(load_map_catalog, DEFAULT_MAP_VERSION)
@@ -505,21 +510,19 @@ class WorldPacksModule(WorldModule):
         }
         old_regions = {region.id: region for region in self.db._regions(conn, list(old_nodes.values()))}
         regions = {
-            key: _with_locks(region, old_regions.get(key), "大区档案") for key, region in projection.regions.items()
+            key: _with_locks(
+                region, old_regions.get(key), "大区档案", source_fields={"locations", "background_image_url"},
+            ) for key, region in projection.regions.items()
         }
         all_regions = old_regions | regions
         _check_region_names(all_regions.values(), _PACK_ERROR)
 
-        # 地点由独立表维护。锁住大区的 locations 时，保留该区正式节点和归属。
-        locked_regions = {key for key, region in old_regions.items() if "locations" in region.locked_fields}
-        old_locked_nodes = {key for key, node in old_nodes.items() if node.region_id in locked_regions}
         locations = {}
         for key, node in projection.locations.items():
             previous = old_nodes.get(key)
-            if key in old_locked_nodes or node.region_id in locked_regions:
-                continue
-            merged = _with_locks(node, previous, "地点档案")
-            locations[key] = merged
+            if previous is not None:
+                node = node.model_copy(update={"ext": previous.ext})
+            locations[key] = _with_locks(node, previous, "地点档案", source_fields=storage.MAP_LOCATION_FIELDS)
         all_nodes = {key: node for key, node in (old_nodes | locations).items() if key not in removed}
         for key, node in all_nodes.items():
             if removed.intersection(node.neighbors):
@@ -646,7 +649,9 @@ class WorldPacksModule(WorldModule):
         code = "INVALID_REGION"
         patch = _object(body, _REGION_FIELDS, code, "大区补丁")
         key = _required(patch, "id", code, "大区补丁")
-        if "background_image_url" in patch:
+        if "background_image_url" in patch and not await self.db._run(
+            lambda conn: self.db.is_map_source(conn, key, region=True)
+        ):
             # 先校验形状再访问素材存储。只检查本次提交的引用，旧数据可独立修复。
             sample = _validate(
                 RegionPack, {"id": key, "name": "", "background_image_url": patch["background_image_url"]},
@@ -659,6 +664,8 @@ class WorldPacksModule(WorldModule):
             regions = {region.id: region for region in storage._objects(
                 conn, RegionPack, "SELECT data_json FROM regions ORDER BY id",
             )}
+            if self.db.is_map_source(conn, key, region=True):
+                self.db.protect_map_fields(regions.get(key), patch, region=True)
             region = _validate(RegionPack, {**_edited(regions.get(key), patch), "locations": []}, code, "大区")
             _check_region(region, code, "大区")
             regions[key] = region
@@ -691,14 +698,21 @@ class WorldPacksModule(WorldModule):
                 label = f"locations[{index}]"
                 if isinstance(raw, dict) and isinstance(raw.get("id"), str):
                     label += f"（ID {_safe_id(raw['id'])}）"
+                key = _required(raw, "id", code, label) if isinstance(raw, dict) else ""
+                source = bool(key) and self.db.is_map_source(conn, key)
+                old = storage._object(conn, LocationNode, "SELECT data_json FROM locations WHERE id=?", (key,))
+                if source:
+                    self.db.protect_map_fields(old, raw)
                 patch = _object(raw, _LOCATION_FIELDS, code, label)
-                key = _required(patch, "id", code, label)
                 if key in candidates:
                     raise _invalid(code, f"{label}的 id 在本次请求中重复")
-                for field in ("x", "y"):
-                    if field not in patch:
-                        raise _invalid(code, f"{label}缺少坐标 {field}")
-                old = storage._object(conn, LocationNode, "SELECT data_json FROM locations WHERE id=?", (key,))
+                if source:
+                    patch = {field: value for field, value in patch.items()
+                             if field == "id" or field not in storage.MAP_LOCATION_FIELDS}
+                else:
+                    for field in ("x", "y"):
+                        if field not in patch:
+                            raise _invalid(code, f"{label}缺少坐标 {field}")
                 candidates[key] = _validate(LocationNode, _edited(old, patch), code, label)
                 contexts[key] = label
             regions = {row[0] for row in conn.execute("SELECT id FROM regions")}
@@ -727,6 +741,8 @@ class WorldPacksModule(WorldModule):
                 or conn.execute("SELECT 1 FROM characters WHERE current_location_id=? LIMIT 1", (key,)).fetchone()
             ):
                 raise storage.DatabaseError(409, "LOCATION_IN_USE", "该地点仍被玩家位置、玩家家园或角色使用")
+            if self.db.is_map_source(conn, key):
+                raise storage.DatabaseError(409, "MAP_SOURCE_READ_ONLY", "地图源信标不能删除")
             count = len(node.neighbors)
             for other in storage._objects(conn, LocationNode, "SELECT data_json FROM locations WHERE id<>?", (key,)):
                 if key in other.neighbors:
