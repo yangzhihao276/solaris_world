@@ -96,7 +96,17 @@ async def test_upload_through_registered_route_and_read_after_limit_reduction(tm
             assert AssetStore(plugin.data_dir, max_upload_bytes=1).get(name)["size_bytes"] == len(image)
 
 
-async def test_real_images_and_safe_rejections(tmp_path, monkeypatch):
+@pytest.mark.parametrize("streaming", [False, True], ids=["host-response", "path-only-file-response"])
+async def test_real_images_and_safe_rejections(tmp_path, monkeypatch, streaming):
+    if streaming:
+        def path_only_response(path, *, content_type, headers):
+            return SimpleNamespace(
+                path=str(path), status_code=200, media_type=content_type,
+                headers={"Content-Type": content_type, **headers},
+            )
+
+        monkeypatch.setattr(main, "file_response", path_only_response)
+
     async with plugin_world(tmp_path, {"max_upload_size_mb": 1}) as plugin:
         for kind, pattern, mime in (("tiles", "*/*/*.jpg", "image/jpeg"), ("overlays", "*/*.png", "image/png")):
             root = MAPS / "shared" / kind
@@ -105,10 +115,11 @@ async def test_real_images_and_safe_rejections(tmp_path, monkeypatch):
             handler = plugin.context.handler("GET", f"map/{kind}/<path:path>")
             response = await handler(path=name)
             assert response.status_code == 200 and response.headers["Content-Type"] == mime
-            assert "max-age" in response.headers["Cache-Control"] and response.body == file.read_bytes()
+            image = Path(response.path).read_bytes()
+            assert "max-age" in response.headers["Cache-Control"] and image == file.read_bytes()
             status, bridge = await request(plugin, monkeypatch, "GET", "map/image", query={"kind": kind, "path": name})
             assert status == 200 and bridge["data"]["mime_type"] == mime
-            assert base64.b64decode(bridge["data"]["data_base64"], validate=True) == response.body
+            assert base64.b64decode(bridge["data"]["data_base64"], validate=True) == image
             for path in ("../outside.png", "%2e%2e/outside.png", "%252e%252e/outside.png", "/image.png",
                          "C:/image.png", "fake.txt", "missing.png"):
                 assert (await handler(path=path)).status_code in (400, 403, 404)

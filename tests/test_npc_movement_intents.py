@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 import pytest_asyncio
@@ -17,6 +17,7 @@ from kernel.database import DatabaseError, WorldDatabase
 from kernel.event_bus import EventBus
 from kernel.models import ChannelBinding, CharacterProfile, LocationNode, RegionPack, VisualProfile
 from kernel.registry import Registry
+from main import SolarisWorldPlugin
 from modules.mod_chat_bridge import ChatBridgeModule
 from modules.mod_director import DirectorError, DirectorModule
 
@@ -26,6 +27,14 @@ ROLE = "role"
 SESSION = "fixture:FriendMessage:private"
 INVITE = "莉音，愿意和我一起去松风峡吗？"
 ACCEPT = "好，我会去松风峡。我现在还在信标，还没出发。"
+COLAB_ORIGIN = "1255665588491788288"
+COLAB_DESTINATION = "1253813533603057664"
+COLAB_DESTINATION_NAME = "今州城·东北水岸平台"
+COLAB_INVITE = (
+    "莉音，既然你已经观测完中枢这边的信号了，接下来方不方便动身去「今州城·东北水岸平台」那边看看？"
+    "如果你愿意去的话就说一声，不用勉强。"
+)
+COLAB_ACCEPT = "愿意。这件事我本来也正想做……我能确定的是：我会去，并且会把到那边能测到的东西记下来。"
 TIMESTAMP = datetime(2026, 12, 4, tzinfo=timezone.utc)
 MOVE = {"character_id": ROLE, "from_location_id": "beacon", "to_location_id": "hollow"}
 
@@ -69,7 +78,8 @@ async def world(tmp_path):
     bus, registry, router = EventBus(), Registry(), OfflineRouter()
     clock = WorldClock(lambda: TIMESTAMP)
     db = WorldDatabase(tmp_path, bus, now=lambda: TIMESTAMP)
-    chat = ChatBridgeModule(db, bus, registry, router, clock=clock)
+    logger = Mock()
+    chat = ChatBridgeModule(db, bus, registry, router, clock=clock, logger=logger)
     director = DirectorModule(db, bus, router, registry=registry, clock=clock)
     try:
         await db.initialize()
@@ -91,7 +101,7 @@ async def world(tmp_path):
             channel_bindings=[ChannelBinding(bound_session_umo=SESSION)],
         ))
         await chat.setup()
-        yield SimpleNamespace(db=db, director=director, router=router, bus=bus, data_dir=tmp_path)
+        yield SimpleNamespace(db=db, director=director, router=router, bus=bus, data_dir=tmp_path, logger=logger)
     finally:
         await chat.teardown()
         await director.teardown()
@@ -173,6 +183,45 @@ async def test_private_acceptance_is_only_completed_by_the_formal_movement_trans
     moved.assert_awaited_once()
 
 
+@pytest.mark.parametrize("version", ["V1.0", "V2.0"])
+@pytest.mark.parametrize("destination", [COLAB_DESTINATION_NAME, COLAB_DESTINATION])
+async def test_colab_invitation_creates_pending_movement(tmp_path, monkeypatch, version, destination):
+    plugin = SolarisWorldPlugin(data_root=tmp_path, config={"auto_start_heartbeat": False, "map_version": version})
+    router = OfflineRouter()
+    router.feedback["destination"] = destination
+    try:
+        await plugin.initialize()
+        monkeypatch.setattr(plugin.llm_router, "call_json", router.call_json)
+        rio = await plugin.db.get_character("rio")
+        assert rio.current_location_id == COLAB_ORIGIN
+        await plugin.db.save_channel_bindings(rio.id, [ChannelBinding(bound_session_umo=SESSION)])
+
+        await plugin.bus.publish(EventNames.CHAT_IDLE_SUMMARY, ChatIdleSummaryPayload(
+            character_id=rio.id, session_umo=SESSION,
+            messages=pair(COLAB_INVITE, COLAB_ACCEPT), trace_id="colab-intent",
+        ))
+
+        assert router.idle_calls == 1
+        pending, = await plugin.db.query_pending_npc_movements()
+        assert (pending.character_id, pending.destination_location_id) == (rio.id, COLAB_DESTINATION)
+        assert (await plugin.db.get_character(rio.id)).current_location_id == COLAB_ORIGIN
+        assert (await plugin.db.read_console_state())["pending_todos"] == []
+    finally:
+        await plugin.terminate()
+
+
+@pytest.mark.parametrize(("player", "reply"), [
+    ("莉音，方不方便去「松风峡」看看？如果你愿意的话。", "愿意。"),
+    ("莉音，方便动身去松风峡吗？", "愿意。"),
+    ("莉音，动身去松风峡看看？", "愿意。"),
+    ("莉音，能不能动身去松风峡？", "我能确定的是：我会去，并且会顺便记录数据。"),
+])
+async def test_colloquial_invitation_and_direct_commitment(world, player, reply):
+    await idle(world, pair(player, reply))
+    pending, = await world.db.query_pending_npc_movements()
+    assert pending.destination_location_id == "hollow"
+
+
 @pytest.mark.parametrize(("player", "reply", "destination", "index"), [
     (INVITE, "听起来不错，不过我还没决定。", "松风峡", 0),
     (INVITE, "好，我知道了。", "松风峡", 0),
@@ -183,6 +232,21 @@ async def test_private_acceptance_is_only_completed_by_the_formal_movement_trans
     ("我和队友一起去松风峡。", "好。", "松风峡", 0),
     (INVITE, "好。你先去松风峡。", "松风峡", 0),
     (INVITE, "好，如果有空我就去松风峡。", "松风峡", 0),
+    (INVITE, "如果今晚不巡逻我就去。", "松风峡", 0),
+    (INVITE, "看情况吧，如果方便我就去。", "松风峡", 0),
+    (INVITE, "我会去，等有空再说。", "松风峡", 0),
+    (INVITE, "我会去，但先去另一个地方。", "松风峡", 0),
+    (INVITE, "我会去松风峡，但先去另一个地方。", "松风峡", 0),
+    (INVITE, "我会去松风峡，然后去「码头」。", "松风峡", 0),
+    (INVITE, "日志上写着：我会去松风峡。", "松风峡", 0),
+    ("方不方便动身去松风峡，然后去另一个地方？", "愿意。", "hollow", 0),
+    (INVITE, "我会去，改天再去。", "松风峡", 0),
+    (INVITE, "我会去。我已经到了。", "松风峡", 0),
+    (INVITE, "我会去。我正在前往松风峡。", "松风峡", 0),
+    ("如果今晚不巡逻，方不方便动身去「松风峡」？", "愿意。", "hollow", 0),
+    ("方不方便动身去「松风峡」？如果今晚不巡逻的话。", "愿意。", "hollow", 0),
+    ("小明问：方不方便动身去「松风峡」？", "愿意。", "hollow", 0),
+    ("方不方便动身去「松风峡」、再去「码头」看看？", "愿意。", "hollow", 0),
     (INVITE, "好，我明天去松风峡。", "松风峡", 0),
     (INVITE, "好，我稍后去松风峡。", "松风峡", 0),
     (INVITE, "好。18:30 再去松风峡。", "松风峡", 0),
@@ -209,6 +273,15 @@ async def test_rejects_ungrounded_model_suggestions(world, player, reply, destin
     assert world.router.idle_calls == 1
     assert not await world.db.query_pending_npc_movements()
     assert (await world.db.get_character(ROLE)).current_location_id == "beacon"
+
+
+async def test_filtered_candidate_logs_reason_without_conversation(world):
+    await idle(world, pair(actor="如果今晚不巡逻我就去。"))
+
+    world.logger.log.assert_called_once_with(
+        "DEBUG", "mod_chat_bridge", "npc_movement.filtered", "移动意图候选未通过本地校验",
+        detail={"character_id": ROLE, "kind": "accept", "reason": "conditional_or_deferred_reply"},
+    )
 
 
 async def test_cancelled_and_unreachable_intents_do_not_move_role(world):
