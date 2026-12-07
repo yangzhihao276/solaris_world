@@ -22,5 +22,12 @@
     "type": "bool",
     "default": true,
     "secret": false
+  },
+  "map_version": {
+    "description": "地图数据版本。切换版本只需修改此项，保存后重载插件",
+    "type": "string",
+    "options": ["V1.0", "V2.0"],
+    "default": "V1.0",
+    "secret": false
   }
 }

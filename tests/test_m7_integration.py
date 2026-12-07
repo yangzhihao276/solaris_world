@@ -205,8 +205,10 @@ def test_plugin_metadata_boot_schema_and_cartridge_discovery():
         "enabled": ("bool", True), "auto_start_heartbeat": ("bool", True),
         "vocechat_base_url": ("string", f"http://{IPv4Address(0x7F000001)}:3000"),
         "danbooru_cache_path": ("string", ""),
+        "map_version": ("string", "V1.0"),
     }
     assert set(schema) == set(expected)
+    assert schema["map_version"]["options"] == ["V1.0", "V2.0"]
     for field, spec in schema.items():
         assert (spec["type"], spec["default"]) == expected[field]
         assert spec["description"] and spec["secret"] is False

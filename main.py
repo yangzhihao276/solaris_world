@@ -75,6 +75,10 @@ if __package__:
     from .kernel.event_bus import EventBus
     from .kernel.llm_router import LlmGateway, LlmProviderResponse, LlmRouter
     from .kernel.logger import StructuredLogger, sanitize_value
+    from .kernel.map import (
+        InstantAdvanceTimePolicy, MapCatalog, MapLoadError, MapLoadStatus, RouteService,
+        TravelService, load_map_catalog, normalize_map_version,
+    )
     from .kernel.models import ChannelBinding, CharacterProfile, UIPanelSpec
     from .kernel.registry import Registry
     from .modules import base as module_base
@@ -91,6 +95,10 @@ else:
     from kernel.event_bus import EventBus
     from kernel.llm_router import LlmGateway, LlmProviderResponse, LlmRouter
     from kernel.logger import StructuredLogger, sanitize_value
+    from kernel.map import (
+        InstantAdvanceTimePolicy, MapCatalog, MapLoadError, MapLoadStatus, RouteService,
+        TravelService, load_map_catalog, normalize_map_version,
+    )
     from kernel.models import ChannelBinding, CharacterProfile, UIPanelSpec
     from kernel.registry import Registry
     from modules import base as module_base
@@ -345,6 +353,12 @@ class SolarisWorldPlugin(Star):
         auto_start = config.get("auto_start_heartbeat")
         self.enabled = True if enabled is None else enabled
         self.auto_start_heartbeat = True if auto_start is None else auto_start
+        self.map_version = normalize_map_version(config.get("map_version"))
+        requested_version = self.map_version if isinstance(self.map_version, str) else repr(self.map_version)
+        self.map_status = MapLoadStatus(ready=False, requested_version=requested_version)
+        self.map_catalog: MapCatalog | None = None
+        self.route_service: RouteService | None = None
+        self.travel_service: TravelService | None = None
         self._vocechat_base_url = (config.get("vocechat_base_url") or "").strip() or _DEFAULT_VOCECHAT_URL
         # 标准布局为 <AstrBot 数据根>/plugins/<本插件>。保留安装路径以兼容插件目录
         # 为符号链接的部署。离线仓库使用自身的 data/，相对覆盖值以数据根为基准。
@@ -415,6 +429,7 @@ class SolarisWorldPlugin(Star):
         await db.initialize()
         state = await db.get_world_state()
         logger.set_level(state.log_level)
+        await self._load_map(logger)
         self.clock = WorldClock()
         self.weather = WeatherEngine()
         self.llm_router = LlmRouter(db, self._gateway, logger=logger)
@@ -459,6 +474,31 @@ class SolarisWorldPlugin(Star):
         self._ready = True
         if self.enabled and self.auto_start_heartbeat:
             self.start_background_task(self._run_heartbeat, name="solaris_heartbeat")
+
+    async def _load_map(self, logger: StructuredLogger) -> None:
+        """地图故障留在地图状态，独立于世界库和卡带的启动流程。"""
+        requested_version = self.map_status.requested_version
+        try:
+            catalog = await asyncio.to_thread(load_map_catalog, self.map_version, _PLUGIN_ROOT / "maps")
+        except MapLoadError as error:
+            message = str(error)
+            self.map_status = MapLoadStatus(
+                ready=False, requested_version=requested_version, error_message=message,
+            )
+            logger.error("plugin_shell", "map.load.failed", "地图加载失败", detail={
+                "requested_version": requested_version, "error_message": message,
+            })
+            return
+
+        route_service = RouteService(catalog)
+        self.travel_service = TravelService(route_service, policy=InstantAdvanceTimePolicy())
+        self.route_service = route_service
+        self.map_catalog = catalog
+        self.map_status = MapLoadStatus(
+            ready=True, requested_version=requested_version, active_version=catalog.version,
+            schema_version=catalog.schema_version, node_count=catalog.node_count,
+            edge_count=catalog.edge_count, world_units_per_meter=catalog.world_units_per_meter,
+        )
 
     async def _seed_world(self, db: WorldDatabase, registry: Registry) -> None:
         """只初始化空库；升级旧有正式库或恢复旧存档时都保留已有世界。"""
@@ -1111,5 +1151,12 @@ class SolarisWorldPlugin(Star):
         # VoceChat 连接池由通道关闭，卡带自有 HTTP 会话已在 teardown 关闭。
         if self.db is not None:
             await self._clean_up("shutdown.database.failed", self.db.close)
+        self.travel_service = None
+        self.route_service = None
+        self.map_catalog = None
+        self.map_status = MapLoadStatus(
+            ready=False, requested_version=self.map_status.requested_version,
+            error_message=self.map_status.error_message,
+        )
         if self.world_logger is not None:
             await self._clean_up("shutdown.logger.failed", self.world_logger.aclose)
