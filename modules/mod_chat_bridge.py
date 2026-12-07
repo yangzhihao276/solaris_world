@@ -123,13 +123,20 @@ _NPC_REPORTED_PREFIX = re.compile(
     r"\b(?:said|says|asked|wrote|replied|quoted|for example)\b", re.IGNORECASE,
 )
 _NPC_CONDITION = re.compile(rf"{_HYPOTHETICAL}|若是|的话|\b(?:if|unless|hypothetically)\b", re.IGNORECASE)
+_NPC_DIRECTION = r"(?:往|向|朝)(?:东[南北]?|西[南北]?|南|北)(?:边|面|侧)?"
+_NPC_MOVE_TO = r"(?:(?:出发|动身)(?:去往|前往|去|来)|去往|前往|赶往|过去|过来|来|去|到)"
+_NPC_MOVE = rf"(?:(?:出发|动身|启程|上路)(?:{_NPC_DIRECTION}[去走]|去往|前往|去|来)?|{_NPC_DIRECTION}[去走]|{_NPC_MOVE_TO})"
+_NPC_IMMEDIATE = r"(?:现在(?:就)?|这就|马上(?:就)?|立刻(?:就)?|即刻(?:就)?|随后(?:就)?|随即(?:就)?|[待一过]会(?:儿)?就)"
+_NPC_PREPARE = r"(?:先)?(?:收拾|整理)(?:完|好|一下)?[^，,、：:]{0,16}?"
+
 _NPC_HESITATION = (
     r"也许|或许|可能|恐怕|估计|好像|似乎|说不准|不一定|不确定|拿不准|犹豫|"
-    r"再看看|考虑|不能保证|看看?情况|再说|尽量|试着|\b(?:maybe|perhaps|might)\b"
+    r"再看看|考虑|不能保证|(?:再)?看看?情况|再说|尽量|试着|\b(?:maybe|perhaps|might)\b"
 )
 _NPC_DELAY = (
-    r"明[天早晚]|后天|下(?:周|星期|个月|次)|今晚|有空|改[天日]|稍后|晚点|(?:一|待|过|等)会儿?|"
-    r"等(?:到|有空|忙完)|到时(?:候)?|等.{1,20}再|"
+    r"明[天日早晚]|后天|过几[天日]|下(?:周|星期|个月|次)|今晚|有空|改[天日]|稍后|晚点|"
+    r"[一待过等]会(?:儿)?(?!儿|\s*就)|等(?:到|有空|忙完)|到时(?:候)?|等.{1,20}再|"
+    rf"(?:之后|以后|随后|{_NPC_PREPARE}|忙完[^，,、]{{0,16}}?)\s*再\s*(?={_NPC_MOVE})|"
     r"(?:[一二三四五六七八九十两\d]{1,3}点(?:钟|半)?|\d{1,2}[:：]\d{2})(?:之前|以后|之后)?\s*(?:再|去|到|来|出发)|"
     r"\b(?:later|tomorrow|someday|next\s+week)\b"
 )
@@ -137,62 +144,74 @@ _NPC_JOKE = re.compile(r"(?:只是|不过是)(?:在)?(?:开玩笑|举例|演戏)
 _NPC_UNCERTAIN = re.compile(
     rf"{_NPC_CONDITION.pattern}|{_NPC_HESITATION}|{_NPC_DELAY}|{_NPC_JOKE.pattern}", re.IGNORECASE,
 )
+
 # 也识别不单独构成承诺的行程变化，例如「我再过去」「就不去了」。
 _NPC_TRIP_PREDICATE = re.compile(
     r"(?:^|[，,、：:]|我(?:们)?|你(?:们)?|咱们|但(?:是)?|不过|或者|就|再|才)\s*"
-    r"(?:(?:现在|这就|就|再|才|还|仍|先|也|会|要|想|愿意|能|可以|打算|准备|马上|立刻|保证|承诺|"
+    rf"(?:(?:{_NPC_IMMEDIATE}|就|再|才|还|仍|先|也|会|要|想|愿意|能|可以|打算|准备|保证|承诺|顺路|"
     r"不(?:再|会|能|愿意|想|打算|准备)?|只能|只好|别|无法|也许|可能|明[天早晚]|稍后|晚点)\s*){0,6}"
-    r"(?:出发|动身|启程|前往|赶往|赴约|过来|过去|去(?!掉|除)|来(?![看记做说])|"
+    rf"(?:出发|动身|启程|上路|前往|赶往|赴约|过来|过去|{_NPC_DIRECTION}[去走]|去(?!掉|除)|来(?![看记做说])|"
     r"抵达|到(?!了|时|底|处|期|[一二三四五六七八九十两\d]+点)|"
     r"改[天日]|取消|推迟|延期|改道|走不开|留下|留在)|"
     r"\b(?:go|come|head|meet|leave|depart|cancel|postpone|reschedule)\b", re.IGNORECASE,
 )
 _NPC_TRIP_FRAGMENT = re.compile(
     rf"(?:^|[，,、])\s*(?:不过|但(?:是)?)?\s*(?:我|你)?\s*(?:还|也|还是|得|就)?\s*"
-    rf"(?:等[^，,、]+)?(?:{_NPC_HESITATION}|{_NPC_DELAY}|再决定)"
-    rf"(?:一下|看看|再说|再定|吧|了|呢)?\s*[？?]?$",
+    rf"(?:等[^，,、]+|之后|以后|随后)?\s*(?:{_NPC_HESITATION}|{_NPC_DELAY}|再看|再决定)"
+    rf"(?:一下|看看?|再说|再定|吧|了|呢)?\s*[？?]?$",
     re.IGNORECASE,
 )
 _NPC_CONDITION_RESULT = re.compile(r"[，,、：:]|就(?!是|在)|则|那么|顺便|\bthen\b", re.IGNORECASE)
+_NPC_COURTESY_CONDITION = r"(?:(?:如果|要是|若是)\s*)?(?:你\s*)?(?:愿意(?:去)?|方便)"
+_NPC_COURTESY_ASIDE = r"(?:也)?(?:没关系|不用勉强|不必勉强)|(?:行|可以|好)吗"
 _NPC_INVITATION_COURTESY = re.compile(
-    r"(?:^|(?<=[，,、]))\s*如果你愿意(?:去)?(?:的话)?"
-    r"(?:[，,]?\s*(?:就)?(?:说一声|告诉我))?(?:[，,]\s*不用勉强)?\s*[？?]?$"
+    r"(?:^|(?<=[，,、]))\s*(?:"
+    rf"{_NPC_COURTESY_CONDITION}(?:的话)?[，,]?\s*(?:(?:那)?就)?"
+    r"(?:说一声|说一下|告诉我(?:一声)?|(?:回复|回)我(?:一下|一声)?)|"
+    r"(?:(?:如果|要是|若是)\s*)?(?:你\s*)?不方便(?:的话)?[，,]?\s*(?:也)?(?:没关系|不用勉强|不必勉强)|"
+    rf"{_NPC_COURTESY_ASIDE}|"
+    # 省略回应动作时只识别独立句尾，保留「如果方便的话，你就去」的条件。
+    rf"(?P<elliptical>{_NPC_COURTESY_CONDITION}的话)(?=\s*(?:[,，]\s*(?:{_NPC_COURTESY_ASIDE}))?\s*[？?]?$)"
+    r")\s*(?=[，,、]|[？?]?$)"
 )
 _NPC_INVITATION = re.compile(
-    r"(?:请(?:你)?|邀请你|你(?:还|现在)?(?:能|可|愿|想|要|方便)|要不要|能否|能不能|"
-    r"(?:愿意|愿不愿意|想不想)(?:和|跟)我)[^，,。！？?]{0,16}?(?:动身去|前往|赶往|来|去|到)|"
-    r"(?:^|(?<=[，,、]))\s*(?:那(?:么)?\s*)?你\s*(?:现在\s*)?(?:就\s*)?(?:动身[来去]|前往|赶往|来|去)|"
-    r"(?:^|(?<=[，,、]))\s*(?:接下来\s*)?(?:你\s*)?(?:方不方便|方便|能不能)(?:动身)?去|"
-    r"(?:^|(?<=[，,、]))\s*(?:接下来\s*)?(?:(?:我们|咱们)(?:就|现在)?)?(?:陪我|跟我|和我)?(?:一起)?"
-    r"(?:动身去|前往|赶往|来|去|到)|"
+    r"(?:接下来\s*)?(?:请(?:你)?|麻烦(?:你)?|劳烦(?:你)?|邀请你|你(?:还|现在)?(?:能|可|愿|想|要|方便)|"
+    r"要不要|能否|能不能|方不方便|方便|(?:愿意|愿不愿意|想不想)(?:和|跟)我)"
+    rf"[^，,。！？?]{{0,16}}?{_NPC_MOVE_TO}|"
+    r"(?:^|(?<=[，,、]))\s*(?:那(?:么)?\s*)?(?:你|我们|咱们)?\s*(?:接下来|现在)?\s*(?:就)?\s*"
+    rf"(?:陪我|跟我|和我)?(?:一起|顺路)?{_NPC_MOVE_TO}|"
     r"\b(?:can you|will you|would you|could you|please|let['’]s)\b.{0,24}?\b(?:go|come|meet|head)\b|"
     r"^\s*(?:go|come|meet|head)\b", re.IGNORECASE,
 )
 _NPC_ALTERNATIVE = re.compile(r"或者|还是|要么|\bor\b", re.IGNORECASE)
 _NPC_ROUTE_QUESTION = re.compile(r"怎么走|如何去|哪条路")
 _NPC_ASSENT = re.compile(
-    r"\s*(?:好的|好啊|好呀|好|行|可以|愿意|我愿意|没问题|说定了|一言为定|(?:好[啊呀]?[，,]\s*)?一起去(?:吧)?|"
+    r"\s*(?:好的|好啊|好呀|好|行|可以|愿意|我愿意|没问题|收到|嗯|明白|说定了|一言为定|(?:好[啊呀]?[，,]\s*)?一起去(?:吧)?|"
     r"我(?:答应|同意)(?:你)?|yes|sure|agreed|okay|ok)\s*",
     re.IGNORECASE,
 )
 _NPC_TRAVEL = re.compile(
-    r"(?:^|(?<=[，,、：:]))\s*(?:我们|咱们|我)"
-    r"(?:现在|这就|就|马上|立刻|会|一定|答应|保证|承诺|愿意|决定|也|一起){0,3}"
-    r"(?:(?:陪|跟|和)你(?:一起)?)?(?:出发去|动身去|前往|赶往|出发|动身|过去|去|来|到)|"
+    r"(?:^|(?<=[，,、：:]))\s*(?:(?:但(?:是)?|不过|没关系)\s*)?"
+    rf"(?:(?:我(?:们)?|咱们)(?:这边)?(?:{_NPC_IMMEDIATE}|就|会|一定|答应|保证|承诺|愿意|决定|也|一起){{0,3}}|"
+    rf"(?:(?:我(?:们)?(?:这边)?|咱们)?{_NPC_PREPARE}\s*(?:{_NPC_IMMEDIATE}|就))|"
+    rf"{_NPC_IMMEDIATE}|就)\s*(?:(?:陪|跟|和)你(?:一起)?)?{_NPC_MOVE}|"
     r"(?:^|(?<=[,:]))\s*(?:i|we)(?:['’]ll|\s+will)\s+(?:go|come|meet|head)\b", re.IGNORECASE,
 )
 _NPC_UNNAMED_TRAVEL_TAIL = re.compile(
-    r"\s*(?:的|那里|那儿|那边|过去|there|now|right away)?\s*"
-    r"(?:[，,、]\s*(?:并且|而且|并|还|也|顺便)(?:会)?(?:顺便)?"
+    r"\s*(?:的|那里|那儿|那边|过去|there|now|right away)?(?:看看|一趟)?\s*"
+    r"(?:[，,、]\s*(?:(?:并且|而且|并|还|也|顺便)(?:会)?(?:顺便)?|"
+    r"(?:路上|到了(?:之后|以后|后)?)(?:我)?(?:就|再|顺便|会|先)?)"
     r"(?:把|记录|记下|看看|观察|检查|测量|留意)[^。！？?]*)?",
     re.IGNORECASE,
 )
 _NPC_DETOUR = re.compile(
-    r"(?:^|[，,、：:。；;！？?\n]|但(?:是)?|不过)\s*"
-    r"(?:我(?:们)?|咱们)?(?:会|要|想|打算)?"
-    r"(?:(?:先|再|还(?:要|会)?|也(?:要|会)?|顺路|顺便|绕道|转而)(?:动身去|去|前往|赶往|到|来)|"
-    r"(?:去|前往|赶往|到)(?:另(?:一个|一处|外)|别的|其他)(?:地方|地点|信标|据点))|"
-    r"(?:然后|接着|并且|而且)\s*(?:我(?:们)?|咱们)?(?:会|要|想|打算)?(?:动身去|去|前往|赶往|到|来)"
+    r"(?:^|[，,、：:。；;！？?\n]|(?=但(?:是)?|不过|可是|却))\s*(?:但(?:是)?|不过|可是|可|却)?\s*"
+    rf"(?:我(?:们)?|咱们)?(?:会|要|想|打算|{_NPC_IMMEDIATE})?"
+    rf"(?:(?P<on_way>顺路(?={_NPC_MOVE_TO}))|"
+    rf"(?:先|再|还(?:要|会)?|也(?:要|会)?|顺便|绕道|转而){_NPC_MOVE_TO}|"
+    rf"(?:随后|随即)?{_NPC_MOVE_TO}(?:另(?:一个|一处|外)|别的|其他)(?:地方|地点|信标|据点)|"
+    r"(?:改道(?:去|前往|往)|改去|转去|绕道去))|"
+    rf"(?:然后|接着|并且|而且)\s*(?:我(?:们)?|咱们)?(?:会|要|想|打算)?{_NPC_MOVE_TO}"
 )
 _NPC_WITHDRAW = re.compile(
     r"(?:^|(?<=[，,、]))\s*(?:但(?:是)?|不过|抱歉)?\s*"
@@ -210,16 +229,18 @@ _NPC_REFUSAL = re.compile(
     r"\b(?:i decline|never mind|go without me|i['’]ll stay|you go (?:ahead|first)|(?:haven't|not yet) decided)\b", re.IGNORECASE,
 )
 _NPC_EXECUTED = re.compile(
-    r"(?:已经|已然|已)(?:在路上|上路|出发|动身|到了|到达|到|抵达|过去|走了)|"
+    r"(?:已经|已然|已)(?:在(?:半)?路上|上路|出发|动身|到了|到达|到|抵达|过去|走了)|"
     r"(?:正在|正|已经在|已在)(?:前往|赶往|去|赶路|半路上|路上)|"
+    rf"(?:^|[，,、：:])\s*(?:我(?:们)?|咱们)?(?:还|现在|已经)?在"
+    rf"(?:(?:半)?路上|{_NPC_MOVE_TO}[^，,、]{{1,36}}的路上)(?:了|啦|呢)?\s*(?=$|[，,、])|"
     r"(?<![没未])(?:出发|动身|上路|走|到|抵达)(?:了|啦)|"
     r"(?<![没未])(?:到达|到了|到|抵达)[^，,。！？?]{1,18}(?:了|啦)|"
     r"\b(?:i (?:left|arrived)|already\s+(?:left|arrived)|(?:am|i['’]m) on my way)\b", re.IGNORECASE,
 )
 _NPC_UPON_ARRIVAL = re.compile(r"(?:^|(?<=[，,、：:]))\s*到了(?=后|之后|以后|先|再|就(?!在))")
 _NPC_TAIL = (
-    r"(?=$|\s*[,，、？?]|\s*(?:吧|好吗|可以吗|吗|么|呢|见面|会合|汇合|看看|找你|一趟|"
-    r"那(?:边|里|儿)(?:看看)?|一起)[？?]?$)"
+    r"(?=$|\s*[,，、？?]|\s*(?:吧|好吗|可以吗|吗|么|呢|见面|会合|汇合|看看|找[我你]|一趟|"
+    r"那(?:边|里|儿)(?:看看)?|一起)\s*(?:$|[,，、？?]))"
 )
 _LOCATION_QUESTION = re.compile(
     r"(?:(?:请问|顺便问(?:一句|一下)?|我想知道|告诉我)[，,\s]*)?"
@@ -654,11 +675,16 @@ def _named_invitation(player: str, aliases: set[str]) -> bool:
     for clause in _npc_clauses(player):
         for invite in _NPC_INVITATION.finditer(clause):
             prefix = clause[:invite.start()]
-            if (
-                # Do not treat embedded third-person invitations as addressing this NPC.
-                (not prefix or prefix[-1] in "，,、：: \t") and not _NPC_REPORTED_PREFIX.search(prefix)
-                and any(_travel_destination(clause[invite.end():], alias) for alias in aliases)
-            ):
+            # 嵌在转述或第三人称叙述里的邀请不算玩家直接提出的行程。
+            if (prefix and prefix[-1] not in "，,、：: \t") or _NPC_REPORTED_PREFIX.search(prefix):
+                continue
+            suffix = clause[invite.end():]
+            if any(_travel_destination(suffix, alias) for alias in aliases):
+                return True
+            # 地名可以独立作话题：「松风峡，麻烦你过去一趟」。
+            if (invite[0].endswith(("过去", "过来"))
+                    and re.fullmatch(r"\s*(?:一趟|看看)?(?:吧|吗|好吗)?[？?]?", suffix)
+                    and prefix.rstrip(" ，,、").casefold() in {alias.casefold() for alias in aliases}):
                 return True
     return False
 
@@ -688,13 +714,20 @@ def _unnamed_trip_cancellation(player: str, reply: str, nodes: list[LocationNode
 
 
 def _trip_is_uncertain(text: str, *, invitation: bool = False) -> bool:
-    for sentence in _NPC_CLAUSE.findall(text):
+    later_invitation = False
+    for sentence in reversed(_NPC_CLAUSE.findall(text)):
         if invitation:
-            sentence = _NPC_INVITATION_COURTESY.sub("", sentence)
+            # 省略回应动作的客套只能跟在邀请后，避免吞掉下一句的行动条件。
+            sentence = _NPC_INVITATION_COURTESY.sub(
+                lambda match: match[0] if later_invitation and match["elliptical"] else "", sentence,
+            )
+            later_invitation |= bool(_NPC_INVITATION.search(sentence))
+        if _NPC_TRIP_FRAGMENT.search(sentence):
+            return True
         if not _NPC_UNCERTAIN.search(sentence):
             continue
-        if (_NPC_JOKE.search(sentence) or _NPC_TRIP_FRAGMENT.search(sentence)
-                or _NPC_TRIP_PREDICATE.search(sentence) or (invitation and _NPC_INVITATION.search(sentence))):
+        if (_NPC_JOKE.search(sentence) or _NPC_TRIP_PREDICATE.search(sentence)
+                or (_NPC_INVITATION if invitation else _NPC_TRAVEL).search(sentence)):
             return True
         # 无结果分句的条件可以省略行程谓语，例如「如果今晚不巡逻的话」。
         for condition in _NPC_CONDITION.finditer(sentence):
@@ -713,6 +746,19 @@ def _trip_has_alternative(text: str, aliases: set[str]) -> bool:
                 _travel_destination(sentence[choice.end():], alias) for alias in aliases
             ):
                 return True
+    return False
+
+
+def _trip_has_detour(text: str, aliases: set[str], *, invitation: bool = False) -> bool:
+    for detour in _NPC_DETOUR.finditer(text):
+        if invitation and detour["on_way"]:
+            start = detour.start("on_way")
+            clause = _NPC_CLAUSE.match(text, start)
+            if clause is not None and not _named_invitation(text[:start], aliases):
+                invite = _NPC_INVITATION.match(clause[0])
+                if invite and any(_travel_destination(clause[0][invite.end():], alias) for alias in aliases):
+                    continue
+        return True
     return False
 
 
@@ -745,7 +791,8 @@ def _acceptance_rejection(player: str, reply: str, location: LocationNode, nodes
         return "movement_already_claimed"
 
     aliases = _location_aliases(location)
-    if any(_trip_has_alternative(text, aliases) or _NPC_DETOUR.search(text) for text in (player, reply)):
+    if (any(_trip_has_alternative(text, aliases) for text in (player, reply))
+            or _trip_has_detour(player, aliases, invitation=True) or _trip_has_detour(reply, aliases)):
         return "alternative_trip"
     if _NPC_REFUSAL.search(reply) or _withdraws_trip(player) or _withdraws_trip(reply):
         return "trip_refused_or_withdrawn"

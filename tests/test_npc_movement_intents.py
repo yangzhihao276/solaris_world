@@ -41,6 +41,10 @@ COLAB_T9_ACCEPT = (
     "从东北平台望过去，信标的角度和中枢这侧差得够远，如果那两次闪动还是同一个间隔，"
     "我就能把‘设备自身的延迟’这一项划掉。……我保证会去……"
 )
+COLAB_WEST_BRIDGE = "1253812273782231040"
+COLAB_WEST_BRIDGE_NAME = "今州城·西侧城外桥头"
+COLAB_WEST_BRIDGE_INVITE = "那太好了，请你现在就动身去往今州城·西侧城外桥头吧。"
+COLAB_WEST_BRIDGE_ACCEPT = "好。我这边收拾终端，随后动身往西去。"
 TIMESTAMP = datetime(2026, 12, 4, tzinfo=timezone.utc)
 MOVE = {"character_id": ROLE, "from_location_id": "beacon", "to_location_id": "hollow"}
 
@@ -190,18 +194,34 @@ async def test_private_acceptance_is_only_completed_by_the_formal_movement_trans
 
 
 @pytest.mark.parametrize("version", ["V1.0", "V2.0"])
-@pytest.mark.parametrize("destination", [COLAB_DESTINATION_NAME, COLAB_DESTINATION], ids=["display-name", "kuro-id"])
-@pytest.mark.parametrize(("player", "reply"), [
-    pytest.param(COLAB_INVITE, COLAB_ACCEPT, id="original"),
-    pytest.param(COLAB_T9_INVITE, COLAB_T9_ACCEPT, id="t9"),
+@pytest.mark.parametrize("use_kuro_id", [False, True], ids=["display-name", "kuro-id"])
+@pytest.mark.parametrize(("target_name", "target_id", "player", "reply", "accepted"), [
+    pytest.param(COLAB_DESTINATION_NAME, COLAB_DESTINATION, COLAB_INVITE, COLAB_ACCEPT, True, id="original"),
+    pytest.param(COLAB_DESTINATION_NAME, COLAB_DESTINATION, COLAB_T9_INVITE, COLAB_T9_ACCEPT, True, id="t9"),
     pytest.param(
-        COLAB_T9_INVITE + "如果那边的终端还亮着，顺便帮我看一眼。", COLAB_T9_ACCEPT, id="t9-player-follow-up",
+        COLAB_DESTINATION_NAME, COLAB_DESTINATION,
+        COLAB_T9_INVITE + "如果那边的终端还亮着，顺便帮我看一眼。", COLAB_T9_ACCEPT, True, id="t9-player-follow-up",
+    ),
+    pytest.param(
+        COLAB_WEST_BRIDGE_NAME, COLAB_WEST_BRIDGE,
+        "请你现在动身去往今州城·西侧城外桥头看看，如果愿意去的话就说一声。",
+        COLAB_WEST_BRIDGE_ACCEPT, True, id="west-bridge-with-courtesy",
+    ),
+    pytest.param(
+        COLAB_WEST_BRIDGE_NAME, COLAB_WEST_BRIDGE, COLAB_WEST_BRIDGE_INVITE, COLAB_WEST_BRIDGE_ACCEPT, True,
+        id="west-bridge-direct",
+    ),
+    pytest.param(
+        COLAB_WEST_BRIDGE_NAME, COLAB_WEST_BRIDGE, "请你明天如果方便的话去往今州城·西侧城外桥头",
+        COLAB_WEST_BRIDGE_ACCEPT, False, id="west-bridge-conditional-delay",
     ),
 ])
-async def test_colab_invitation_creates_pending_movement(tmp_path, monkeypatch, version, destination, player, reply):
+async def test_colab_invitation_validation(
+    tmp_path, monkeypatch, version, use_kuro_id, target_name, target_id, player, reply, accepted,
+):
     plugin = SolarisWorldPlugin(data_root=tmp_path, config={"auto_start_heartbeat": False, "map_version": version})
     router = OfflineRouter()
-    router.feedback["destination"] = destination
+    router.feedback["destination"] = target_id if use_kuro_id else target_name
     try:
         await plugin.initialize()
         monkeypatch.setattr(plugin.llm_router, "call_json", router.call_json)
@@ -215,8 +235,10 @@ async def test_colab_invitation_creates_pending_movement(tmp_path, monkeypatch, 
         ))
 
         assert router.idle_calls == 1
-        pending, = await plugin.db.query_pending_npc_movements()
-        assert (pending.character_id, pending.destination_location_id) == (rio.id, COLAB_DESTINATION)
+        pending = await plugin.db.query_pending_npc_movements()
+        assert [(item.character_id, item.destination_location_id) for item in pending] == (
+            [(rio.id, target_id)] if accepted else []
+        )
         assert (await plugin.db.get_character(rio.id)).current_location_id == COLAB_ORIGIN
         assert (await plugin.db.read_console_state())["pending_todos"] == []
     finally:
@@ -230,6 +252,21 @@ async def test_colab_invitation_creates_pending_movement(tmp_path, monkeypatch, 
     ("莉音，能不能动身去松风峡？", "我能确定的是：我会去，并且会顺便记录数据。"),
     (INVITE, "我保证会去。如果终端还是亮着，我就记一下读数。"),
     (INVITE, "我这就去。到了以后如果终端还亮着，我就记录读数。"),
+    ("请你去松风峡看看，如果你方便的话回复我。", "收到。"),
+    ("麻烦你去松风峡，方便的话，回复我，不用勉强。", "明白。"),
+    ("麻烦你来松风峡找我；要是不方便也没关系。", "嗯。"),
+    ("请你来松风峡吧，你愿意的话就回我，行吗？", "没关系我这就去。"),
+    ("松风峡，麻烦你过去一趟。", "马上动身。"),
+    ("顺路去松风峡看看，行吗？", "随后过去。"),
+    ("能不能前往松风峡？不用勉强。", "收拾一下马上过去。"),
+    ("方不方便去松风峡？", "整理完东西随后就去。"),
+    (INVITE, "好，收拾一下，随后过去。"),
+    (INVITE, "整理完终端就动身。"),
+    (INVITE, "我收拾一下这就出发。"),
+    (INVITE, "好，我收拾一下，待会儿就过去。"),
+    (INVITE, "我会去松风峡，顺便看看信号。"),
+    (INVITE, "收到。我这就出发，路上顺便看看附近的信号。"),
+    (INVITE, "我这就去，到了以后再记录读数。"),
 ])
 async def test_colloquial_invitation_and_direct_commitment(world, player, reply):
     await idle(world, pair(player, reply))
@@ -294,6 +331,29 @@ async def test_colloquial_invitation_and_direct_commitment(world, player, reply)
     ("你愿意去松风峡或者码头吗？", "好。", "松风峡", 0),
     ("角色扮演例句：‘我们一起去松风峡吧’。", "好。", "松风峡", 0),
     ("我们一起去北门秘密据点吧。", "好。", "北门秘密据点", 0),
+    ("如果明天不下雨，你就去松风峡。", "收到。", "松风峡", 0),
+    ("要是有空，过几天再去松风峡。", "明白。", "松风峡", 0),
+    ("如果你方便的话，麻烦你去松风峡。", "好。", "松风峡", 0),
+    ("如果你方便的话。麻烦你去松风峡。", "好。", "松风峡", 0),
+    ("请你去松风峡，如果方便的话就改天再去。", "好。", "松风峡", 0),
+    ("顺路去松风峡，再去码头。", "好。", "松风峡", 0),
+    ("去松风峡看看，顺路去另一个地方。", "好。", "松风峡", 0),
+    (INVITE, "好，我随后再看情况吧。", "松风峡", 0),
+    (INVITE, "我这就去。随后再看情况。", "松风峡", 0),
+    (INVITE, "我这就去。整理完手头工作再去。", "松风峡", 0),
+    (INVITE, "晚点再说，忙完今天再去。", "松风峡", 0),
+    (INVITE, "好，等忙完手头工作再过去。", "松风峡", 0),
+    (INVITE, "我这就去。之后再看。", "松风峡", 0),
+    (INVITE, "我这就去。以后再说。", "松风峡", 0),
+    (INVITE, "好，我待会儿再去。", "松风峡", 0),
+    (INVITE, "收到，随后就去码头。", "松风峡", 0),
+    (INVITE, "收到，整理完东西随后就去北门秘密据点。", "松风峡", 0),
+    (INVITE, "我这就去。不过我随后去码头。", "松风峡", 0),
+    (INVITE, "我这就去。可我现在改去码头了。", "松风峡", 0),
+    (INVITE, "收到，随后动身往西去。我已经在路上。", "松风峡", 0),
+    (INVITE, "收到，随后动身往西去。我现在在去码头的路上。", "松风峡", 0),
+    (INVITE, "好，随后动身往西去。但我不去了。", "松风峡", 0),
+    (INVITE, "小明说：收到，随后动身往西去。", "松风峡", 0),
     (INVITE, ACCEPT, "松风峡", 99),
 ])
 async def test_rejects_ungrounded_model_suggestions(world, player, reply, destination, index):
