@@ -12,7 +12,10 @@ import pytest_asyncio
 import main as assembly
 from kernel.database import DatabaseError, DatabaseStorageError, WorldDatabase
 from kernel.map import JourneyStatus, load_map_catalog
-from kernel.models import DEFAULT_LOCATION_ID, PLAYER_ID, ChannelBinding, LocationNode, PlayerProfile, RegionPack
+from kernel.models import (
+    DEFAULT_LOCATION_ID, PLAYER_ID, ChannelBinding, CharacterProfile, LocationNode,
+    PlayerProfile, PlayerTodo, RegionPack, SecretDiary, StoryArc, VisualProfile, WorldEvent,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +26,8 @@ BLACK_SHORES_HUB = "1440316870" "595473408"
 OLD_REGION = "jinzhou"
 OLD_HOME = "jinzhou" "_safehouse"
 OLD_BEACON = "jinzhou" "_beacon"
+OLD_MEMORY = "legacy-worldline-memory"
+OLD_SESSION = "fixture:FriendMessage:legacy-session"
 STAMP = "2040-01-01T08:00:00+08:00"
 
 
@@ -111,17 +116,68 @@ async def build_legacy_world(root, migrations):
             LocationNode(id=key, region_id=OLD_REGION, name=key, atmosphere="测试", node_type="beacon")
             for key in (OLD_HOME, OLD_BEACON)
         ]))
-        await db.save_player_profile(PlayerProfile(name="旧档玩家", home_location_id=OLD_HOME))
+        await db.save_player_profile(PlayerProfile(name=OLD_MEMORY, home_location_id=OLD_HOME))
         await db.update_world_state({"tick_count": 89, "player_location_id": OLD_BEACON})
-        await db.set_module_value("fixture", "legacy", True)
+        await db.save_character(CharacterProfile(
+            id="jinhsi", name="今汐", personality="测试", visual=VisualProfile(danbooru_name_hint="今汐"),
+            current_location_id=OLD_BEACON, world_knowledge=[OLD_MEMORY],
+            channel_bindings=[ChannelBinding(bound_session_umo=OLD_SESSION)],
+            locked_fields=["world_knowledge"],
+        ))
+        await db.save_relation_manual("jinhsi", PLAYER_ID, latest_impression=OLD_MEMORY)
+        await db.commit_event_with_moves(WorldEvent(
+            id="legacy-event", tick_id=89, world_time_iso=STAMP, region_id=OLD_REGION,
+            location_id=OLD_BEACON, category="prologue", title="旧事件", summary=OLD_MEMORY,
+            participants=["jinhsi"], mini_scene=[{
+                "speaker_id": "jinhsi", "speaker_name": "今汐", "action": "回忆", "dialogue": OLD_MEMORY,
+            }],
+        ))
+        world_date = STAMP[:10]
+        await db.save_daily_summary(world_date, OLD_MEMORY)
+        await db.save_secret_diary(SecretDiary(
+            id="legacy-diary", character_id="jinhsi", world_date=world_date,
+            title="旧日记", content=OLD_MEMORY, created_at=STAMP,
+        ))
+        await db.save_story_arc(StoryArc(
+            id="legacy-arc", title="旧暗线", premise=OLD_MEMORY, status="active",
+            next_foreshadowing=OLD_MEMORY, ext={"facts": [OLD_MEMORY]},
+        ))
+        await db.save_todo(PlayerTodo(
+            id="legacy-todo", character_id="jinhsi", content=OLD_MEMORY, created_at=STAMP,
+        ))
+        await db.save_compiler_draft({
+            "id": "legacy-draft", "draft_type": "character", "source_type": "text",
+            "status": "pending", "target_id": "jinhsi", "payload": {"world_knowledge": [OLD_MEMORY]},
+            "source_summary": OLD_MEMORY, "warnings": [], "created_at_iso": STAMP, "updated_at_iso": STAMP,
+        })
+        await db.record_proactive_log("jinhsi", event_id="legacy-event", summary=OLD_MEMORY)
+        await db.set_module_value("mod_chat_bridge", f"idle_watermark:jinhsi:{OLD_SESSION}", {
+            "last_message_count": 2, "last_message_hash": sha256(OLD_MEMORY.encode()).hexdigest(),
+            "last_summarized_at_iso": STAMP,
+        })
 
-        def insert_snapshot(conn, _):
-            conn.execute("INSERT INTO snapshots VALUES (?, ?, 0, ?, ?, 89, 'zlib', 1, ?)",
-                         ("legacy", "旧快照", STAMP, STAMP, zlib.compress(b"{}")))
+        def insert_legacy_rows(conn, _):
+            conn.execute(
+                "INSERT INTO npc_movement_intents (character_id, destination_location_id, "
+                "source_session_hash, source_message_hash, created_at, status) VALUES (?, ?, ?, ?, ?, 'pending')",
+                ("jinhsi", OLD_HOME, sha256(OLD_SESSION.encode()).hexdigest(),
+                 sha256(OLD_MEMORY.encode()).hexdigest(), STAMP),
+            )
+            conn.execute("INSERT INTO snapshots VALUES (?, ?, 0, ?, ?, 89, 'zlib', 1, ?)", (
+                "legacy", "旧快照", STAMP, STAMP, zlib.compress(json.dumps({"memory": OLD_MEMORY}).encode()),
+            ))
 
-        await db._write(insert_snapshot)
+        await db._write(insert_legacy_rows)
     finally:
         await db.close()
+
+
+async def read_sqlite_tables(db):
+    def read(conn):
+        tables = [row[0] for row in conn.execute("SELECT name FROM sqlite_schema WHERE type='table'")]
+        return {table: {tuple(row) for row in conn.execute(f'SELECT * FROM "{table}"')} for table in tables}
+
+    return await db._run(read)
 
 
 @pytest.mark.parametrize("fail_first_boot", [False, True])
@@ -131,24 +187,33 @@ async def test_legacy_world_is_rebuilt_within_one_transaction(tmp_path, fail_fir
     await build_legacy_world(first.data_dir, tmp_path / "legacy-schema")
     db_file = first.data_dir / "world.db"
     inode = db_file.stat().st_ino
-    if fail_first_boot:
-        db = WorldDatabase(first.data_dir)
-        try:
-            await db.initialize()
+    db = WorldDatabase(first.data_dir)
+    try:
+        await db.initialize()
+        # 003 新增行程表。播种前也写入一笔带旧地点的行程，覆盖这张无外键的历史表。
+        await db._write(lambda conn, _: conn.execute(
+            "INSERT INTO journeys (journey_id, actor_id, origin_id, destination_id, map_version, "
+            "route_json, total_minutes, departed_at, eta_at, status, created_at) "
+            "VALUES (?, ?, ?, ?, 'legacy', '[]', 5, ?, ?, 'in_transit', ?)",
+            ("legacy-journey", PLAYER_ID, OLD_HOME, OLD_BEACON, STAMP, "2040-01-01T08:05:00+08:00", STAMP),
+        ))
+        legacy_rows = await read_sqlite_tables(db)
+        assert not {table for table, rows in legacy_rows.items() if not rows}
+        assert legacy_rows["sqlite_sequence"] == {("proactive_logs", 1)}
+        if fail_first_boot:
             await db._write(lambda conn, _: conn.execute(
                 "CREATE TRIGGER fail_seed BEFORE INSERT ON relations BEGIN SELECT RAISE(ABORT,'fixture'); END"
             ))
-        finally:
-            await db.close()
+    finally:
+        await db.close()
+
+    if fail_first_boot:
         with pytest.raises(DatabaseStorageError):
             await first.initialize()
         db = WorldDatabase(first.data_dir)
         try:
             await db.initialize()
-            assert (await db.get_world_state()).player_location_id == OLD_BEACON
-            assert (await db.get_player_profile()).home_location_id == OLD_HOME
-            assert [snap["id"] for snap in await db.list_snapshots()] == ["legacy"]
-            assert await db.get_module_value("fixture", "legacy") is True
+            assert await read_sqlite_tables(db) == legacy_rows
             await db._write(lambda conn, _: conn.execute("DROP TRIGGER fail_seed"))
         finally:
             await db.close()
@@ -160,9 +225,25 @@ async def test_legacy_world_is_rebuilt_within_one_transaction(tmp_path, fail_fir
         state = await db.read_console_state()
         assert db_file.stat().st_ino == inode
         assert state["world_state"].tick_count == 0 and state["world_state"].player_location_id == HOME
+        assert not state["world_state"].prologue_completed
         assert state["player_profile"].home_location_id == HOME
         assert len(state["locations"]) == 321 and {OLD_HOME, OLD_BEACON}.isdisjoint(node.id for node in state["locations"])
-        assert not await db.list_snapshots() and await db.get_module_value("fixture", "legacy") is None
+
+        rebuilt_rows = await read_sqlite_tables(db)
+        reseeded_tables = {
+            "world_state", "player_profile", "regions", "locations",
+            "characters", "relations", "story_arcs", "module_kv",
+        }
+        assert rebuilt_rows.keys() == legacy_rows.keys()
+        assert rebuilt_rows["schema_migrations"] == legacy_rows["schema_migrations"]
+        assert {table for table, rows in rebuilt_rows.items() if rows} == reseeded_tables | {"schema_migrations"}
+        for table in reseeded_tables:
+            assert legacy_rows[table].isdisjoint(rebuilt_rows[table]), table
+            assert all(
+                OLD_MEMORY not in value and OLD_SESSION not in value
+                for row in rebuilt_rows[table] for value in row if isinstance(value, str)
+            ), table
+        assert await db.get_module_value("mod_chat_bridge", f"idle_watermark:jinhsi:{OLD_SESSION}") is None
         logs = first.world_logger.query_logs(level="WARNING")["items"]
         assert [row["event"] for row in logs].count("world_packs.legacy_map_reset") == 1
     finally:
