@@ -18,10 +18,11 @@ dependencies = [
 test = ["pytest", "pytest-asyncio", "pytest-xdist"]
 
 [tool.setuptools.packages.find]
-include = ["kernel", "kernel.*", "modules", "modules.*"]
+include = ["kernel", "kernel.*", "modules", "modules.*", "maps"]
 
 [tool.setuptools.package-data]
 kernel = ["migrations/*.sql"]
+maps = ["**/*.json", "**/*.jpg", "**/*.png"]
 
 # 显式指定异步夹具默认循环作用域，消除 pytest-asyncio 1.x 弃用警告。
 [tool.pytest.ini_options]

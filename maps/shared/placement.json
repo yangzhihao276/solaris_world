@@ -1,0 +1,2092 @@
+{
+  "counts": {
+    "cross_state_edges": 14,
+    "cross_unit_edges": 24,
+    "edges": 411,
+    "guide_edges": 56,
+    "hub_teleport_pairs": 1166,
+    "hub_teleport_rings": 52,
+    "nodes": 321,
+    "parts": 412,
+    "same_spot_edges": []
+  },
+  "meta": {
+    "canvas_px": [
+      15872,
+      16384
+    ],
+    "collection": {
+      "blank": 0,
+      "failed": [],
+      "requested": 1434
+    },
+    "coordinate_formula": "canvas_x = (world_x/85000+1)*512 + offset_px_x - origin_x（offset_px 单位为像素；等价：((world_x+world_offset_x)/85000+1)*512 - origin_x，world_offset=offset_px*85000/512）；canvas_y 同理",
+    "coverage_audit": {
+      "bounds": [
+        -14,
+        19,
+        -18,
+        16
+      ],
+      "counts": {
+        "404": 852,
+        "file": 338,
+        "ring0_404": 134,
+        "ring1_404": 126
+      },
+      "missing_successes": [],
+      "unknown": []
+    },
+    "finalized_at": "2026-12-06T16:22:07+09:00",
+    "generated_at": "2026-12-06 15:18:05",
+    "hub_teleport_layer": {
+      "category": "中枢信标",
+      "default_on": true,
+      "direction": "双向",
+      "hub_ids": [
+        "AWNL-ZS-01",
+        "BTMD-ZS-01",
+        "BYYSG-ZS-01",
+        "CXS-ZS-01",
+        "CXS-ZS-02",
+        "DSLHJ-ZS-01",
+        "DSLHJ-ZS-02",
+        "FCD-ZS-01",
+        "FFSP-ZS-01",
+        "FFSP-ZS-02",
+        "FGL-ZS-01",
+        "FSQY-ZS-01",
+        "GXGS-ZS-01",
+        "HAZY-ZS-01",
+        "HKSM-ZS-01",
+        "HSGD-ZS-01",
+        "JJDY-ZS-01",
+        "JLEGJ-ZS-01",
+        "JMYY-ZS-01",
+        "JZC-ZS-01",
+        "LGNC-ZS-01",
+        "LGNC-ZS-02",
+        "LRDY-ZS-01",
+        "LYNQ-ZS-01",
+        "LYNQ-ZS-02",
+        "LYZG-ZS-01",
+        "MSTL-ZS-01",
+        "MWZT-ZS-01",
+        "QQ-ZS-01",
+        "QQ-ZS-02",
+        "QQ-ZS-03",
+        "SGYSSY-ZS-01",
+        "SGYSSY-ZS-02",
+        "SGYSSY-ZS-03",
+        "SGYSSY-ZS-04",
+        "SKPY-ZS-01",
+        "SXFD-ZS-01",
+        "WGZS-ZS-01",
+        "WMW-ZS-01",
+        "XFC-ZS-01",
+        "XJXY-ZS-01",
+        "XZLC-ZS-01",
+        "YHSF-ZS-01",
+        "YLG-ZS-01",
+        "YLSH-ZS-01",
+        "YNZ-ZS-01",
+        "YNZ-ZS-02",
+        "YRSJ-ZS-01",
+        "YRSJ-ZS-02",
+        "ZDSJ-ZS-01",
+        "ZQTD-ZS-01",
+        "ZQTD-ZS-02"
+      ],
+      "minutes": 5,
+      "pair_count": 1166,
+      "ring_color": "#5ce6ff",
+      "scope": "跨分区",
+      "unit_field": "unit"
+    },
+    "name_sources": {
+      "area_l2+category（官方名称为类型名、note 为空，回退）": 209,
+      "note（官方 position 名称仅为类型名，回退）": 112
+    },
+    "names_note": "官方 position_*.json 中每个信标的 name 均只是类型名（小型信标/中枢信标），故节点 name 回退到 note，其次 area_l2+类别；name_source 字段逐点记录。",
+    "origin_global_px": [
+      -6144,
+      -7168
+    ],
+    "overlays": {
+      "count": 101,
+      "empty": [],
+      "images": 278
+    },
+    "pyramid": {
+      "bytes": {
+        "0": 111872,
+        "1": 326659,
+        "2": 964538,
+        "3": 3226725,
+        "4": 11993292
+      },
+      "counts": {
+        "0": 13,
+        "1": 43,
+        "2": 118,
+        "3": 338,
+        "4": 1104
+      },
+      "levels": 5,
+      "rule": "第 z 级 1 片 = 4096/2^z 画布像素；z4 = 1:1",
+      "slice": 256
+    },
+    "resource_version": "3196C23C984644BDA0C1D816A0C2855B",
+    "scheme_definition": {
+      "A": "保持官方原坐标",
+      "B": "整图（含楼层/反重力）平移到无遮挡空域，不缩放",
+      "panel": "906 拉海洛：独立面板，底图不入金字塔，默认可见"
+    },
+    "status": "定稿",
+    "tile_px": 512,
+    "tile_stats": {
+      "8": {
+        "added": 133,
+        "added_bytes": 1551247,
+        "blank_tiles": 140,
+        "content_bounds_xy": [
+          -11,
+          17,
+          -16,
+          12
+        ],
+        "content_tiles": 198,
+        "duplicated_in_both": 0,
+        "file_bounds_xy": [
+          -12,
+          17,
+          -16,
+          14
+        ],
+        "original": 205,
+        "original_bytes": 35133634,
+        "probe_bounds": [
+          -14,
+          19,
+          -18,
+          16
+        ],
+        "probe_ring_cells": 134,
+        "probe_ring_recorded_404": 134,
+        "probe_ring_with_file": 0,
+        "requested_404": 830,
+        "total": 338,
+        "total_bytes": 36684881
+      },
+      "900": {
+        "added": 2,
+        "added_bytes": 3874,
+        "blank_tiles": 6,
+        "content_bounds_xy": [
+          -1,
+          1,
+          -1,
+          1
+        ],
+        "content_tiles": 7,
+        "duplicated_in_both": 0,
+        "file_bounds_xy": [
+          -2,
+          2,
+          -2,
+          2
+        ],
+        "original": 11,
+        "original_bytes": 983339,
+        "probe_bounds": [
+          -3,
+          3,
+          -3,
+          3
+        ],
+        "probe_ring_cells": 24,
+        "probe_ring_recorded_404": 21,
+        "probe_ring_with_file": 0,
+        "requested_404": 28,
+        "total": 13,
+        "total_bytes": 987213
+      },
+      "902": {
+        "added": 0,
+        "added_bytes": 0,
+        "blank_tiles": 1,
+        "content_bounds_xy": [
+          2,
+          4,
+          -1,
+          1
+        ],
+        "content_tiles": 8,
+        "duplicated_in_both": 0,
+        "file_bounds_xy": [
+          2,
+          4,
+          -1,
+          1
+        ],
+        "original": 9,
+        "original_bytes": 1015409,
+        "probe_bounds": [
+          1,
+          5,
+          -2,
+          2
+        ],
+        "probe_ring_cells": 16,
+        "probe_ring_recorded_404": 4,
+        "probe_ring_with_file": 0,
+        "requested_404": 4,
+        "total": 9,
+        "total_bytes": 1015409
+      },
+      "903": {
+        "added": 20,
+        "added_bytes": 38740,
+        "blank_tiles": 20,
+        "content_bounds_xy": [
+          -1,
+          2,
+          -1,
+          2
+        ],
+        "content_tiles": 16,
+        "duplicated_in_both": 0,
+        "file_bounds_xy": [
+          -2,
+          3,
+          -2,
+          3
+        ],
+        "original": 16,
+        "original_bytes": 2639934,
+        "probe_bounds": [
+          -3,
+          4,
+          -3,
+          4
+        ],
+        "probe_ring_cells": 28,
+        "probe_ring_recorded_404": 28,
+        "probe_ring_with_file": 0,
+        "requested_404": 28,
+        "total": 36,
+        "total_bytes": 2678674
+      },
+      "905": {
+        "added": 57,
+        "added_bytes": 3463272,
+        "blank_tiles": 24,
+        "content_bounds_xy": [
+          -6,
+          6,
+          -5,
+          2
+        ],
+        "content_tiles": 80,
+        "duplicated_in_both": 0,
+        "file_bounds_xy": [
+          -6,
+          6,
+          -5,
+          2
+        ],
+        "original": 47,
+        "original_bytes": 7117904,
+        "probe_bounds": [
+          -7,
+          7,
+          -6,
+          3
+        ],
+        "probe_ring_cells": 46,
+        "probe_ring_recorded_404": 42,
+        "probe_ring_with_file": 0,
+        "requested_404": 42,
+        "total": 104,
+        "total_bytes": 10581176
+      },
+      "906": {
+        "added": 40,
+        "added_bytes": 1358501,
+        "blank_tiles": 24,
+        "content_bounds_xy": [
+          -6,
+          4,
+          4,
+          13
+        ],
+        "content_tiles": 86,
+        "duplicated_in_both": 0,
+        "file_bounds_xy": [
+          -6,
+          4,
+          4,
+          13
+        ],
+        "original": 70,
+        "original_bytes": 16531259,
+        "probe_bounds": [
+          -7,
+          5,
+          3,
+          14
+        ],
+        "probe_ring_cells": 46,
+        "probe_ring_recorded_404": 43,
+        "probe_ring_with_file": 0,
+        "requested_404": 43,
+        "total": 110,
+        "total_bytes": 17889760
+      },
+      "909": {
+        "added": 1,
+        "added_bytes": 1937,
+        "blank_tiles": 6,
+        "content_bounds_xy": [
+          -1,
+          3,
+          -2,
+          2
+        ],
+        "content_tiles": 19,
+        "duplicated_in_both": 0,
+        "file_bounds_xy": [
+          -1,
+          3,
+          -2,
+          2
+        ],
+        "original": 24,
+        "original_bytes": 3560038,
+        "probe_bounds": [
+          -2,
+          4,
+          -3,
+          3
+        ],
+        "probe_ring_cells": 24,
+        "probe_ring_recorded_404": 18,
+        "probe_ring_with_file": 0,
+        "requested_404": 18,
+        "total": 25,
+        "total_bytes": 3561975
+      },
+      "910": {
+        "added": 0,
+        "added_bytes": 0,
+        "blank_tiles": 0,
+        "content_bounds_xy": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "content_tiles": 4,
+        "duplicated_in_both": 0,
+        "file_bounds_xy": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "original": 4,
+        "original_bytes": 868962,
+        "probe_bounds": [
+          -1,
+          2,
+          -1,
+          2
+        ],
+        "probe_ring_cells": 12,
+        "probe_ring_recorded_404": 0,
+        "probe_ring_with_file": 0,
+        "requested_404": 0,
+        "total": 4,
+        "total_bytes": 868962
+      },
+      "912": {
+        "added": 8,
+        "added_bytes": 15496,
+        "blank_tiles": 10,
+        "content_bounds_xy": [
+          -1,
+          2,
+          -1,
+          2
+        ],
+        "content_tiles": 14,
+        "duplicated_in_both": 0,
+        "file_bounds_xy": [
+          -5,
+          2,
+          -3,
+          2
+        ],
+        "original": 16,
+        "original_bytes": 2384358,
+        "probe_bounds": [
+          -6,
+          3,
+          -4,
+          3
+        ],
+        "probe_ring_cells": 32,
+        "probe_ring_recorded_404": 32,
+        "probe_ring_with_file": 0,
+        "requested_404": 56,
+        "total": 24,
+        "total_bytes": 2399854
+      }
+    },
+    "world_per_tile": 85000
+  },
+  "scenes": [
+    {
+      "canvas_box_px": [
+        782,
+        1481,
+        15164,
+        15719
+      ],
+      "collision": {
+        "landed_content_tile_collisions": null,
+        "model": "内容瓦片格集合互斥，包含各自楼层",
+        "raw_surface_pixels_by_world_type": null
+      },
+      "entry_beacons": [],
+      "entry_guides": [],
+      "name": "大世界",
+      "nearest_node_to_box": {
+        "area_l2": "北落野",
+        "country": "瑝珑",
+        "distance_tiles": 0.0,
+        "id": "BLY-XX-02"
+      },
+      "nearest_world_area": {
+        "area_l2": "乘霄山",
+        "bearing_from_area": "北",
+        "bearing_from_world_center": "西北",
+        "country": "瑝珑",
+        "distance_tiles_from_area": 1.0,
+        "nearest_nodes": [
+          "CXS-XX-07",
+          "CXS-ZS-01",
+          "CXS-XX-01",
+          "CXS-ZS-02",
+          "CXS-XX-10"
+        ],
+        "region": "乘霄山"
+      },
+      "offset_px": [
+        0,
+        0
+      ],
+      "offset_tiles": [
+        0,
+        0
+      ],
+      "offset_world": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "original_bbox_with_layers_world": {
+        "x_max": 1412460.94,
+        "x_min": -975175.78,
+        "y_max": 1419599.61,
+        "y_min": -944130.86
+      },
+      "original_bbox_world": {
+        "x_max": 1412460.94,
+        "x_min": -975175.78,
+        "y_max": 1419599.61,
+        "y_min": -944130.86
+      },
+      "overlap_original_position": null,
+      "overlap_placed_position": null,
+      "placed_bbox_world": {
+        "x_max": 1412460.94,
+        "x_min": -975175.78,
+        "y_max": 1419599.61,
+        "y_min": -944130.86
+      },
+      "reason": "大世界地表（A）：四个地区共用官方地表瓦片坐标，保持原坐标不动。",
+      "scale": 1,
+      "scheme": "A",
+      "state_id": 8,
+      "surface_canvas_box_px": [
+        782,
+        1481,
+        15164,
+        15719
+      ]
+    },
+    {
+      "canvas_box_px": [
+        4543,
+        5292,
+        5632,
+        6656
+      ],
+      "collision": {
+        "landed_content_tile_collisions": 0,
+        "model": "内容瓦片格集合互斥，包含各自楼层",
+        "raw_surface_pixels_by_world_type": {
+          "世界海面": 406888,
+          "世界空白": 0,
+          "世界陆地": 507727
+        }
+      },
+      "entry_beacons": [
+        {
+          "area": "黑海岸群岛",
+          "candidate_sources": [],
+          "description": "从群岛总部一带循任务返回中央水域，星门开启后下潜进入泰缇斯之底。剧情下一段在金枝地开始。",
+          "direction": "单向",
+          "edge_id": "HHA-E-018",
+          "from_placed_world": [
+            307600.0,
+            125300.0
+          ],
+          "from_world": [
+            307600.0,
+            125300.0
+          ],
+          "label": "",
+          "local": "TTSZD-XX-07",
+          "other": "HHAQD-XX-03",
+          "other_state": 8,
+          "primary": true,
+          "to_placed_world": [
+            -259000.0,
+            -148700.0
+          ],
+          "to_world": [
+            -4000.0,
+            106300.0
+          ]
+        },
+        {
+          "area": "时隙废都",
+          "candidate_sources": [],
+          "description": "从谬误收容所地表信标走到分层入口，按主线乘电梯到下层，调查空间裂隙，随剧情进入穗波市，再到时隙废都中央街区中枢。",
+          "direction": "单向",
+          "edge_id": "HHA-E-019",
+          "from_placed_world": [
+            -424400.0,
+            258800.0
+          ],
+          "from_world": [
+            600.0,
+            3800.0
+          ],
+          "label": "",
+          "local": "TTSZD-XX-04",
+          "other": "SXFD-ZS-01",
+          "other_state": 910,
+          "primary": false,
+          "to_placed_world": [
+            -266300.0,
+            -184800.0
+          ],
+          "to_world": [
+            -11300.0,
+            70200.0
+          ]
+        }
+      ],
+      "entry_guides": [
+        {
+          "edge_id": "HHA-E-018",
+          "length_tiles": 7.4,
+          "length_world": 629373.9,
+          "local": "TTSZD-XX-07",
+          "other": "HHAQD-XX-03",
+          "primary": true
+        },
+        {
+          "edge_id": "HHA-E-019",
+          "length_tiles": 5.5,
+          "length_world": 470931.6,
+          "local": "TTSZD-XX-04",
+          "other": "SXFD-ZS-01",
+          "primary": false
+        }
+      ],
+      "name": "泰缇斯之底",
+      "nearest_node_to_box": {
+        "area_l2": "荒石高地",
+        "country": "瑝珑",
+        "distance_tiles": 1.4,
+        "id": "HSGD-XX-06"
+      },
+      "nearest_world_area": {
+        "area_l2": "荒石高地",
+        "bearing_from_area": "西北",
+        "bearing_from_world_center": "西北",
+        "country": "瑝珑",
+        "distance_tiles_from_area": 3.4,
+        "nearest_nodes": [
+          "HSGD-XX-06",
+          "HSGD-XX-07",
+          "HSGD-XX-01",
+          "YLG-ZS-01",
+          "HSGD-XX-02"
+        ],
+        "region": "荒石高地"
+      },
+      "offset_px": [
+        -1536,
+        -1536
+      ],
+      "offset_tiles": [
+        -3,
+        -3
+      ],
+      "offset_world": {
+        "x": -255000.0,
+        "y": -255000.0
+      },
+      "original_bbox_with_layers_world": {
+        "x_max": 85000.0,
+        "x_min": -95791.02,
+        "y_max": 170000.0,
+        "y_min": -56445.31
+      },
+      "original_bbox_world": {
+        "x_max": 73710.94,
+        "x_min": -95791.02,
+        "y_max": 146425.78,
+        "y_min": -56445.31
+      },
+      "original_position_world_neighbor": {
+        "area_l2": "今州城",
+        "bbox_to_surface_distance_tiles": 0.0,
+        "country": "瑝珑",
+        "nearest_node": "JZC-XX-04",
+        "nearest_surface_point_world": [
+          -42500.0,
+          127500.0
+        ],
+        "node_distance_tiles": 0.0,
+        "note": "几何近邻：原坐标外接框与大世界地表内容瓦片的最近点及其最近信标，仅描述位置关系，不代表同区。",
+        "overlaps_world_surface": true,
+        "region": "今州城"
+      },
+      "overlap_original_position": {
+        "世界海面": 406888,
+        "世界空白": 0,
+        "世界陆地": 507727
+      },
+      "overlap_placed_position": {
+        "世界海面": 0,
+        "世界空白": 914615,
+        "世界陆地": 0
+      },
+      "placed_bbox_world": {
+        "x_max": -181289.06,
+        "x_min": -350791.02,
+        "y_max": -108574.22,
+        "y_min": -311445.31
+      },
+      "reason": "泰缇斯之底（B）：独立地形，整图（含金枝地楼层）按原比例平移到大世界外侧空域；经星门接入，入口以跨图引线表示。实测：距落位框最近的大世界信标为 HSGD-XX-06（瑝珑·荒石高地），相距 1.4 格；主入口引线 HHA-E-018（HHAQD-XX-03→TTSZD-XX-07）长 629374 世界单位（约 7.4 格）。",
+      "scale": 1,
+      "scheme": "B",
+      "state_id": 900,
+      "surface_canvas_box_px": [
+        4543,
+        5292,
+        5564,
+        6514
+      ]
+    },
+    {
+      "canvas_box_px": [
+        13714,
+        9813,
+        14563,
+        10841
+      ],
+      "collision": {
+        "checked_box_tiles": 9,
+        "landed_content_tile_collisions": 0,
+        "model": "902 完整落位框覆盖的格与其他场景的有内容格互斥，含楼层、反重力及拉海洛完整面板",
+        "per_scene": {
+          "8": 0,
+          "900": 0,
+          "903": 0,
+          "905": 0,
+          "906": 0,
+          "909": 0,
+          "910": 0,
+          "912": 0
+        },
+        "raw_surface_pixels_by_world_type": {
+          "世界海面": 32248,
+          "世界空白": 708973,
+          "世界陆地": 1876
+        }
+      },
+      "entry_beacons": [
+        {
+          "area": "埃弗拉德金库",
+          "candidate_sources": [],
+          "description": "由地表金库信标接金库后门，坐电梯下到大厅，沿任务指引到声骸站台，再接站台外围小型信标。",
+          "direction": "待核",
+          "edge_id": "CE-027",
+          "from_placed_world": [
+            904900.0,
+            661600.0
+          ],
+          "from_world": [
+            904900.0,
+            661600.0
+          ],
+          "label": "",
+          "local": "XCJK-XX-01",
+          "other": "AFLDJK-XX-02",
+          "other_state": 8,
+          "primary": true,
+          "to_placed_world": [
+            1203364.0,
+            577872.0
+          ],
+          "to_world": [
+            183364.0,
+            67872.0
+          ]
+        }
+      ],
+      "entry_guides": [
+        {
+          "edge_id": "CE-027",
+          "length_tiles": 3.6,
+          "length_world": 309985.7,
+          "local": "XCJK-XX-01",
+          "other": "AFLDJK-XX-02",
+          "primary": true
+        }
+      ],
+      "name": "下层金库",
+      "nearest_node_to_box": {
+        "area_l2": "槲生半岛",
+        "country": "黎那汐塔",
+        "distance_tiles": 2.8,
+        "id": "HSBD-XX-03"
+      },
+      "nearest_world_area": {
+        "area_l2": "槲生半岛",
+        "bearing_from_area": "东",
+        "bearing_from_world_center": "东",
+        "country": "黎那汐塔",
+        "distance_tiles_from_area": 3.8,
+        "nearest_nodes": [
+          "HSBD-XX-03",
+          "HSBD-XX-02",
+          "HSBD-XX-01",
+          "BAHY-XX-02",
+          "YRSJ-ZS-02"
+        ],
+        "region": "槲生半岛"
+      },
+      "offset_px": [
+        6144,
+        3072
+      ],
+      "offset_tiles": [
+        12,
+        6
+      ],
+      "offset_world": {
+        "x": 1020000.0,
+        "y": 510000.0
+      },
+      "original_bbox_with_layers_world": {
+        "x_max": 292685.55,
+        "x_min": 151738.28,
+        "y_max": 99775.39,
+        "y_min": -70888.67
+      },
+      "original_bbox_world": {
+        "x_max": 292685.55,
+        "x_min": 151738.28,
+        "y_max": 99775.39,
+        "y_min": -70888.67
+      },
+      "original_position_world_neighbor": {
+        "area_l2": "黑海岸群岛",
+        "bbox_to_surface_distance_tiles": 0.0,
+        "country": "黑海岸",
+        "nearest_node": "HHAQD-XX-01",
+        "nearest_surface_point_world": [
+          212500.0,
+          42500.0
+        ],
+        "node_distance_tiles": 1.1,
+        "note": "几何近邻：原坐标外接框与大世界地表内容瓦片的最近点及其最近信标，仅描述位置关系，不代表同区。",
+        "overlaps_world_surface": true,
+        "region": "黑海岸群岛"
+      },
+      "overlap_original_position": {
+        "世界海面": 32248,
+        "世界空白": 708973,
+        "世界陆地": 1876
+      },
+      "overlap_placed_position": {
+        "世界海面": 0,
+        "世界空白": 743097,
+        "世界陆地": 0
+      },
+      "placed_bbox_world": {
+        "x_max": 1312685.55,
+        "x_min": 1171738.28,
+        "y_max": 609775.39,
+        "y_min": 439111.33
+      },
+      "reason": "下层金库（B）按原比例平移到埃弗拉德金库东侧空海域。引线连接地表信标与下层入口，所选方向缩短了在陆地上的线段。实测：距落位框最近的大世界信标为 HSBD-XX-03（黎那汐塔·槲生半岛），相距 2.8 格；主入口引线 CE-027（AFLDJK-XX-02→XCJK-XX-01）长 309986 世界单位（约 3.6 格）。",
+      "scale": 1,
+      "scheme": "B",
+      "state_id": 902,
+      "surface_canvas_box_px": [
+        13714,
+        9813,
+        14563,
+        10841
+      ],
+      "vault_guide": {
+        "edge_id": "CE-027",
+        "endpoints_canvas_px": [
+          [
+            12106.7,
+            11153.2
+          ],
+          [
+            13904.5,
+            10648.8
+          ]
+        ],
+        "entry_to_bbox_world": 271824.32,
+        "estimated_land_length_px": 216.9,
+        "from_id": "AFLDJK-XX-02",
+        "land_samples": 217,
+        "length_world": 309985.7,
+        "to_id": "XCJK-XX-01",
+        "total_samples": 1868
+      }
+    },
+    {
+      "canvas_box_px": [
+        10341,
+        13470,
+        12176,
+        15312
+      ],
+      "collision": {
+        "landed_content_tile_collisions": 0,
+        "model": "内容瓦片格集合互斥，包含各自楼层",
+        "raw_surface_pixels_by_world_type": {
+          "世界海面": 906574,
+          "世界空白": 760104,
+          "世界陆地": 994654
+        }
+      },
+      "entry_beacons": [
+        {
+          "area": "贝奥海域",
+          "candidate_sources": [
+            "黎那汐塔-拉古那外海",
+            "黎那汐塔-阿维纽林"
+          ],
+          "description": "从贝奥海域信标接阿维纽林地下旧址，按主线过桥，以「提尔芬」开启入口，再乘翼鳐越过崖壁、穿过边界进入阿维纽林反重力区。暂用西侧反重力小型信标接驳。",
+          "direction": "待核",
+          "edge_id": "X-1350542884685144064-1350575116023947264-01",
+          "from_placed_world": [
+            979700.0,
+            804200.0
+          ],
+          "from_world": [
+            979700.0,
+            804200.0
+          ],
+          "label": "",
+          "local": "AWNL-XX-01",
+          "other": "BAHY-XX-05",
+          "other_state": 8,
+          "primary": true,
+          "to_placed_world": [
+            694100.0,
+            1201900.0
+          ],
+          "to_world": [
+            -70900.0,
+            11900.0
+          ]
+        },
+        {
+          "area": "七丘",
+          "candidate_sources": [],
+          "description": "第二章第五幕《荣耀暗面》从阿维纽林乘翼鳐，进入七丘后出洞。",
+          "direction": "待核",
+          "edge_id": "X-S2-03",
+          "from_placed_world": [
+            1130300.0,
+            1050400.0
+          ],
+          "from_world": [
+            1130300.0,
+            1050400.0
+          ],
+          "label": "",
+          "local": "AWNL-XX-01",
+          "other": "QQ-XX-03",
+          "other_state": 8,
+          "primary": false,
+          "to_placed_world": [
+            694100.0,
+            1201900.0
+          ],
+          "to_world": [
+            -70900.0,
+            11900.0
+          ]
+        }
+      ],
+      "entry_guides": [
+        {
+          "edge_id": "X-1350542884685144064-1350575116023947264-01",
+          "length_tiles": 5.8,
+          "length_world": 489625.0,
+          "local": "AWNL-XX-01",
+          "other": "BAHY-XX-05",
+          "primary": true
+        },
+        {
+          "edge_id": "X-S2-03",
+          "length_tiles": 5.4,
+          "length_world": 461760.4,
+          "local": "AWNL-XX-01",
+          "other": "QQ-XX-03",
+          "primary": false
+        }
+      ],
+      "name": "阿维纽林",
+      "nearest_node_to_box": {
+        "area_l2": "贝奥海域",
+        "country": "黎那汐塔",
+        "distance_tiles": 2.0,
+        "id": "BAHY-XX-08"
+      },
+      "nearest_world_area": {
+        "area_l2": "七丘",
+        "bearing_from_area": "西",
+        "bearing_from_world_center": "东南",
+        "country": "黎那汐塔",
+        "distance_tiles_from_area": 5.1,
+        "nearest_nodes": [
+          "QQ-XX-02",
+          "QQ-XX-01",
+          "QQ-ZS-01",
+          "QQ-XX-04",
+          "BAHY-XX-08"
+        ],
+        "region": "七丘"
+      },
+      "offset_px": [
+        4608,
+        7168
+      ],
+      "offset_tiles": [
+        9,
+        14
+      ],
+      "offset_world": {
+        "x": 765000.0,
+        "y": 1190000.0
+      },
+      "original_bbox_with_layers_world": {
+        "x_max": 151406.25,
+        "x_min": -153232.42,
+        "y_max": 162031.25,
+        "y_min": -143769.53
+      },
+      "original_bbox_world": {
+        "x_max": 151406.25,
+        "x_min": -153232.42,
+        "y_max": 162031.25,
+        "y_min": -143769.53
+      },
+      "original_position_world_neighbor": {
+        "area_l2": "中曲台地",
+        "bbox_to_surface_distance_tiles": 0.0,
+        "country": "瑝珑",
+        "nearest_node": "ZQTD-XX-04",
+        "nearest_surface_point_world": [
+          -42500.0,
+          42500.0
+        ],
+        "node_distance_tiles": 0.1,
+        "note": "几何近邻：原坐标外接框与大世界地表内容瓦片的最近点及其最近信标，仅描述位置关系，不代表同区。",
+        "overlaps_world_surface": true,
+        "region": "中曲台地"
+      },
+      "overlap_original_position": {
+        "世界海面": 906574,
+        "世界空白": 760104,
+        "世界陆地": 994654
+      },
+      "overlap_placed_position": {
+        "世界海面": 0,
+        "世界空白": 2661332,
+        "世界陆地": 0
+      },
+      "placed_bbox_world": {
+        "x_max": 916406.25,
+        "x_min": 611767.58,
+        "y_max": 1352031.25,
+        "y_min": 1046230.47
+      },
+      "reason": "阿维纽林（B）：常重力图与反重力图共用同一平移，入口以跨图引线表示。实测：距落位框最近的大世界信标为 BAHY-XX-08（黎那汐塔·贝奥海域），相距 2.0 格；主入口引线 X-1350542884685144064-1350575116023947264-01（BAHY-XX-05→AWNL-XX-01）长 489625 世界单位（约 5.8 格）。",
+      "scale": 1,
+      "scheme": "B",
+      "state_id": 903,
+      "surface_canvas_box_px": [
+        10341,
+        13470,
+        12176,
+        15312
+      ]
+    },
+    {
+      "canvas_box_px": [
+        3116,
+        11887,
+        9454,
+        15634
+      ],
+      "collision": {
+        "landed_content_tile_collisions": 0,
+        "model": "内容瓦片格集合互斥，包含各自楼层",
+        "raw_surface_pixels_by_world_type": {
+          "世界海面": 3024856,
+          "世界空白": 10055357,
+          "世界陆地": 1642721
+        }
+      },
+      "entry_beacons": [
+        {
+          "area": "狄萨莱海脊",
+          "candidate_sources": [],
+          "description": "以海脊西侧双子峪为大世界路径锚点。进入剧情并激活千殁沉岛西侧信标后，从地图切到隐海试验场传送至该点。",
+          "direction": "待核",
+          "edge_id": "LH-020",
+          "from_placed_world": [
+            832900.0,
+            687600.0
+          ],
+          "from_world": [
+            832900.0,
+            687600.0
+          ],
+          "label": "",
+          "local": "YHSYC-XX-06",
+          "other": "DSLHJ-XX-02",
+          "other_state": 8,
+          "primary": true,
+          "to_placed_world": [
+            325500.0,
+            940100.0
+          ],
+          "to_world": [
+            325500.0,
+            5100.0
+          ]
+        },
+        {
+          "area": "拉古那城",
+          "candidate_sources": [
+            "黎那汐塔-拉古那外海"
+          ],
+          "description": "从拉古那水星天教堂附近循《暗海勘查》指引，在教堂外与路德会合并确认出发，剧情转场至千殁沉岛。",
+          "direction": "待核",
+          "edge_id": "X-1319702135054946304-1395359646930911232-01",
+          "from_placed_world": [
+            740400.0,
+            583800.0
+          ],
+          "from_world": [
+            740400.0,
+            583800.0
+          ],
+          "label": "",
+          "local": "YHSYC-XX-06",
+          "other": "LGNC-ZS-02",
+          "other_state": 8,
+          "primary": false,
+          "to_placed_world": [
+            325500.0,
+            940100.0
+          ],
+          "to_world": [
+            325500.0,
+            5100.0
+          ]
+        },
+        {
+          "area": "七丘",
+          "candidate_sources": [
+            "黎那汐塔-拉古那外海"
+          ],
+          "description": "在七丘按《捕梦于神秘园中》任务指引由酒馆前往码头，乘贡多拉驶向剧情给定海域，触发剧情转场进入隐海试验场。",
+          "direction": "待核",
+          "edge_id": "X-1380612469544370176-1395359646930911232-01",
+          "from_placed_world": [
+            1130300.0,
+            1050400.0
+          ],
+          "from_world": [
+            1130300.0,
+            1050400.0
+          ],
+          "label": "",
+          "local": "YHSYC-XX-06",
+          "other": "QQ-XX-03",
+          "other_state": 8,
+          "primary": false,
+          "to_placed_world": [
+            325500.0,
+            940100.0
+          ],
+          "to_world": [
+            325500.0,
+            5100.0
+          ]
+        }
+      ],
+      "entry_guides": [
+        {
+          "edge_id": "LH-020",
+          "length_tiles": 6.7,
+          "length_world": 566754.8,
+          "local": "YHSYC-XX-06",
+          "other": "DSLHJ-XX-02",
+          "primary": true
+        },
+        {
+          "edge_id": "X-1319702135054946304-1395359646930911232-01",
+          "length_tiles": 6.4,
+          "length_world": 546892.8,
+          "local": "YHSYC-XX-06",
+          "other": "LGNC-ZS-02",
+          "primary": false
+        },
+        {
+          "edge_id": "X-1380612469544370176-1395359646930911232-01",
+          "length_tiles": 9.6,
+          "length_world": 812323.3,
+          "local": "YHSYC-XX-06",
+          "other": "QQ-XX-03",
+          "primary": false
+        }
+      ],
+      "name": "隐海试验场",
+      "nearest_node_to_box": {
+        "area_l2": "拉古那城",
+        "country": "黎那汐塔",
+        "distance_tiles": 3.6,
+        "id": "LGNC-XX-01"
+      },
+      "nearest_world_area": {
+        "area_l2": "怨鸟泽",
+        "bearing_from_area": "南",
+        "bearing_from_world_center": "西南",
+        "country": "瑝珑",
+        "distance_tiles_from_area": 9.6,
+        "nearest_nodes": [
+          "YNZ-XX-09",
+          "WGZS-XX-06",
+          "WGZS-XX-09",
+          "YNZ-XX-10",
+          "YNZ-XX-07"
+        ],
+        "region": "怨鸟泽"
+      },
+      "offset_px": [
+        0,
+        5632
+      ],
+      "offset_tiles": [
+        0,
+        11
+      ],
+      "offset_world": {
+        "x": 0.0,
+        "y": 935000.0
+      },
+      "original_bbox_with_layers_world": {
+        "x_max": 464511.72,
+        "x_min": -587695.31,
+        "y_max": 470488.28,
+        "y_min": -151572.27
+      },
+      "original_bbox_world": {
+        "x_max": 464511.72,
+        "x_min": -587695.31,
+        "y_max": 470488.28,
+        "y_min": -151572.27
+      },
+      "original_position_world_neighbor": {
+        "area_l2": "中曲台地",
+        "bbox_to_surface_distance_tiles": 0.0,
+        "country": "瑝珑",
+        "nearest_node": "ZQTD-XX-09",
+        "nearest_surface_point_world": [
+          -127500.0,
+          127500.0
+        ],
+        "node_distance_tiles": 0.1,
+        "note": "几何近邻：原坐标外接框与大世界地表内容瓦片的最近点及其最近信标，仅描述位置关系，不代表同区。",
+        "overlaps_world_surface": true,
+        "region": "中曲台地"
+      },
+      "overlap_original_position": {
+        "世界海面": 3024856,
+        "世界空白": 10055357,
+        "世界陆地": 1642721
+      },
+      "overlap_placed_position": {
+        "世界海面": 0,
+        "世界空白": 14722934,
+        "世界陆地": 0
+      },
+      "placed_bbox_world": {
+        "x_max": 464511.72,
+        "x_min": -587695.31,
+        "y_max": 1405488.28,
+        "y_min": 783427.73
+      },
+      "reason": "隐海试验场（B）：整图平移到空域，三处接驳以引线表示。实测：距落位框最近的大世界信标为 LGNC-XX-01（黎那汐塔·拉古那城），相距 3.6 格；主入口引线 LH-020（DSLHJ-XX-02→YHSYC-XX-06）长 566755 世界单位（约 6.7 格）。",
+      "scale": 1,
+      "scheme": "B",
+      "state_id": 905,
+      "surface_canvas_box_px": [
+        3116,
+        11887,
+        9454,
+        15634
+      ]
+    },
+    {
+      "canvas_box_px": [
+        8961,
+        1142,
+        13934,
+        6098
+      ],
+      "collision": {
+        "landed_content_tile_collisions": 0,
+        "model": "内容瓦片格集合互斥，包含各自楼层",
+        "raw_surface_pixels_by_world_type": {
+          "世界海面": 3270696,
+          "世界空白": 10582940,
+          "世界陆地": 3104611
+        }
+      },
+      "entry_beacons": [
+        {
+          "area": "冰原运输港",
+          "candidate_sources": [
+            "罗伊冰原-冰原地表",
+            "罗伊冰原-拉海洛"
+          ],
+          "description": "从联运椎骨中央终端乘第三章第三幕剧情列车到冰原地表，从运输港极地科考站附近接入本表。",
+          "direction": "单向",
+          "edge_id": "X-1451198716768890880-1466136160783990784-01",
+          "from_placed_world": [
+            -106400.0,
+            -552200.0
+          ],
+          "from_world": [
+            -106400.0,
+            -552200.0
+          ],
+          "label": "联运椎骨列车",
+          "local": "LYZG-ZS-01",
+          "other": "BYYSG-ZS-01",
+          "other_state": 8,
+          "primary": true,
+          "to_placed_world": [
+            828800.0,
+            -789300.0
+          ],
+          "to_world": [
+            -106200.0,
+            -874300.0
+          ]
+        },
+        {
+          "area": "落日堤屿",
+          "candidate_sources": [
+            "罗伊冰原-黯原"
+          ],
+          "description": "从联运椎骨中枢接研究所大厅，在主线指引下穿过临时传送门进入黯原；以落日堤屿竖井旁中枢接入本表。",
+          "direction": "单向",
+          "edge_id": "X-1451198716768890880-1496808787637411840-01",
+          "from_placed_world": [
+            -506100.0,
+            -536900.0
+          ],
+          "from_world": [
+            173900.0,
+            58100.0
+          ],
+          "label": "",
+          "local": "LYZG-ZS-01",
+          "other": "LRDY-ZS-01",
+          "other_state": 909,
+          "primary": false,
+          "to_placed_world": [
+            828800.0,
+            -789300.0
+          ],
+          "to_world": [
+            -106200.0,
+            -874300.0
+          ]
+        },
+        {
+          "area": "落日堤屿",
+          "candidate_sources": [
+            "罗伊冰原-黯原"
+          ],
+          "description": "由浮光林青实原中枢接入主线后段的林中隐蔽入口，进入黯原；落日堤屿竖井旁中枢为候选接入点。",
+          "direction": "待核",
+          "edge_id": "X-1452435373664972800-1496808787637411840-01",
+          "from_placed_world": [
+            -506100.0,
+            -536900.0
+          ],
+          "from_world": [
+            173900.0,
+            58100.0
+          ],
+          "label": "",
+          "local": "FGL-ZS-01",
+          "other": "LRDY-ZS-01",
+          "other_state": 909,
+          "primary": false,
+          "to_placed_world": [
+            565400.0,
+            -563200.0
+          ],
+          "to_world": [
+            -369600.0,
+            -648200.0
+          ]
+        },
+        {
+          "area": "时隙废都",
+          "candidate_sources": [],
+          "description": "从黑海岸裂隙进入穗波市，再跟随守岸人经空间隧道到拉海洛，随后随琳奈抵达星炬学院。",
+          "direction": "待核",
+          "edge_id": "X-S2-04",
+          "from_placed_world": [
+            -424400.0,
+            258800.0
+          ],
+          "from_world": [
+            600.0,
+            3800.0
+          ],
+          "label": "",
+          "local": "XJXY-XX-07",
+          "other": "SXFD-ZS-01",
+          "other_state": 910,
+          "primary": false,
+          "to_placed_world": [
+            898896.0,
+            -501337.0
+          ],
+          "to_world": [
+            -36104.0,
+            -586337.0
+          ]
+        }
+      ],
+      "entry_guides": [
+        {
+          "edge_id": "X-1451198716768890880-1466136160783990784-01",
+          "length_tiles": 11.4,
+          "length_world": 964787.8,
+          "local": "LYZG-ZS-01",
+          "other": "BYYSG-ZS-01",
+          "primary": true
+        },
+        {
+          "edge_id": "X-1451198716768890880-1496808787637411840-01",
+          "length_tiles": 16.0,
+          "length_world": 1358552.1,
+          "local": "LYZG-ZS-01",
+          "other": "LRDY-ZS-01",
+          "primary": false
+        },
+        {
+          "edge_id": "X-1452435373664972800-1496808787637411840-01",
+          "length_tiles": 12.6,
+          "length_world": 1071822.7,
+          "local": "FGL-ZS-01",
+          "other": "LRDY-ZS-01",
+          "primary": false
+        },
+        {
+          "edge_id": "X-S2-04",
+          "length_tiles": 18.0,
+          "length_world": 1526080.1,
+          "local": "XJXY-XX-07",
+          "other": "SXFD-ZS-01",
+          "primary": false
+        }
+      ],
+      "name": "拉海洛",
+      "nearest_node_to_box": {
+        "area_l2": "黑海岸群岛",
+        "country": "黑海岸",
+        "distance_tiles": 3.0,
+        "id": "HHAQD-XX-05"
+      },
+      "nearest_world_area": {
+        "area_l2": "元林遗址",
+        "bearing_from_area": "东",
+        "bearing_from_world_center": "东北",
+        "country": "罗伊冰原",
+        "distance_tiles_from_area": 9.1,
+        "nearest_nodes": [
+          "YLYZ-XX-01",
+          "JLEGJ-XX-03",
+          "JLEGJ-XX-04",
+          "HHAQD-XX-05",
+          "BYYSG-XX-02"
+        ],
+        "region": "元林遗址"
+      },
+      "offset_px": [
+        5632,
+        512
+      ],
+      "offset_tiles": [
+        11,
+        1
+      ],
+      "offset_world": {
+        "x": 935000.0,
+        "y": 85000.0
+      },
+      "original_bbox_with_layers_world": {
+        "x_max": 273261.72,
+        "x_min": -552333.98,
+        "y_max": -262636.72,
+        "y_min": -1085410.16
+      },
+      "original_bbox_world": {
+        "x_max": 273261.72,
+        "x_min": -552333.98,
+        "y_max": -262636.72,
+        "y_min": -1085410.16
+      },
+      "original_position_world_neighbor": {
+        "area_l2": "冰原运输港",
+        "bbox_to_surface_distance_tiles": 0.0,
+        "country": "罗伊冰原",
+        "nearest_node": "BYYSG-ZS-01",
+        "nearest_surface_point_world": [
+          -127500.0,
+          -382500.0
+        ],
+        "node_distance_tiles": 2.0,
+        "note": "几何近邻：原坐标外接框与大世界地表内容瓦片的最近点及其最近信标，仅描述位置关系，不代表同区。",
+        "overlaps_world_surface": true,
+        "region": "冰原运输港"
+      },
+      "overlap_original_position": {
+        "世界海面": 3270696,
+        "世界空白": 10582940,
+        "世界陆地": 3104611
+      },
+      "overlap_placed_position": {
+        "世界海面": 0,
+        "世界空白": 16958247,
+        "世界陆地": 0
+      },
+      "panel_canvas_box_px": [
+        8896,
+        952,
+        13999,
+        6183
+      ],
+      "placed_bbox_world": {
+        "x_max": 1208261.72,
+        "x_min": 382666.02,
+        "y_max": -177636.72,
+        "y_min": -1000410.16
+      },
+      "reason": "拉海洛（独立面板）：地表图在等比例边框面板内展示；与冰原运输港之间的列车接驳以引线表示。实测：距落位框最近的大世界信标为 HHAQD-XX-05（黑海岸·黑海岸群岛），相距 3.0 格；主入口引线 X-1451198716768890880-1466136160783990784-01（BYYSG-ZS-01→LYZG-ZS-01）长 964788 世界单位（约 11.4 格）。",
+      "scale": 1,
+      "scheme": "独立面板",
+      "state_id": 906,
+      "surface_canvas_box_px": [
+        8961,
+        1142,
+        13934,
+        6098
+      ]
+    },
+    {
+      "canvas_box_px": [
+        1840,
+        2748,
+        3827,
+        4621
+      ],
+      "collision": {
+        "landed_content_tile_collisions": 0,
+        "model": "内容瓦片格集合互斥，包含各自楼层",
+        "raw_surface_pixels_by_world_type": {
+          "世界海面": 1124573,
+          "世界空白": 791656,
+          "世界陆地": 883860
+        }
+      },
+      "entry_beacons": [
+        {
+          "area": "联运椎骨",
+          "candidate_sources": [
+            "罗伊冰原-黯原"
+          ],
+          "description": "从联运椎骨中枢接研究所大厅，在主线指引下穿过临时传送门进入黯原；以落日堤屿竖井旁中枢接入本表。",
+          "direction": "单向",
+          "edge_id": "X-1451198716768890880-1496808787637411840-01",
+          "from_placed_world": [
+            828800.0,
+            -789300.0
+          ],
+          "from_world": [
+            -106200.0,
+            -874300.0
+          ],
+          "label": "",
+          "local": "LRDY-ZS-01",
+          "other": "LYZG-ZS-01",
+          "other_state": 906,
+          "primary": false,
+          "to_placed_world": [
+            -506100.0,
+            -536900.0
+          ],
+          "to_world": [
+            173900.0,
+            58100.0
+          ]
+        },
+        {
+          "area": "浮光林",
+          "candidate_sources": [
+            "罗伊冰原-黯原"
+          ],
+          "description": "由浮光林青实原中枢接入主线后段的林中隐蔽入口，进入黯原；落日堤屿竖井旁中枢为候选接入点。",
+          "direction": "待核",
+          "edge_id": "X-1452435373664972800-1496808787637411840-01",
+          "from_placed_world": [
+            565400.0,
+            -563200.0
+          ],
+          "from_world": [
+            -369600.0,
+            -648200.0
+          ],
+          "label": "",
+          "local": "LRDY-ZS-01",
+          "other": "FGL-ZS-01",
+          "other_state": 906,
+          "primary": false,
+          "to_placed_world": [
+            -506100.0,
+            -536900.0
+          ],
+          "to_world": [
+            173900.0,
+            58100.0
+          ]
+        },
+        {
+          "area": "冰原运输港",
+          "candidate_sources": [
+            "罗伊冰原-黯原"
+          ],
+          "description": "在地图界面选冰原运输港极地科考站中枢快速旅行，反向选择落日堤屿中枢。",
+          "direction": "待核",
+          "edge_id": "X-1496808787637411840-1466136160783990784-01",
+          "from_placed_world": [
+            -106400.0,
+            -552200.0
+          ],
+          "from_world": [
+            -106400.0,
+            -552200.0
+          ],
+          "label": "",
+          "local": "LRDY-ZS-01",
+          "other": "BYYSG-ZS-01",
+          "other_state": 8,
+          "primary": true,
+          "to_placed_world": [
+            -506100.0,
+            -536900.0
+          ],
+          "to_world": [
+            173900.0,
+            58100.0
+          ]
+        }
+      ],
+      "entry_guides": [
+        {
+          "edge_id": "X-1451198716768890880-1496808787637411840-01",
+          "length_tiles": 16.0,
+          "length_world": 1358552.1,
+          "local": "LRDY-ZS-01",
+          "other": "LYZG-ZS-01",
+          "primary": false
+        },
+        {
+          "edge_id": "X-1452435373664972800-1496808787637411840-01",
+          "length_tiles": 12.6,
+          "length_world": 1071822.7,
+          "local": "LRDY-ZS-01",
+          "other": "FGL-ZS-01",
+          "primary": false
+        },
+        {
+          "edge_id": "X-1496808787637411840-1466136160783990784-01",
+          "length_tiles": 4.7,
+          "length_world": 399992.7,
+          "local": "LRDY-ZS-01",
+          "other": "BYYSG-ZS-01",
+          "primary": true
+        }
+      ],
+      "name": "黯原",
+      "nearest_node_to_box": {
+        "area_l2": "盲望之塌",
+        "country": "罗伊冰原",
+        "distance_tiles": 3.5,
+        "id": "MWZT-XX-01"
+      },
+      "nearest_world_area": {
+        "area_l2": "盲望之塌",
+        "bearing_from_area": "西",
+        "bearing_from_world_center": "西北",
+        "country": "罗伊冰原",
+        "distance_tiles_from_area": 5.8,
+        "nearest_nodes": [
+          "MWZT-XX-01",
+          "MWZT-ZS-01",
+          "MWZT-XX-02",
+          "XFC-XX-04",
+          "XYDY-XX-04"
+        ],
+        "region": "盲望之塌"
+      },
+      "offset_px": [
+        -4096,
+        -3584
+      ],
+      "offset_tiles": [
+        -8,
+        -7
+      ],
+      "offset_world": {
+        "x": -680000.0,
+        "y": -595000.0
+      },
+      "original_bbox_with_layers_world": {
+        "x_max": 210341.8,
+        "x_min": -119531.25,
+        "y_max": 172158.2,
+        "y_min": -138789.06
+      },
+      "original_bbox_world": {
+        "x_max": 210341.8,
+        "x_min": -119531.25,
+        "y_max": 172158.2,
+        "y_min": -138789.06
+      },
+      "original_position_world_neighbor": {
+        "area_l2": "今州城",
+        "bbox_to_surface_distance_tiles": 0.0,
+        "country": "瑝珑",
+        "nearest_node": "JZC-XX-04",
+        "nearest_surface_point_world": [
+          -42500.0,
+          127500.0
+        ],
+        "node_distance_tiles": 0.0,
+        "note": "几何近邻：原坐标外接框与大世界地表内容瓦片的最近点及其最近信标，仅描述位置关系，不代表同区。",
+        "overlaps_world_surface": true,
+        "region": "今州城"
+      },
+      "overlap_original_position": {
+        "世界海面": 1124573,
+        "世界空白": 791656,
+        "世界陆地": 883860
+      },
+      "overlap_placed_position": {
+        "世界海面": 0,
+        "世界空白": 2800089,
+        "世界陆地": 0
+      },
+      "placed_bbox_world": {
+        "x_max": -469658.2,
+        "x_min": -799531.25,
+        "y_max": -422841.8,
+        "y_min": -733789.06
+      },
+      "reason": "黯原（B）：整图平移到空域，接驳以引线表示。实测：距落位框最近的大世界信标为 MWZT-XX-01（罗伊冰原·盲望之塌），相距 3.5 格；主入口引线 X-1496808787637411840-1466136160783990784-01（BYYSG-ZS-01→LRDY-ZS-01）长 399993 世界单位（约 4.7 格）。",
+      "scale": 1,
+      "scheme": "B",
+      "state_id": 909,
+      "surface_canvas_box_px": [
+        1840,
+        2748,
+        3827,
+        4621
+      ]
+    },
+    {
+      "canvas_box_px": [
+        3627,
+        8215,
+        4605,
+        9193
+      ],
+      "collision": {
+        "landed_content_tile_collisions": 0,
+        "model": "内容瓦片格集合互斥，包含各自楼层",
+        "raw_surface_pixels_by_world_type": {
+          "世界海面": 300920,
+          "世界空白": 11783,
+          "世界陆地": 434019
+        }
+      },
+      "entry_beacons": [
+        {
+          "area": "泰缇斯之底",
+          "candidate_sources": [],
+          "description": "从谬误收容所地表信标走到分层入口，按主线乘电梯到下层，调查空间裂隙，随剧情进入穗波市，再到时隙废都中央街区中枢。",
+          "direction": "单向",
+          "edge_id": "HHA-E-019",
+          "from_placed_world": [
+            -266300.0,
+            -184800.0
+          ],
+          "from_world": [
+            -11300.0,
+            70200.0
+          ],
+          "label": "",
+          "local": "SXFD-ZS-01",
+          "other": "TTSZD-XX-04",
+          "other_state": 900,
+          "primary": true,
+          "to_placed_world": [
+            -424400.0,
+            258800.0
+          ],
+          "to_world": [
+            600.0,
+            3800.0
+          ]
+        },
+        {
+          "area": "星炬学院",
+          "candidate_sources": [],
+          "description": "从黑海岸裂隙进入穗波市，再跟随守岸人经空间隧道到拉海洛，随后随琳奈抵达星炬学院。",
+          "direction": "待核",
+          "edge_id": "X-S2-04",
+          "from_placed_world": [
+            898896.0,
+            -501337.0
+          ],
+          "from_world": [
+            -36104.0,
+            -586337.0
+          ],
+          "label": "",
+          "local": "SXFD-ZS-01",
+          "other": "XJXY-XX-07",
+          "other_state": 906,
+          "primary": false,
+          "to_placed_world": [
+            -424400.0,
+            258800.0
+          ],
+          "to_world": [
+            600.0,
+            3800.0
+          ]
+        }
+      ],
+      "entry_guides": [
+        {
+          "edge_id": "HHA-E-019",
+          "length_tiles": 5.5,
+          "length_world": 470931.6,
+          "local": "SXFD-ZS-01",
+          "other": "TTSZD-XX-04",
+          "primary": true
+        },
+        {
+          "edge_id": "X-S2-04",
+          "length_tiles": 18.0,
+          "length_world": 1526080.1,
+          "local": "SXFD-ZS-01",
+          "other": "XJXY-XX-07",
+          "primary": false
+        }
+      ],
+      "name": "时隙废都",
+      "nearest_node_to_box": {
+        "area_l2": "归墟港市",
+        "country": "瑝珑",
+        "distance_tiles": 2.4,
+        "id": "GXGS-XX-01"
+      },
+      "nearest_world_area": {
+        "area_l2": "归墟港市",
+        "bearing_from_area": "西",
+        "bearing_from_world_center": "西",
+        "country": "瑝珑",
+        "distance_tiles_from_area": 3.8,
+        "nearest_nodes": [
+          "GXGS-XX-03",
+          "GXGS-XX-01",
+          "GXGS-XX-04",
+          "GXGS-XX-05",
+          "XYDY-XX-02"
+        ],
+        "region": "归墟港市"
+      },
+      "offset_px": [
+        -2560,
+        1536
+      ],
+      "offset_tiles": [
+        -5,
+        3
+      ],
+      "offset_world": {
+        "x": -425000.0,
+        "y": 255000.0
+      },
+      "original_bbox_with_layers_world": {
+        "x_max": 84501.95,
+        "x_min": -77861.33,
+        "y_max": 81181.64,
+        "y_min": -81181.64
+      },
+      "original_bbox_world": {
+        "x_max": 84501.95,
+        "x_min": -77861.33,
+        "y_max": 81181.64,
+        "y_min": -81181.64
+      },
+      "original_position_world_neighbor": {
+        "area_l2": "中曲台地",
+        "bbox_to_surface_distance_tiles": 0.0,
+        "country": "瑝珑",
+        "nearest_node": "ZQTD-ZS-02",
+        "nearest_surface_point_world": [
+          42251.0,
+          40590.8
+        ],
+        "node_distance_tiles": 0.5,
+        "note": "几何近邻：原坐标外接框与大世界地表内容瓦片的最近点及其最近信标，仅描述位置关系，不代表同区。",
+        "overlaps_world_surface": true,
+        "region": "中曲台地"
+      },
+      "overlap_original_position": {
+        "世界海面": 300920,
+        "世界空白": 11783,
+        "世界陆地": 434019
+      },
+      "overlap_placed_position": {
+        "世界海面": 0,
+        "世界空白": 746722,
+        "世界陆地": 0
+      },
+      "placed_bbox_world": {
+        "x_max": -340498.05,
+        "x_min": -502861.33,
+        "y_max": 336181.64,
+        "y_min": 173818.36
+      },
+      "reason": "时隙废都（B）：来源只记录经泰缇斯之底接入与前往拉海洛，整图平移到空域。实测：距落位框最近的大世界信标为 GXGS-XX-01（瑝珑·归墟港市），相距 2.4 格；主入口引线 HHA-E-019（TTSZD-XX-04→SXFD-ZS-01）长 470932 世界单位（约 5.5 格）。",
+      "scale": 1,
+      "scheme": "B",
+      "state_id": 910,
+      "surface_canvas_box_px": [
+        3627,
+        8215,
+        4605,
+        9193
+      ]
+    },
+    {
+      "canvas_box_px": [
+        1838,
+        9049,
+        3300,
+        10511
+      ],
+      "collision": {
+        "landed_content_tile_collisions": 0,
+        "model": "内容瓦片格集合互斥，包含各自楼层",
+        "raw_surface_pixels_by_world_type": {
+          "世界海面": 641926,
+          "世界空白": 314124,
+          "世界陆地": 718083
+        }
+      },
+      "entry_beacons": [
+        {
+          "area": "玄方城",
+          "candidate_sources": [
+            "瑝珑-梦枢天罗"
+          ],
+          "description": "以梦州玄方广场中枢为大世界集合点，跟随「梦枢心相由心生」进入神宫，内侧取心相迷宫西北小信标作候选接点。回梦州的实际操作与落点待核。",
+          "direction": "待核",
+          "edge_id": "X-1522373941984083968-1551930883572752384-01",
+          "from_placed_world": [
+            -690000.0,
+            -71700.0
+          ],
+          "from_world": [
+            -690000.0,
+            -71700.0
+          ],
+          "label": "",
+          "local": "MSTL-XX-01",
+          "other": "XFC-ZS-01",
+          "other_state": 8,
+          "primary": true,
+          "to_placed_world": [
+            -747282.0,
+            359634.0
+          ],
+          "to_world": [
+            -67282.0,
+            -65366.0
+          ]
+        }
+      ],
+      "entry_guides": [
+        {
+          "edge_id": "X-1522373941984083968-1551930883572752384-01",
+          "length_tiles": 5.1,
+          "length_world": 435121.0,
+          "local": "MSTL-XX-01",
+          "other": "XFC-ZS-01",
+          "primary": true
+        }
+      ],
+      "name": "梦枢天罗",
+      "nearest_node_to_box": {
+        "area_l2": "方擎西峰",
+        "country": "瑝珑",
+        "distance_tiles": 3.4,
+        "id": "FQXF-XX-03"
+      },
+      "nearest_world_area": {
+        "area_l2": "玄幽东岳",
+        "bearing_from_area": "南",
+        "bearing_from_world_center": "西",
+        "country": "瑝珑",
+        "distance_tiles_from_area": 5.7,
+        "nearest_nodes": [
+          "XYDY-XX-02",
+          "LYNQ-XX-01",
+          "LYNQ-ZS-02",
+          "LYNQ-XX-02",
+          "FQXF-XX-03"
+        ],
+        "region": "玄幽东岳"
+      },
+      "offset_px": [
+        -4096,
+        2560
+      ],
+      "offset_tiles": [
+        -8,
+        5
+      ],
+      "offset_world": {
+        "x": -680000.0,
+        "y": 425000.0
+      },
+      "original_bbox_with_layers_world": {
+        "x_max": 122851.56,
+        "x_min": -119863.28,
+        "y_max": 129990.23,
+        "y_min": -112724.61
+      },
+      "original_bbox_world": {
+        "x_max": 122851.56,
+        "x_min": -119863.28,
+        "y_max": 129990.23,
+        "y_min": -112724.61
+      },
+      "original_position_world_neighbor": {
+        "area_l2": "中曲台地",
+        "bbox_to_surface_distance_tiles": 0.0,
+        "country": "瑝珑",
+        "nearest_node": "ZQTD-XX-04",
+        "nearest_surface_point_world": [
+          -42500.0,
+          42500.0
+        ],
+        "node_distance_tiles": 0.1,
+        "note": "几何近邻：原坐标外接框与大世界地表内容瓦片的最近点及其最近信标，仅描述位置关系，不代表同区。",
+        "overlaps_world_surface": true,
+        "region": "中曲台地"
+      },
+      "overlap_original_position": {
+        "世界海面": 641926,
+        "世界空白": 314124,
+        "世界陆地": 718083
+      },
+      "overlap_placed_position": {
+        "世界海面": 0,
+        "世界空白": 1674133,
+        "世界陆地": 0
+      },
+      "placed_bbox_world": {
+        "x_max": -557148.44,
+        "x_min": -799863.28,
+        "y_max": 554990.23,
+        "y_min": 312275.39
+      },
+      "reason": "梦枢天罗（B）：整图平移到空域，保留图内吊桥换位的两段折线。实测：距落位框最近的大世界信标为 FQXF-XX-03（瑝珑·方擎西峰），相距 3.4 格；主入口引线 X-1522373941984083968-1551930883572752384-01（XFC-ZS-01→MSTL-XX-01）长 435121 世界单位（约 5.1 格）。",
+      "scale": 1,
+      "scheme": "B",
+      "state_id": 912,
+      "surface_canvas_box_px": [
+        1838,
+        9049,
+        3300,
+        10511
+      ]
+    }
+  ]
+}
