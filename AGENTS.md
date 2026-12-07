@@ -13,7 +13,7 @@
 ## 3. 委派方式（T3 Code）
 - 统一通过 T3 Code 的 `delegate_task` 委派给 Claude Code 子代理（Claude CLI）：
   - 首次派发前按 T3 指引调用 `orchestrator_capabilities` 确认环境能力；
-  - 目标提供方使用 `claudeAgent`，默认模型选择当前可用的 `group/smart-split`（如用户明确指定模型，则按用户要求）；
+  - 目标提供方使用 `claudeAgent`，默认模型选择当前可用的 `group/smart-split`（如用户明确指定模型，则按用户要求，优先使用GPT-6.2 Sol）；
   - 相互独立、修改范围无冲突的任务可并行派发；存在前后依赖的任务按顺序分阶段派发。
 - **T3 Code 主线程**：若 `delegate_task` 或 `claudeAgent` 不可用，应向用户说明具体原因与受影响范围；仍须遵守第 2 节的强制委派边界，不得自行查文件、实施或静默切换提供方。
 - **非 T3 Code 多代理环境**：独立 Claude Code CLI 会话、人工克隆后本地排查等场景若无法调用 `delegate_task`，由当前代理按本文分阶段直接执行：先明确目标、文件范围与依赖，再在范围内实施，最后按验收项验证并汇报。此回退不适用于 T3 Code 主线程。
