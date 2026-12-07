@@ -17,15 +17,21 @@
 | **关系阶段** (`stage`) | `"stranger"`（初识）/ `"acquaintance"`（熟识）/ `"trusted"`（信任）/ `"close"`（亲密）/ `"bonded"`（羁绊） | 核心 5 档固定顺序，额外标签放 `tags[]` |
 | **时间流速模式** (`clock_mode`) | `"realtime"`（现实同步 1x）/ `"accelerated"`（倍速 1x～48x）/ `"paused"`（暂停） | 核心 3 档 |
 | **天气类型** (`weather`) | `"clear"`（晴）/ `"cloudy"`（多云）/ `"rain"`（雨）/ `"retroact_rain"`（溯洄雨）/ `"tacet_storm"`（无音风暴） | **完全开放** |
-| **地点类型** (`node_type`) | `"hub"`（主城枢纽）/ `"landmark"`（地标）/ `"wild"`（野外无音区）/ `"beacon"`（跨区中枢信标）/ `"safehouse"`（据点） | **完全开放** |
+| **地点类型** (`node_type`) | `"hub"`（中枢信标）/ `"beacon"`（普通信标）/ `"safehouse"`（安全点）/ `"landmark"`（地标）/ `"wild"`（野外） | **完全开放** |
 | **事件分类** (`category`) | `"daily"`（日常）/ `"social"`（社交波澜）/ `"crisis"`（无音区危机）/ `"arc"`（暗线）/ `"prologue"`（序幕）/ `"god_drop"`（造物主空投） | **完全开放**（如未来 `"moment"` 朋友圈、`"gift"` 送礼） |
 
-### 极简启动配置项（`_conf_schema.json` · 放在 AstrBot 插件后台配置页）
-为了不让用户在两处重复配参数，`_conf_schema.json` 只放以下 **4 个启动级中文配置项**（其余世界规则与模型路由全在控制台「设置中心」热修改）：
-1. `enabled`（**启用索拉里斯世界引擎**，布尔值，默认 `true`）；
-2. `vocechat_base_url`（**VoceChat 本机发信接口地址**，字符串，默认 `"http://127.0.0.1:3000"`）；
-3. `danbooru_cache_path`（**Danbooru 标签库只读缓存路径**，字符串，默认 `""` 留空时自动按插件相对目录推导 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_danbooru_lookup/cache.json`）；
-4. `auto_start_heartbeat`（**插件启动后自动开启世界心跳**，布尔值，默认 `true`）。
+### 启动配置项（`_conf_schema.json`）
+
+AstrBot 插件配置页提供六项启动配置。世界规则、卡带开关和模型路由可在控制台「设置中心」热修改。
+
+| 配置项 | 类型与默认值 | 用途 |
+|---|---|---|
+| `enabled` | 布尔值，`true` | 启用世界引擎 |
+| `vocechat_base_url` | 字符串，`http://[IP]:3000` | VoceChat 发信接口地址 |
+| `danbooru_cache_path` | 字符串，`""` | 留空时读取 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_danbooru_lookup/cache.json` |
+| `auto_start_heartbeat` | 布尔值，`true` | 启动时开启世界心跳 |
+| `max_upload_size_mb` | 非负整数，`50` | 图片解码后大小上限，单位 MiB，`0` 表示插件端不限大小 |
+| `map_version` | 字符串，`V1.0` | 当前选项为 `V1.0` 和 `V2.0`。保存后重载切换 |
 
 ---
 
@@ -51,7 +57,7 @@ class WorldState(ExtensibleModel):
     low_power_multiplier: float = 3.0        # 巡航时的真实心跳间隔倍数，不改变世界流速
     last_player_activity_at_iso: str = ""   # 最近玩家活动的现实墙钟 ISO 时间
     global_weather: str = "clear"
-    player_location_id: str = "jinzhou_safehouse"  # 首发默认值；若当前内容包无此节点，导入校验自动回退首个安全屋/枢纽并记警告
+    player_location_id: str = DEFAULT_LOCATION_ID
     # 防打扰与节奏控制（均可在前端「设置中心」热修改）
     quiet_hours_start: str = "01:00"         # 【按现实墙钟】勿扰开始 (HH:MM)
     quiet_hours_end: str = "08:30"           # 【按现实墙钟】勿扰结束 (HH:MM)
@@ -93,27 +99,27 @@ class WorldState(ExtensibleModel):
 ### 2. 地图大区 `RegionPack` 与地点节点 `LocationNode`
 ```python
 class LocationNode(ExtensibleModel):
-    id: str                                  # 全局唯一 ID，如 "jinzhou_panhua"
-    region_id: str                           # 所属大区 ID，如 "jinzhou"
-    name: str                                # 中文名，如 "攀花饭馆"
+    id: str                                  # 地图源地点取 BeaconNode.kuro_id
+    region_id: str                           # 地图源分区取 BeaconNode.unit
+    name: str                                # 地点显示名
     subtitle: str = ""                       # 风味副标题
     x: float = Field(50.0, ge=0.0, le=100.0) # 归一化横坐标 (0~100)
     y: float = Field(50.0, ge=0.0, le=100.0) # 归一化纵坐标 (0~100)
     node_type: str = "landmark"              # hub / landmark / wild / beacon / safehouse / 自定义
     atmosphere: str                          # 场景氛围描写（供导演与视觉提示词）
-    neighbors: list[str] = Field(default_factory=list)  # 相邻节点 ID（支持跨区信标直连）
+    neighbors: list[str] = Field(default_factory=list)  # 地图源地点由 RouteService 投影出边
     danger_level: int = Field(0, ge=0, le=5) # 残象危险等级 0~5
     current_weather: str | None = None       # 局部特殊天气（空=跟随全局）
-    tacet_anomaly: bool = False              # 是否处于无音区波动（地图红脉冲警示）
+    tacet_anomaly: bool = False              # 无音区波动
     locked_fields: list[str] = Field(default_factory=list)  # 人工锁定字段，重编Wiki不覆盖
     ext: dict[str, Any] = Field(default_factory=dict)
 
 class RegionPack(ExtensibleModel):
-    id: str                                  # 如 "jinzhou" / "black_shores"
-    name: str                                # 如 "瑝珑 · 今州"
+    id: str                                  # 地图源分区取 MapRegion.unit
+    name: str                                # 分区显示名
     theme_accent: str = "#d4af37"            # 大区主氛围色（切换大区自动丝滑变色）
     theme_secondary: str = "#2fb8a6"         # 大区辅助点缀色
-    background_image_url: str = ""           # 自定义大区底图：本地上传统一存 "asset://<asset_name>"，留空显示默认等高线网格
+    background_image_url: str = ""           # 自定义大区的可选底图，地图源分区只读
     description: str = ""
     locations: list[LocationNode] = Field(default_factory=list)
     source_urls: list[str] = Field(default_factory=list)
@@ -121,6 +127,11 @@ class RegionPack(ExtensibleModel):
     ext: dict[str, Any] = Field(default_factory=dict)
 ```
 
+`DEFAULT_LOCATION_ID = "1253813533678555136"` 是玩家和角色的默认位置，也是 `PlayerProfile.home_location_id` 的模型默认值。`MapSeedAdapter` 按信标 `kuro_id` 和分区 `unit` 生成地点与分区。`LocationNode.x/y` 镜像 `pct_x/pct_y`。控制台地图使用目录中的拼接像素投影。地图源地点的 `id/region_id/x/y/node_type/neighbors`、分区底图及地理扩展字段受只读保护。
+
+`kernel/map/` 中的冻结模型表示版本目录。`MapCatalog` 提供 `BeaconNode`、`MapRegion`、`MapEdge`、`MapTravelConfig` 及共享的 `PlaceLabel` 和 `MapPlacement`。`RouteService` 按当前可通行的有向边计算最短世界分钟数。`RoutePlan` 记录起终点、地图版本、`total_minutes`、`steps` 和 `node_ids`。步骤种类为 `explicit`、`hub_teleport` 或 `floor_change`。
+
+`MapLoadStatus` 在控制台响应中用 `map_status` 表示，包含 `ready`、`requested_version`、`active_version`、`error_message`、`schema_version`、`node_count`、`edge_count` 和 `world_units_per_meter`。可用版本由同级的 `supported_versions` 提供。
 ### 3. 通用通道绑定 `ChannelBinding` + 角色档案 `CharacterProfile`
 > **防锁死关键升级**：把 VoceChat 账号从角色字段里解耦成通用 `channel_bindings[]` 列表——现在填 1 条 `vocechat_dm` 私聊通道，未来随时给同一角色再挂一条 `vocechat_group` 群聊通道或 `onebot_qq` 通道，零重构！
 
@@ -170,7 +181,7 @@ class CharacterProfile(ExtensibleModel):
     schedule_hints: dict[str, str] = Field(default_factory=dict)
     visual: VisualProfile
     # 动态运行态
-    current_location_id: str = "jinzhou_safehouse"
+    current_location_id: str = DEFAULT_LOCATION_ID
     mood: str = "calm"
     mood_score: int = Field(60, ge=0, le=100)
     energy: int = Field(80, ge=0, le=100)
@@ -195,7 +206,7 @@ class CharacterProfile(ExtensibleModel):
   - **单次变动硬限幅（仅数据库单点执行）**：导演结算（`source_module="mod_director"`）强制钳位 `[-12, +12]`，单次聊天闲置反哺（`source_module="mod_chat_bridge"`）更克制钳位 `[-8, +8]`；最终数值钳位 `[0, 100]`；
   - **增量写入的升档阈值**：`acquaintance(25/25)` → `trusted(50/50)` → `close(72/70)` → `bonded(90/88)`，单次增量写入事务最多升/降 1 档，绝不跳档。
 - **`WorldEvent`**：`id`, `tick_id`, `world_time_iso`, `region_id`, `location_id`, `scene_mode: Literal["in_person", "remote"] = "in_person"`, `planned_moves: list[dict]`, `category`, `title`, `summary`, `participants[]`, `mini_scene: list[{speaker_id, speaker_name, action, dialogue}]`, `state_changes: dict`, `is_milestone: bool`, `is_public: bool = False`, `trace: dict`, `ext`
-  - **防瞬移与复合原子结算**：`in_person` 场景要求参与者与场景同大区可达（跨区须经 `beacon` 显式写入 `planned_moves`）；`remote` 传入非空 `moves` 硬拒绝（`ValueError`）。导演只调用一个复合原子写入接口 `commit_event_with_moves(...)`，同一 `BEGIN IMMEDIATE` 事务写事件、删除旧 `event_participants` 并重建索引、更新位置与角色动态态（含 `short_term_goal`、`aftermath_hook`）、更新关系。角色位置列与 `data_json.current_location_id` 随同一事务同步；任一失败整笔回滚。提交后由数据库单点广播 `character.moved` / `relation.changed`，导演才发布 `world.event.committed`。
+  - **复合原子结算**。现场场景使用当前地图路线验证可达性，跨区须显式安排移动。远程场景拒绝非空 `moves`。`commit_event_with_moves(...)` 在同一事务中写事件与参与者索引、角色位置列与 JSON、实际 NPC 行程、动态状态和关系，成功后广播 `character.moved` 和 `relation.changed`，导演随后发布 `world.event.committed`。
   - **序幕结算标记**：第 0 幕事件与 `WorldState.prologue_completed=True` 在同一事务提交，标记只表示数据库已结算。首次外发失败仍保留标记并记入 `proactive_logs`，避免下一轮重复生成序幕事件；允许经 `debug_mode` 门禁重置重演。
 - **`StoryArc`**：`id`, `title`, `premise`, `status`, `progress(0~100)`, `involved_characters[]`, `current_beat`, `next_foreshadowing`, `locked_fields[]`, `ext`
 - **`SecretDiary`**：`id`, `character_id`, `world_date`, `title`, `content`, `hidden_emotion`, `created_at`, `ext`
@@ -203,7 +214,7 @@ class CharacterProfile(ExtensibleModel):
 - **`PlayerProfile`**：`id: str = "player"`, `name`, `identity_title`, `bio`, `home_location_id`, `appearance_hint`, `notes`, `ext`
 
 ### 5. 首发世界内容包与初始关系
-首发共 **11 份**：`player.json` 1 份、`regions/` 2 份、`characters/` 6 份、`arcs/prologue_arrival.json` 1 份、`world_packs/relations.json` 1 份。初始关系文件结构为 `{"schema_version": "2.0", "items": [RelationEdge, ...]}`；每个对象是一条有向边。
+首发 `world_packs/` 有 9 份 JSON，涵盖玩家、6 名角色、序幕暗线与初始关系。分区、信标与边来自版本化 `maps/`。关系结构为 `{"schema_version": "2.0", "items": [RelationEdge, ...]}`，每个对象是一条有向边。
 
 必含 `rio → player`、`jinhsi ↔ changli`、`jinhsi ↔ sanhua`、`yangyang ↔ jinhsi/sanhua/changli`、`sanhua → rio`（察觉异界微弱异常频率）、`yinlin → jinhsi/changli`。`↔` 展开为两条边，`/` 表示分别连接所列角色。首次导入事务性写入；重导按 `(source_id, target_id)` 执行 `INSERT OR IGNORE`，已有动态关系原样保留。
 
@@ -235,29 +246,33 @@ class UIPanelSpec(BaseModel):
 
 ---
 
-## 四、SQLite 数据库、自动迁移与精准安全读档（16 张核心／扩展表 + 1 张迁移表，`kernel/migrations/001_init.sql`）
+## 四、SQLite 数据库、自动迁移与精准安全读档
 
 > **存储路径（跨平台自动推导）**：默认推导为 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_solaris_world/world.db`（严禁在代码中写死 Linux 绝对路径；开启 `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;`）。
 
-### 1. SQLite 方案 A、自动版本迁移与表结构（16 张核心／扩展表 + 1 张迁移表）
+### 1. SQLite 方案 A、自动版本迁移与表结构
 - **零外部驱动依赖**：使用 Python 标准库 `sqlite3` + `asyncio.Lock` + `asyncio.to_thread`。共享连接用 `check_same_thread=False`，所有连接操作由同一把数据库锁串行化；连接设 `isolation_level=None`，写入手动管理 `BEGIN IMMEDIATE / COMMIT / ROLLBACK`。同一同步工作函数执行完整事务，即使调用方被取消也持锁等待工作线程真正结束，避免并发复用或提前关闭连接。
 - **自动版本迁移表** `schema_migrations(version INT PK, applied_at TEXT)`：启动按版本顺序处理待执行 SQL，用 `sqlite3.complete_statement` 识别语句边界后逐条执行，禁止按分号盲切或用会隐式提交的 `executescript()`。迁移与版本登记在同一原子事务内完成，失败一并回滚；已提交的迁移记录在快照读档时只保留、不回滚。
 - **通用模组扩展表** `module_kv(namespace TEXT, key TEXT, value_json TEXT, updated_at TEXT, PRIMARY KEY(namespace, key))`：未来新增轻量卡带无需新建表即可持久化运行数据。
 - **保留表外键禁令**：`proactive_logs`、`compiler_drafts`、`module_kv`、`snapshots`、`player_profile` 严禁对任何回滚表建立 `FOREIGN KEY`。历史事件、角色或地点引用由应用层解释或校验；即使开启 `PRAGMA foreign_keys = ON`，也不能阻断读档清空和恢复剧情表。
-- **核心业务表与索引**（下列 15 张加上 `module_kv`，共 16 张核心／扩展表）：
+- **核心业务表与索引**（共 18 张核心／扩展表，含 `module_kv`，另有 `schema_migrations`）：
   - `world_state`、`player_profile`、`regions`、`locations(idx_loc_region)`、`characters(idx_char_loc, idx_char_tier)`、`relations(idx_rel_target)`、`events(idx_evt_time, idx_evt_milestone)`、**`event_participants(event_id TEXT, character_id TEXT, PRIMARY KEY(event_id, character_id))` 附索引 `idx_ep_char(character_id, event_id)`**、`daily_summaries`、`story_arcs(idx_arc_status)`、`secret_diaries(idx_diary_char_date)`、`todos(idx_todo_active)`、`snapshots(idx_snap_time)`（含 `is_auto INTEGER NOT NULL DEFAULT 0` 字段区分自动/手动快照）、`compiler_drafts(idx_draft_status)`；
   - **`proactive_logs`（主动联系与配图记录表 · 完整字段定死）**：
     - 字段：`id INTEGER PK AUTOINCREMENT`、`character_id TEXT NOT NULL`、`event_id TEXT DEFAULT ''`、`kind TEXT NOT NULL DEFAULT 'text'`（`"text"` 或 `"image"`）、`status TEXT NOT NULL DEFAULT 'sent'`（`"sent"` / `"skipped"` / `"dry_run"` / `"failed"`）、`reason TEXT DEFAULT ''`（发送理由或跳过原因如勿扰/冷却/达上限）、`summary TEXT DEFAULT ''`、`sent_at_iso TEXT NOT NULL`（现实墙钟 ISO 时间，用于计算 `proactive_cooldown_minutes`）、`wall_date TEXT NOT NULL`（现实墙钟日期 `YYYY-MM-DD`，用于统计每日文字/发图配额）、`is_dry_run INTEGER NOT NULL DEFAULT 0`、`answered INTEGER NOT NULL DEFAULT 0`（玩家发言后由 `mod_proactive` 订阅 `chat.before_llm` 置为 `1` 清零未回复计数）、`trace_id TEXT DEFAULT ''`；
     - 索引：`idx_proactive_char_wall(character_id, wall_date, sent_at_iso)` 与 `idx_proactive_kind_wall(kind, wall_date, status)`。旧记录允许读取 `status="dry_run"` / `is_dry_run=1`，纯只读演练不再产生新日志行。
+  - `npc_movement_intents` 来自 `002_npc_movement_intents.sql`，记录由聊天提取的移动意图。
+  - `journeys` 来自 `003_journeys.sql`。字段为 `journey_id`、`actor_id`、`origin_id`、`destination_id`、`map_version`、`route_json`、`total_minutes`、`departed_at`、`eta_at`、`arrived_at`、`status`、`created_at`。出发、预计到达和实际到达时间采用带 `+08:00` 偏移的 ISO-8601。状态有 `pending`、`in_transit`、`completed`、`cancelled`，仅 `completed` 带 `arrived_at`。历史行程可以引用已退役地点。
+  - 玩家方案 B 通过 `InstantAdvanceTimePolicy` 立即完成移动，世界时间按路线分钟数推进。位置、时钟和行程同事务提交，之后转发出发和到达回调。`TravelPolicy.execute(journey, *, advance_clock, hooks)` 和 `Journey` 为方案 C 的分时到达预留契约。
 
-### 2. 时光机快照保留策略与 16 张核心／扩展表 + 1 张迁移表的读档归属清单
-- **快照存储格式**：除列表元数据外，`snapshots` 使用 `payload_codec TEXT`（首版 `"zlib"`）、`payload_format_version INTEGER`（首版 `1`）、`payload_blob BLOB`。先将整份待恢复业务表状态序列化为 UTF-8 JSON，去掉冗余调试 Trace（如 `events.trace` 不进快照，恢复为默认空对象），再以 `zlib` 压缩写入 `payload_blob`；恢复按所记格式解压和校验。
+### 2. 时光机快照与读档归属
+
+- **快照存储格式**。当前 `payload_codec="zlib"`、`payload_format_version=2`。压缩的 UTF-8 JSON 包含 `map` 和 `tables`，去掉冗余的 `events.trace`。地图标识保存地图体系、版本和目录投影摘要。恢复前校验格式与地图兼容性，目录摘要不兼容时返回 `400 SNAPSHOT_MAP_INCOMPATIBLE`。
 - **快照保留与清理策略**：
   - **每日自动快照**（`is_auto = 1`）：仅保留最近 **14 份**，生成新自动快照时同事务自动滚动清理超出的最旧自动快照；
   - **手动和保护性快照**（`is_auto = 0`）：**永久保留**，支持 `POST console/snapshots/delete` 按需删除；
   - `rollback_snapshot(snapshot_id)` 先确认目标存在（缺失返回 `404`，不生成备份）并校验格式，然后在实际恢复前创建并提交保护性备份。恢复事务失败时保留备份供排查与重试。
 - **统一调度互斥**：后台心跳、手动推演、闲置反哺与读档共用同一调度锁，与数据库连接锁分开；推演运行中读档直接返回 `409 TICK_IN_PROGRESS`，不排队重跑。恢复剧情数据后、提交前检查 `player_profile.home_location_id`；若悬空，回退至首个有效安全锚点（优先安全屋 `safehouse`，其次安全枢纽 `hub`，同类按地点 ID 稳定排序）。无有效锚点时拒绝该次恢复，不提交无效引用。
-- **逐表读档归属清单**：16 张核心／扩展表 + 1 张迁移表（`schema_migrations` 只保留、不回滚）。
+- **逐表读档归属清单**覆盖 18 张核心／扩展表与 `schema_migrations`。
 
 | 表名（中文） | 读档策略 | 精确字段边界说明 |
 |---|---|---|
@@ -265,15 +280,18 @@ class UIPanelSpec(BaseModel):
 | `characters`（角色档案） | **回滚剧情 + 保留通道与本地头像** | 回滚位置/心情/精力/稳定度/活动/心声/认知词/穿搭及 `short_term_goal`、`aftermath_hook`；对快照中仍存在的角色，**保留**最新 `channel_bindings` 与本地 `"asset://..."` `visual.avatar_url`（存档后新增且快照不存在的角色随回滚移除） |
 | `regions`（大区信息） | **回滚 + 保留本地底图** | 回滚大区数据，对快照中仍存在的大区**保留**当前本地 `"asset://..."` `background_image_url` |
 | `locations`、`relations`、`events`、`event_participants`、`daily_summaries`、`story_arcs`、`secret_diaries`、`todos`（8 张纯剧情表） | **完整回滚业务态** | 恢复至存档时刻的世界剧情状态，不恢复冗余调试 Trace |
-| `player_profile`（玩家档案） | **保留** | 不抹除玩家最新档案；仅修复读档后悬空的 `home_location_id` |
+| `journeys`（行程） | **完整回滚** | 使用存档中的玩家与 NPC 行程 |
+| `npc_movement_intents`（NPC 移动意图） | **保留** | 意图表独立于快照 |
+| `player_profile`（玩家档案） | **保留** | 仅修复读档后悬空的 `home_location_id` |
 | `proactive_logs`（主动联系与发图日志） | **保留** | 已推到手机的消息与当日现实配额不可时光倒流 |
 | `compiler_drafts`（待审 Wiki 草案） | **保留** | 保留尚未审批入库的编译草案 |
 | `module_kv`（通用模组扩展表） | **保留** | 保留运行数据、用量和闲置反哺水位线；默认不重放已消费的旧聊天 |
-| `snapshots`（快照表，计入 16 张核心／扩展表） | **保留** | 快照历史不回滚 |
-| `schema_migrations`（独立迁移表，不计入上述 16 张） | **只保留、不回滚** | 保留已提交的迁移版本记录 |
+| `snapshots`（快照表） | **保留** | 保留快照历史 |
+| `schema_migrations`（独立迁移表） | **保留** | 保留已提交的迁移版本记录 |
 
 - **`ext` 归类**：`world_state.ext["<模组名>"]["story"]` 存剧情扩展并回滚，`["runtime"]` 存运行扩展并保留；未分类的旧键保留当前值。其他实体的 `ext` 跟随所属业务实体或子结构的回滚/保留策略（例如 `channel_bindings[].ext` 随绑定保留）。需要独立保留的模组数据放入 `module_kv`，不混入剧情 `ext`。
 
+- `sync_map_catalog_to_db` 首次遇到旧拓扑存档时，在事务中清空旧世界数据与快照，用选定信标目录和首发包重建，并保留数据库表结构及迁移记录。同体系 `beacon_v3` 版本增量同步保留剧情与历史行程，为失效的玩家位置、家园和角色位置回退到安全锚点。
 ### 3. 多角色记忆隔离铁律（防越权知情/失忆）
 1. **L1 短期事件（导演与私聊明确分工）**：
    - 世界导演推演读取全局**近 8 条**事件；
@@ -360,6 +378,6 @@ class UIPanelSpec(BaseModel):
 - 存储目录：`<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_solaris_world/assets/`（按相对路径自动推导）；
 - **安全校验铁律**：
   - 扩展名白名单统一为 **`png` / `jpg` / `jpeg` / `webp`**（文件名仅允许安全字符，严格防 `../` 路径穿越）；
-  - 体积上限 **≤ 5 MB 指 Base64 解码后的真实图片字节数**（提前拒绝超长 Base64 字符串防内存放大）；
+  - `max_upload_size_mb` 限制 Base64 解码后的图片字节数，默认 **50 MiB**，`0` 表示插件端不限大小。启用上限时会提前检查 Base64 长度。
   - 必须校验图片真实**文件头魔数（Magic Bytes）**（PNG `\x89PNG\r\n\x1a\n`、JPEG `\xff\xd8\xff`、WebP `RIFF....WEBP`），防止伪装文件上传；
   - 数据模型字段 `avatar_url` / `background_image_url` 引用本地上传素材时统一存储 `"asset://<asset_name>"` 前缀。

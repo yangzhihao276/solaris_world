@@ -15,7 +15,7 @@
 | 调试 | `/astrbot_plugin_solaris_world/console/debug/logs` | `console/debug/logs` |
 | 卡带 | `/astrbot_plugin_solaris_world/console/mod/<route_namespace>/<sub_path>` | `console/mod/<route_namespace>/<sub_path>` |
 
-- `self.context.register_web_api(full_path, handler, ["GET"], "中文接口说明")` 的第三个参数必须为方法列表。AstrBot 的无参异步 handler 用 `astrbot.api.web.request` 读取 `request.args` 或 `await request.json(default={})`；再调用框架无关的 handler，使用 `JSONResponse` 保留其真实 HTTP 状态码。
+- `self.context.register_web_api(full_path, handler, ["GET"], "中文接口说明")` 的第三个参数是方法列表。JSON 接口读取 `request.query`（兼容 `request.args`）或 `await request.json(default={})`，用 `JSONResponse` 返回真实 HTTP 状态。瓦片和叠加层的直接 HTTP 接口接收路径参数并在成功时返回图片。
 - 首发卡带命名空间固定为 `world_packs`、`director`、`chat_bridge`、`content_compiler`、`proactive`、`visual_nai`，不带 `mod_`。各卡带 `web_routes()` 返回 `RouteSpec`，`path` 仅填相对尾段；handler 返回 `(http_status, data_or_error)`。
 
 ### 2. 响应、门禁与脱敏
@@ -203,11 +203,24 @@ type PlayerTodo = {
   status: TodoStatus; source_summary: string; created_at: Iso; ext: JsonObject;
 };
 type SnapshotSummary = { id: string; label: string; is_auto: boolean; created_at_iso: Iso; world_time_iso: Iso; tick_count: int };
+type MapLoadStatus = {
+  ready: boolean; requested_version: string; active_version: string | null; error_message: string | null;
+  schema_version: string | null; node_count: int; edge_count: int; world_units_per_meter: float | null;
+};
+type RouteStep = {
+  edge_id: string; from_id: string; to_id: string; world_minutes: float;
+  kind: "explicit" | "hub_teleport" | "floor_change"; mode: string[];
+  verified: boolean; unlock_condition: string;
+};
+type RoutePlan = {
+  origin_id: string; destination_id: string; map_version: string; total_minutes: float;
+  steps: RouteStep[]; node_ids: string[];
+};
 ```
 
 `Required<T>`、`Partial<T>`、`Pick<T, Keys>`、`Omit<T, Keys>` 与 `&` 分别表示全部必填、全部可选、取字段、排除字段和合并字段。内部 `clock_mode="accelerated"`（如按数据契约保存）在出参映射为 `"scaled"`，请求反向映射；API 不接收 `"accelerated"`。低功耗字段、`is_primary` 在内部旧数据缺失时补默认，不改写既有持久化枚举。`affinity` / `impression` 仅是关系写入字段名，对外读取与导出使用 `affection` / `latest_impression`。
 
-## 二、微内核主干接口（17 条）
+## 二、微内核主干接口
 
 ### 1. 能力清单与首屏聚合
 
@@ -236,13 +249,13 @@ type Manifest = {
 
 #### `GET console/bootstrap`
 - **Query**：无。
-- **`data`**：`{ world_state: WorldState, player_profile: PlayerProfile, regions: RegionPack[], locations: LocationNode[], characters: CharacterProfile[], relations: RelationEdge[], active_arcs: StoryArc[], pending_todos: PlayerTodo[], available_providers: {id: string, label: string, driver_type: string}[], available_sessions: {session_umo: string, channel_type: string, label: string, bound_character_id: string | null}[], badges: {pending_drafts: int, pending_todos: int, recent_errors: int}, llm_usage_today: LlmUsageToday }`。
+- **`data`**：`{ world_state: WorldState, player_profile: PlayerProfile, regions: RegionPack[], locations: LocationNode[], characters: CharacterProfile[], relations: RelationEdge[], active_arcs: StoryArc[], pending_todos: PlayerTodo[], available_providers: {id: string, label: string, driver_type: string}[], available_sessions: {session_umo: string, channel_type: string, label: string, bound_character_id: string | null}[], badges: {pending_drafts: int, pending_todos: int, recent_errors: int}, llm_usage_today: LlmUsageToday, map_status: MapLoadStatus, supported_versions: string[], max_upload_bytes: int | null }`。不限大小时 `max_upload_bytes=null`。
 - **关键错误**：无专用错误码；聚合读取异常走统一 `500`。无可用 Provider/会话返回空数组；未被启用绑定占用的会话 `bound_character_id=null`，占用按 `(channel_type, session_umo)` 判断。`recent_errors` 是过去 24 小时 `ERROR` 条数；`pending_todos` 数组只含 `pending`。`regions[].locations` 与顶层 `locations` 来自同一状态视图，后者为扁平列表。
 - `llm_usage_today` 聚合现实自然日实际向 Provider 发起并登记的调用（重试或切换若实际调用 Provider 则另计）；`by_purpose` 按 `manifest.llm_purposes[].key` 聚合，可缺未产生使用量的用途。无使用时回 0 与 `{}`；只读演练不写用量，若调用上游仍可能产生费用。
 
 #### `GET console/status`
 - **Query**：无。
-- **`data`**：`{ tick_count: int, tick_running: bool, debug_mode: bool, world_time_iso: Iso, global_weather: string, latest_event_id: string | null, today_proactive_count: int, today_image_count: int, recent_error_count: int, low_power_mode: bool, effective_tick_interval_minutes: int, llm_usage_today: LlmUsageToday }`。
+- **`data`**：`{ tick_count: int, tick_running: bool, debug_mode: bool, world_time_iso: Iso, global_weather: string, latest_event_id: string | null, today_proactive_count: int, today_image_count: int, recent_error_count: int, low_power_mode: bool, effective_tick_interval_minutes: int, llm_usage_today: LlmUsageToday, map_status: MapLoadStatus, supported_versions: string[] }`。
 - **关键错误**：无专用错误码；状态读取异常走统一 `500`。首次无事件时 `latest_event_id=null`；今日发送/发图计数取现实自然日内已真实送达的数量，`recent_error_count` 与首屏角标口径相同。`low_power_mode` 是当前降频状态，不是配置开关；`effective_tick_interval_minutes` 是实际墙钟间隔，暂停状态仍报告所计算的间隔，但不会调度暂停中的常规心跳。
 
 ### 2. 设置、时钟、玩家、存档与素材
@@ -254,9 +267,9 @@ type Manifest = {
 - 启用巡航后，以 `last_player_activity_at_iso` 为闲置基准（无活跃记录时以首次启用巡航的现实时间为基准）；达到阈值后有效间隔为 `min(1440, ceil(tick_interval_minutes * low_power_multiplier))` 分钟。关闭开关、收到绑定会话中的玩家消息或玩家显式操作控制台时恢复基础间隔；后台轮询和只读演练不刷新活跃时间。巡航不修改世界时间倍率或取消暂停。
 
 #### `POST console/player/move`
-- **JSON**：`{ location_id: string }`，必填现有地点 ID；不替玩家自动移动。重复移动到当前位置幂等成功。
-- **`data`**：`{ world_state: WorldState, present_characters: PresentCharacter[] }`，仅当前位置的非休眠角色，角色投影精确字段见一-4，不返回绑定、密钥、人设全文或心声。
-- **关键错误**：`400 INVALID_REQUEST`（地点 ID 缺失或无效类型）、`404 LOCATION_NOT_FOUND`。
+- **JSON**：`{ location_id: string }`，传目的信标的 `kuro_id`。方案 B 按当前通行条件重新算路，原子写入位置、世界钟和行程。
+- **`data`**：`{ world_state: WorldState, present_characters: PresentCharacter[], journey_id: string | null, total_minutes: float, map_version: string, steps: RouteStep[], world_time: Iso }`。返回抵达地点的非休眠角色。重复移动到当前位置时 `journey_id=null`、`total_minutes=0`、`steps=[]`。
+- **关键错误**：`400 INVALID_REQUEST`、`404 LOCATION_NOT_FOUND`、`409 ROUTE_UNREACHABLE`、`409 TICK_IN_PROGRESS`、`409 PLAYER_TRAVEL_STATE_CHANGED`、`503 MAP_UNAVAILABLE`。
 
 #### `POST console/settings/save`
 - **JSON**：`{ world_settings?: WorldSettingsPatch, player_profile?: Partial<Omit<PlayerProfile, "id">>, enabled_modules?: Record<string, bool>, module_settings?: Record<string, JsonObject> }`；所有组、组内字段可选，省略不改动，空对象为不更新。`player_profile.id` 固定且不可写；`home_location_id` 必须引用现有节点。
@@ -277,8 +290,8 @@ type Manifest = {
 
 #### `POST console/snapshots/restore`
 - **JSON**：`{ snapshot_id: string }`，必填。
-- **`data`**：`{ restored_id: string, backup_id: string, warnings?: string[] }`；无警告省略该键。确认目标存在且取得与 Tick 共用的互斥后，生成读档前安全备份并原子恢复，遵循 [16 张核心／扩展表 + 1 张迁移表的读档归属清单](./02_DATA_CONTRACT.md#2-时光机快照保留策略与-16-张核心扩展表--1-张迁移表的读档归属清单)（`schema_migrations` 只保留、不回滚），低功耗配置与其他运行设置一并保留。
-- **关键错误**：`400 INVALID_REQUEST`、`404 SNAPSHOT_NOT_FOUND`（不存在时不建备份）、`409 TICK_IN_PROGRESS`（世界正推演，不读档、不建备份）。
+- **`data`**：`{ restored_id: string, backup_id: string, warnings?: string[] }`。有效目标取得共享调度锁后生成保护性备份，再按契约原子恢复。 [快照与读档归属](./02_DATA_CONTRACT.md#2-时光机快照与读档归属)
+- **关键错误**：`400 INVALID_REQUEST`、`400 SNAPSHOT_MAP_INCOMPATIBLE`、`404 SNAPSHOT_NOT_FOUND`、`409 TICK_IN_PROGRESS`。
 
 #### `POST console/snapshots/delete`
 - **JSON**：`{ snapshot_id: string }`，必填。
@@ -286,16 +299,34 @@ type Manifest = {
 - **关键错误**：`400 INVALID_REQUEST`、`400 AUTO_SNAPSHOT_PROTECTED`（不允许手动删除自动快照）、`404 SNAPSHOT_NOT_FOUND`。
 
 #### `POST console/assets/upload`
-- **JSON**：`{ filename: string, mime_type: "image/png" | "image/jpeg" | "image/webp", data_base64: string }`，均必填；`data_base64` 是不带 `data:` 前缀的 Base64，解码后不超过 5 MB。输入文件名防穿越，扩展名白名单 `png/jpg/jpeg/webp`，真实文件魔数、扩展名与 MIME 必须相符。反向代理允许至少 10 MB 请求体。
+- **JSON**：`{ filename: string, mime_type: "image/png" | "image/jpeg" | "image/webp", data_base64: string }`，均必填。`data_base64` 不带 `data:` 前缀，扩展名、MIME 与文件头须一致。`max_upload_size_mb` 默认 `50` MiB，限制解码后的图片，`0` 表示插件端不限大小。反向代理需为 Base64 和 JSON 预留传输空间。 [部署模板](../SERVER_HANDOFF.example.md#三地图与上传部署核验)
 - **`data`**：`{ asset_name: string, asset_url: string, content_hash: string, size_bytes: int }`；`content_hash` 是原始图片字节的 SHA-256 全长小写十六进制，`asset_name = sha256[:16].<ext>`，JPEG 统一用 `jpg`。`asset_url = "asset://<asset_name>"`，`size_bytes` 为真实字节数。同内容幂等复用，返回已有 `asset_name`；不得覆盖同短哈希但不同全文哈希的素材，不改写已分配的 URL。
-- **关键错误**：`400 INVALID_ASSET`（文件名、Base64、体积、文件类型或魔数不合法）、`409 ASSET_HASH_COLLISION`（短名称碰撞且完整哈希不同）。
+- **关键错误**：`400 INVALID_ASSET`（文件名、Base64、体积、文件类型或魔数不合法）、`409 ASSET_HASH_COLLISION`（短名称碰撞）、`413 UPLOAD_BODY_TOO_LARGE`（超过插件 HTTP 请求体上限）。
 
 #### `GET console/assets/get`
 - **Query**：`{ name: string }`，必填，只接受 `asset_name`，不接受前缀、目录或路径分隔符。
 - **`data`**：`{ filename: string, mime_type: "image/png" | "image/jpeg" | "image/webp", content_hash: string, size_bytes: int, data_url: string }`；`filename` 为请求的素材名，`data_url` 形如 `data:<mime_type>;base64,...`。文件名内容不可变，供前端缓存为 Blob。
 - **关键错误**：`400 INVALID_ASSET_NAME`、`404 ASSET_NOT_FOUND`（合法名称无对应文件）。
 
-### 3. 开发者调试接口（全部要求 `debug_mode=true`）
+### 3. 版本地图与图片
+
+#### `GET console/map/catalog`
+
+- 无查询参数。返回 `{ map_status, supported_versions, regions, beacons, edges, places, placement, imagery }`。地理 DTO 沿用 `kernel/map/models.py` 的序列化字段，每个信标附 `display_name`，优先使用世界库中的地点文案。
+- `imagery.tiles` 按缩放级别列出可用瓦片的 `[x, y]` 索引。`imagery.overlays` 列出叠加层的 `id/state_id/kind/level/floor_id/gravity_type/label/default_on/images`，每张图含相对 `path` 和拼接像素 `box`。地图目录未就绪返回 `503 MAP_UNAVAILABLE`。
+
+#### `GET console/map/route`
+
+- 查询 `{ origin_id: string, destination_id: string }`，均为信标 `kuro_id`。返回 `RoutePlan & { cross_region: boolean, uses_hub_teleport: boolean, uses_floor_change: boolean }`。预览使用当前剧情通行条件，只读。
+- 关键错误为 `400 INVALID_REQUEST`、`404 LOCATION_NOT_FOUND`、`409 ROUTE_UNREACHABLE`、`503 MAP_UNAVAILABLE`。
+
+#### `GET console/map/image` 与二进制图片路由
+
+- Bridge 查询 `{ kind: "tiles" | "overlays", path: string }`，返回 `{ mime_type: string, data_base64: string }`。
+- 直接 HTTP 路由注册为 `/astrbot_plugin_solaris_world/console/map/tiles/<path:path>` 和 `/astrbot_plugin_solaris_world/console/map/overlays/<path:path>`。对应图片路径为 `console/map/tiles/*` 和 `console/map/overlays/*`，使用目录清单中的相对路径。成功时返回图片字节及正确的 Content-Type。
+- 图片读取由 `kernel/map_web.py` 限定在 `maps/shared/` 的对应资源目录。业务错误包括 `400/403/404 MAP_IMAGE_UNAVAILABLE`，Bridge 缺图片服务或文件时也可能返回 `404 MAP_IMAGE_NOT_FOUND`。
+
+### 4. 开发者调试接口（全部要求 `debug_mode=true`）
 
 #### `POST console/debug/channel/test`
 - **JSON**：`{ character_id: string, binding_index?: int, send_handshake?: bool }`；角色 ID 必填，`send_handshake` 默认 `false`。索引从 0 开始，显式索引针对角色原始绑定数组；省略选启用的主绑定，否则选启用绑定子序列的第 0 个。
@@ -351,19 +382,19 @@ type LogExport = {
 ### 1. 世界内容包（`world_packs`）
 
 #### `POST console/mod/world_packs/region/save`
-- **JSON**：`{ id: string } & Partial<Omit<RegionPack, "id" | "locations" | "locked_fields">>`。`id` 必填；创建时 `name` 必填，其余默认：`theme_accent="#d4af37"`、`theme_secondary="#2fb8a6"`、`background_image_url=""`、`description=""`、`source_urls=[]`、`ext={}`；更新只写传入项，`ext` 传入时整体替换。底图接受空值、HTTP(S) URL 或已存在的 `asset://<asset_name>` 字符串；地点通过 `location/save` 独立管理。
-- **`data`**：`{ region: RegionPack }`，含当前 `locations`；成功后自动把手动变更字段并入 `locked_fields`。
-- **关键错误**：`400 INVALID_REGION`（创建缺必要字段、字段不合法）、`404 ASSET_NOT_FOUND`（本地底图引用不存在）。
+- **JSON**：`{ id: string } & Partial<Omit<RegionPack, "id" | "locations" | "locked_fields">>`。创建须 `name`。仅自定义分区可变更 `background_image_url`，支持空值、HTTP(S) 或已存在的 `asset://<asset_name>`。
+- **`data`**：`{ region: RegionPack }`，含当前 `locations`，人工修改字段并入 `locked_fields`。
+- **关键错误**：`400 INVALID_REGION`、`404 ASSET_NOT_FOUND`、`409 MAP_SOURCE_READ_ONLY`。
 
 #### `POST console/mod/world_packs/location/save`
-- **JSON**：单条 `LocationPatch` 或 `{ locations: LocationPatch[] }`，批量非空，不得混用。`LocationPatch = Pick<LocationNode, "id" | "x" | "y"> & Partial<Omit<LocationNode, "id" | "x" | "y" | "locked_fields">>`。`id/x/y` 必填；坐标有限且在 `0..100`。创建另须 `region_id/name/atmosphere`，其他字段默认 `subtitle=""`、`node_type="landmark"`、`neighbors=[]`、`danger_level=0`（范围 `0..5`）、`current_weather=null`、`tacet_anomaly=false`、`ext={}`；更新只写传入项，数组和 `ext` 按值替换。手动变更的字段进入 `locked_fields`。
-- **`data`**：`{ locations: LocationNode[] }`；响应顺序与输入一致，单条也回长度为 1 的数组。
-- **关键错误**：`400 INVALID_LOCATION`（缺字段、越界、同批 ID 重复或非法邻接）、`404 REGION_NOT_FOUND`（所属大区不存在）、`404 LOCATION_NOT_FOUND`（引用的邻接节点不存在）。按候选最终状态统一校验（支持引用同批新建节点），在单一事务里写入，任一行失败整批回滚；错误的中文 `message` 指明 `locations[i]`（从 0 开始）、节点 ID（若有）和出错字段。
+- **JSON**：单条地点补丁或 `{ locations: LocationPatch[] }`（非空）。`id` 必填。地图源信标可更新显示和场景字段，例如 `name`、`subtitle`、`atmosphere`。所属分区、坐标、类型、邻接及地理扩展属性由地图源管理。自定义地点需提供 `x/y`，创建时还需 `region_id/name/atmosphere`。
+- **`data`**：`{ locations: LocationNode[] }`，与输入同序。人工修改字段并入 `locked_fields`。
+- **关键错误**：`400 INVALID_LOCATION`、`404 REGION_NOT_FOUND`、`404 LOCATION_NOT_FOUND`、`409 MAP_SOURCE_READ_ONLY`。批量按候选最终状态校验，任一项失败则整批回滚。
 
 #### `POST console/mod/world_packs/location/delete`
 - **JSON**：`{ location_id: string }`，必填。
 - **`data`**：`{ deleted_id: string, removed_relations_count: int }`；计数为删除的入/出地图邻接引用数，不是人物关系边数；原子清理连边和节点。
-- **关键错误**：`400 INVALID_REQUEST`、`404 LOCATION_NOT_FOUND`、`409 LOCATION_IN_USE`（仍被玩家位置、家园或角色当前位置等必须保留的记录引用；不产生悬空引用）。
+- **关键错误**：`400 INVALID_REQUEST`、`404 LOCATION_NOT_FOUND`、`409 LOCATION_IN_USE`（玩家位置、家园或角色仍引用该地点）、`409 MAP_SOURCE_READ_ONLY`（地图源信标）。
 
 #### `POST console/mod/world_packs/character/save`
 - **JSON**：`{ id: string, visual?: Partial<VisualProfile>, channel_bindings?: Partial<ChannelBinding>[] } & Partial<Omit<CharacterProfile, "id" | "visual" | "channel_bindings" | "locked_fields">>`。`id` 必填；可改字段为上式列出的角色档案、状态、视觉及绑定字段。创建必填 `name/personality/visual.danbooru_name_hint`，其他角色/视觉字段沿用 [数据契约二-3](./02_DATA_CONTRACT.md) 的默认值；更新省略保持原值，`visual` 按字段合并，其余传入的数组/字典整体替换。`current_location_id` 必须有效，三个状态分值 `0..100`；成功后合并人工字段锁。
@@ -379,7 +410,7 @@ type LogExport = {
 #### `GET console/mod/world_packs/export`
 - **Query**：无。
 - **`data`**：`{ schema_version: "2.0", exported_at_iso: Iso, player_profile: PlayerProfile, regions: RegionPack[], locations: LocationNode[], characters: CharacterProfile[], relations: RelationEdge[], story_arcs: StoryArc[] }`。
-- 与首发 11 份 JSON 同构聚合：玩家档案 1 份、大区 2 份、角色 6 份、初始关系 `relations.json` 1 份、序幕/暗线 1 份。`regions[].locations` 保留首发区包嵌套结构，顶层 `locations` 提供同一份节点的扁平视图（导入按 ID 一次校验写入，不重复插入）。数组按相应实体 ID 升序，关系按 `(source_id,target_id)` 升序；不导出存档、日志或通道绑定，`asset://...` 只导出引用，不打包素材文件。
+- 脱敏导出聚合当前库的内容和地图投影。`regions[].locations` 与顶层 `locations` 是同一批地点。数组按实体 ID 升序，关系按 `(source_id,target_id)` 升序，角色绑定返回空数组。导出包含 `asset://` 引用，瓦片等版本资源随 `maps/` 分发。
 - **关键错误**：无专用错误码；额外遵循统一的卡带停用/`500` 规则。
 
 ### 2. 世界导演（`director`）
@@ -471,7 +502,7 @@ type DiffItem = {
 #### `POST console/mod/content_compiler/commit`
 - **JSON**：`{ draft_id: string, patched_payload?: DraftPatch }`；ID 必填，省略补丁使用原草案；补丁为与该草案 `draft_type` 对应的字段对象，按顶层键合并草案、数组整体替换，`id` 若传必须等于原 `target_id`。硬拒绝 `channel_bindings`、`active_tier` 出现在提交补丁或草案待写入字段中（禁止借任意扩展字段覆盖正式实体）。与最新正式实体比较，未变更的锁定字段可保留；人工补丁尝试覆盖锁定字段时拒绝；原草案中的被锁建议不应用。新增角色保持默认活跃层级及空绑定。
 - **`data`**：`{ draft_id: string, committed_type: DraftType, target_id: string }`；在同一事务通过字段保护后写正式实体并把草案标记为 `committed`。
-- **关键错误**：`400 INVALID_DRAFT_PAYLOAD`（结构、值、目标 ID 无效）、`400 COMPILER_FIELD_FORBIDDEN`（触及硬禁止字段）、`404 DRAFT_NOT_FOUND`、`409 DRAFT_NOT_PENDING`、`409 LOCKED_FIELD_CONFLICT`（补丁试图覆盖锁定字段）。
+- **关键错误**：`400 INVALID_DRAFT_PAYLOAD`、`400 COMPILER_FIELD_FORBIDDEN`、`404 DRAFT_NOT_FOUND`、`409 DRAFT_NOT_PENDING`、`409 LOCKED_FIELD_CONFLICT`、`409 MAP_SOURCE_READ_ONLY`（草案试图改动地图源地理字段）。
 
 #### `POST console/mod/content_compiler/discard`
 - **JSON**：`{ draft_id: string }`，必填。
