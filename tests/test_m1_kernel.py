@@ -1037,7 +1037,7 @@ def test_asset_rejects_invalid_read_name_without_disk_path(tmp_path, name):
 
 STORY_TABLES = (
     "world_state", "characters", "regions", "locations", "relations", "events", "event_participants",
-    "daily_summaries", "story_arcs", "secret_diaries", "todos",
+    "daily_summaries", "story_arcs", "secret_diaries", "todos", "journeys",
 )
 RETAINED_TABLES = ("player_profile", "proactive_logs", "compiler_drafts", "module_kv", "snapshots")
 
@@ -1051,7 +1051,7 @@ def read_tables(connection, names):
 
 
 async def database_tables(database):
-    """按契约清单读取整库，供故障用例确认 17 表均没有部分写入。"""
+    """按契约清单读取整库，供故障用例确认没有部分写入。"""
     return await database._run(lambda conn: read_tables(conn, (*STORY_TABLES, *RETAINED_TABLES, "schema_migrations")))
 
 
@@ -1169,8 +1169,8 @@ async def test_db_snapshot_exact_rollback_and_retention(world, wall_clock):
 
     codec, version, compressed = await db._run(lambda conn: snapshot_blob(conn, snapshot["id"]))
     raw = zlib.decompress(compressed)
-    data = json.loads(raw.decode("utf-8"))
-    assert (codec, version) == ("zlib", 1) and len(compressed) < len(raw)
+    data = json.loads(raw.decode("utf-8"))["tables"]
+    assert (codec, version) == ("zlib", 2) and len(compressed) < len(raw)
     assert set(data) == set(STORY_TABLES)
     assert "trace" not in data["events"][0]["data_json"] and "旧世界纪要".encode() in raw
 
@@ -1214,13 +1214,13 @@ async def test_db_snapshot_exact_rollback_and_retention(world, wall_clock):
     })
     later_snapshot = await db.create_snapshot("后续故事")
     current_tables = await database_tables(db)
-    for name in STORY_TABLES:
+    for name in set(STORY_TABLES) - {"journeys"}:
         assert saved_tables[name] != current_tables[name], name
 
     result = await db.rollback_snapshot(snapshot["id"])
     assert set(result) == {"restored_id", "backup_id"} and result["restored_id"] == snapshot["id"]
     backup_payload = (await db._run(lambda conn: snapshot_blob(conn, result["backup_id"])))[2]
-    restored_backup = json.loads(zlib.decompress(backup_payload))
+    restored_backup = json.loads(zlib.decompress(backup_payload))["tables"]
     assert {row["id"] for row in restored_backup["events"]} == {"saved_event", "new_event"}
     assert restored_backup["world_state"][0]["data_json"]["global_weather"] == "fixture_storm"
     restored_tables = await database_tables(db)
@@ -2065,7 +2065,7 @@ async def test_restore_keeps_current_schema_version(world):
     blob = await db._run(lambda conn: conn.execute(
         "SELECT payload_blob FROM snapshots WHERE id=?", (snapshot["id"],)
     ).fetchone()[0])
-    saved = json.loads(zlib.decompress(blob))["world_state"][0]["data_json"]
+    saved = json.loads(zlib.decompress(blob))["tables"]["world_state"][0]["data_json"]
     assert (saved["schema_version"], saved["tick_count"]) == ("1.9", 7)
     current = await db.update_world_state({"schema_version": "2.0", "tick_count": 19})
     assert (current.schema_version, current.tick_count) == ("2.0", 19)

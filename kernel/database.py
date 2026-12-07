@@ -30,6 +30,7 @@ from .contracts import (
 )
 from .event_bus import EventBus
 from .logger import API_KEY_CONFIGURED
+from .map import Journey, JourneyStatus
 from .models import (
     CharacterProfile, ChannelBinding, LocationNode, NpcMovementFeedback, NpcMovementIntent,
     PlayerProfile, PlayerTodo, RegionPack, RelationEdge, RelationStage, SecretDiary, StoryArc,
@@ -45,6 +46,18 @@ _WALL_TZ = timezone(timedelta(hours=8))
 _MIGRATION_NAME = re.compile(r"([0-9]+)_.+\.sql")
 _EVENT_ORDER = "world_time_iso DESC, tick_id DESC, id DESC"
 _SNAPSHOT_FIELDS = "id, label, is_auto, created_at_iso, world_time_iso, tick_count"
+MAP_FORMAT = "beacon_v3"
+_MAP_NAMESPACE = "world_map"
+_MAP_KEY = "catalog"
+_LEGACY_REGIONS = {"jinzhou", "black_shores"}
+_LEGACY_LOCATIONS = re.compile(
+    r"(?:jinzhou_(?:hub|city_hall|panhua|safehouse|beacon|watchridge|tacet_hollow)"
+    r"|black_shores_(?:beacon|greenhouse|relay|watchtower|silent_reef))"
+)
+_JOURNEY_COLUMNS = (
+    "journey_id", "actor_id", "origin_id", "destination_id", "map_version", "route_json",
+    "total_minutes", "departed_at", "eta_at", "arrived_at", "status", "created_at",
+)
 _USAGE_FIELDS = ("call_count", "prompt_tokens", "completion_tokens", "total_tokens")
 _RELATION_THRESHOLDS = ((0, 0), (25, 25), (50, 50), (72, 70), (90, 88))
 _RELATION_LIMITS = {"mod_director": 12, "mod_chat_bridge": 8}
@@ -82,7 +95,12 @@ _ROLLBACK_COLUMNS = {
     "story_arcs": ("id", "status", "data_json"),
     "secret_diaries": ("id", "character_id", "world_date", "created_at", "data_json"),
     "todos": ("id", "character_id", "status", "created_at", "data_json"),
+    "journeys": _JOURNEY_COLUMNS,
 }
+_WORLD_TABLES = (
+    "npc_movement_intents", "snapshots", "compiler_drafts", "proactive_logs",
+    "module_kv", "player_profile", *reversed(_ROLLBACK_COLUMNS),
+)
 _MODEL_TABLES = {
     "world_state": WorldState, "player_profile": PlayerProfile, "regions": RegionPack,
     "locations": LocationNode, "characters": CharacterProfile, "relations": RelationEdge,
@@ -482,6 +500,39 @@ class WorldDatabase:
             if self._connection is not None:
                 await self._run_locked(self._connection.close)
                 self._connection = None
+
+    def _map_metadata(self, db: sqlite3.Connection) -> _Json | None:
+        value = self._module_value(db, _MAP_NAMESPACE, _MAP_KEY)
+        return value if isinstance(value, dict) and value.get("map_format") == MAP_FORMAT else None
+
+    def _set_map_metadata(self, db: sqlite3.Connection, metadata: _Json) -> None:
+        self._put_module_value(db, _MAP_NAMESPACE, _MAP_KEY, metadata)
+
+    def _has_legacy_map(self, db: sqlite3.Connection, metadata: _Json | None) -> bool:
+        raw, = db.execute("SELECT data_json FROM world_state WHERE id=1").fetchone()
+        if metadata is None:
+            # 001 迁移仅写入时钟起点，任何其他内容均属于已有存档。
+            return json.loads(raw).keys() != {"world_time_iso"} or any(
+                db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+                for table in _WORLD_TABLES if table != "world_state"
+            )
+
+        regions = {row[0] for row in db.execute("SELECT id FROM regions")}
+        if regions & _LEGACY_REGIONS:
+            return True
+        positions = db.execute(
+            "SELECT id FROM locations UNION SELECT current_location_id FROM characters "
+            "UNION SELECT home_location_id FROM player_profile "
+            "UNION SELECT json_extract(data_json, '$.player_location_id') FROM world_state"
+        )
+        return any(value and _LEGACY_LOCATIONS.fullmatch(value) for (value,) in positions)
+
+    def _reset_world(self, db: sqlite3.Connection) -> None:
+        """在播种事务中清空旧世界，保留表结构和迁移账本。"""
+        for table in _WORLD_TABLES:
+            db.execute(f"DELETE FROM {table}")
+        db.execute("DELETE FROM sqlite_sequence WHERE name='proactive_logs'")
+        _put_model(db, "world_state", WorldState(world_time_iso=self._stamp()))
 
     async def get_world_state(self) -> WorldState:
         """返回内部世界模型，HTTP 层负责时钟枚举投影和运行配置脱敏。"""
@@ -1507,6 +1558,72 @@ class WorldDatabase:
 
         return await self._run(read)
 
+    @staticmethod
+    def _journey_from_row(row: Mapping[str, Any]) -> Journey:
+        data = dict(row)
+        data["route"] = json.loads(data.pop("route_json"))
+        total = data.pop("total_minutes")
+        data.pop("created_at")
+        journey = Journey.model_validate_json(_json(data))
+        if (
+            (journey.origin_id, journey.destination_id, journey.map_version)
+            != (journey.route.origin_id, journey.route.destination_id, journey.route.map_version)
+            or journey.route.total_minutes != total
+            or (journey.status == JourneyStatus.COMPLETED) != (journey.arrived_at is not None)
+        ):
+            raise ValueError("行程与路线记录不一致")
+        return journey
+
+    async def record_journey(self, journey: Journey) -> Journey:
+        """保存行程并保留首次落库时间。"""
+        data = journey.model_dump(mode="json", exclude={"route"})
+        data["route_json"] = journey.route.model_dump_json()
+        data["total_minutes"] = journey.route.total_minutes
+        data["created_at"] = self._stamp()
+        try:
+            journey = self._journey_from_row(data)
+        except ValueError:
+            raise DatabaseError(400, "INVALID_JOURNEY", "行程字段或路线无效") from None
+
+        def save(db: sqlite3.Connection, _: list[_Notice]) -> Journey:
+            if journey.actor_id != PLAYER_ID:
+                self._character(db, journey.actor_id)
+            for key in {*journey.route.node_ids, journey.origin_id, journey.destination_id}:
+                self._require_location(db, key)
+            previous = db.execute(
+                "SELECT created_at FROM journeys WHERE journey_id=?", (journey.journey_id,),
+            ).fetchone()
+            if previous is not None:
+                data["created_at"] = previous[0]
+            _upsert(db, "journeys", _JOURNEY_COLUMNS, ("journey_id",), tuple(data[key] for key in _JOURNEY_COLUMNS))
+            return journey
+
+        return await self._write(save)
+
+    async def get_journey(self, journey_id: str) -> Journey | None:
+        _required_id(journey_id)
+
+        def read(db: sqlite3.Connection) -> Journey | None:
+            row = db.execute("SELECT * FROM journeys WHERE journey_id=?", (journey_id,)).fetchone()
+            return self._journey_from_row(row) if row is not None else None
+
+        return await self._run(read)
+
+    async def query_journeys(
+        self, actor_id: str, *, status: JourneyStatus | None = None, limit: int = 50,
+    ) -> list[Journey]:
+        _required_id(actor_id)
+        if type(limit) is not int or limit < 1 or (status is not None and status not in tuple(JourneyStatus)):
+            raise DatabaseError(400, "INVALID_REQUEST", "行程筛选条件无效")
+        predicate = " AND status=?" if status is not None else ""
+        args = (actor_id, status, limit) if status is not None else (actor_id, limit)
+        return await self._run(lambda db: [
+            self._journey_from_row(row) for row in db.execute(
+                f"SELECT * FROM journeys WHERE actor_id=?{predicate} ORDER BY departed_at DESC, journey_id DESC LIMIT ?",
+                args,
+            )
+        ])
+
     async def save_compiler_draft(self, draft: Mapping[str, Any]) -> _Json:
         """保存待审草案的内部 DTO，目标可引用尚未存在的世界实体。"""
         fields = (
@@ -1733,9 +1850,8 @@ class WorldDatabase:
             tick_count=row["tick_count"],
         )
 
-    @staticmethod
-    def _capture_snapshot(db: sqlite3.Connection) -> bytes:
-        """采集 11 张剧情表，同事务内使用一致视图；事件调试 Trace 不入档。"""
+    def _capture_snapshot(self, db: sqlite3.Connection) -> bytes:
+        """在同一事务中采集地图标识和剧情表，并去掉事件调试 Trace。"""
         tables = {}
         try:
             for table, columns in _ROLLBACK_COLUMNS.items():
@@ -1747,7 +1863,9 @@ class WorldDatabase:
                             data.pop("trace", None)
                         row["data_json"] = data
                 tables[table] = rows
-            return zlib.compress(_json(tables).encode("utf-8"))
+            metadata = self._map_metadata(db)
+            identity = {key: metadata[key] for key in ("map_format", "map_version", "catalog_digest")} if metadata else None
+            return zlib.compress(_json({"map": identity, "tables": tables}).encode("utf-8"))
         except (ValueError, TypeError, RecursionError):
             raise DatabaseStorageError("无法将世界数据编码为快照") from None
 
@@ -1761,7 +1879,7 @@ class WorldDatabase:
         )
         db.execute(
             f"INSERT INTO snapshots ({_SNAPSHOT_FIELDS}, payload_codec, payload_format_version, payload_blob) "
-            "VALUES (?, ?, ?, ?, ?, ?, 'zlib', 1, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, 'zlib', 2, ?)",
             (*snapshot.values(), self._capture_snapshot(db)),
         )
         if is_auto:
@@ -1801,8 +1919,9 @@ class WorldDatabase:
 
         return await self._write(delete)
 
-    @staticmethod
-    def _load_snapshot(db: sqlite3.Connection, snapshot_id: str) -> dict[str, list[_Json]]:
+    def _load_snapshot(
+        self, db: sqlite3.Connection, snapshot_id: str,
+    ) -> tuple[dict[str, list[_Json]], _Json | None]:
         """先验证编码版本、压缩流和表结构，再允许进入恢复调度。"""
         row = db.execute(
             "SELECT payload_codec, payload_format_version, payload_blob FROM snapshots WHERE id=?",
@@ -1810,14 +1929,18 @@ class WorldDatabase:
         ).fetchone()
         if row is None:
             raise DatabaseError(404, "SNAPSHOT_NOT_FOUND", "未找到指定快照")
-        if (row["payload_codec"], row["payload_format_version"]) != ("zlib", 1):
+        if (row["payload_codec"], row["payload_format_version"]) != ("zlib", 2):
             raise DatabaseError(400, "INVALID_REQUEST", "该快照使用了不支持的存档格式")
         try:
             decoder = zlib.decompressobj()
             raw = decoder.decompress(row["payload_blob"])
             if not decoder.eof or decoder.unused_data:
                 raise ValueError
-            tables = json.loads(raw.decode("utf-8"))
+            payload = json.loads(raw.decode("utf-8"))
+            if not isinstance(payload, dict) or payload.keys() != {"map", "tables"}:
+                raise ValueError
+            self._validate_snapshot_map(db, payload["map"])
+            tables = payload["tables"]
             if not isinstance(tables, dict) or tables.keys() != _ROLLBACK_COLUMNS.keys():
                 raise ValueError
             for key, columns in _ROLLBACK_COLUMNS.items():
@@ -1836,6 +1959,8 @@ class WorldDatabase:
                                 if item[col] != data[col]:
                                     raise ValueError
                         item["data_json"] = data
+                    elif key == "journeys":
+                        self._journey_from_row(item)
             if len(tables["world_state"]) != 1 or tables["world_state"][0]["id"] != 1:
                 raise ValueError
             expected = {
@@ -1845,9 +1970,39 @@ class WorldDatabase:
             participants = {(item["event_id"], item["character_id"]) for item in tables["event_participants"]}
             if participants != expected:
                 raise ValueError
+            if payload["map"] is not None:
+                self._validate_snapshot_locations(tables)
+        except DatabaseError:
+            raise
         except (ValueError, TypeError, KeyError, RecursionError, zlib.error):
             raise DatabaseError(400, "INVALID_REQUEST", "快照数据损坏或不完整，无法读档") from None
-        return tables
+        return tables, payload["map"]
+
+    def _validate_snapshot_map(self, db: sqlite3.Connection, identity: _Json | None) -> None:
+        current = self._map_metadata(db)
+        if current is None and identity is None:
+            return
+        if (
+            current is None or not isinstance(identity, dict)
+            or identity.get("map_format") != MAP_FORMAT
+            or not isinstance(identity.get("map_version"), str) or not identity["map_version"]
+            or identity.get("catalog_digest") != current["catalog_digest"]
+        ):
+            raise DatabaseError(400, "SNAPSHOT_MAP_INCOMPATIBLE", "快照地图与当前地图不兼容，无法读档")
+
+    @staticmethod
+    def _validate_snapshot_locations(tables: dict[str, list[_Json]]) -> None:
+        regions = {region["id"] for region in tables["regions"]}
+        locations = {location["id"] for location in tables["locations"]}
+        positions = [tables["world_state"][0]["data_json"]["player_location_id"]]
+        positions.extend(row["current_location_id"] for row in tables["characters"])
+        if (
+            regions & _LEGACY_REGIONS or any(_LEGACY_LOCATIONS.fullmatch(key) for key in locations)
+            or not locations.issuperset(positions)
+            or any(row["region_id"] not in regions or not locations.issuperset(row["data_json"]["neighbors"])
+                   for row in tables["locations"])
+        ):
+            raise ValueError
 
     @staticmethod
     def _restore_world_ext(current: _Json, saved: _Json) -> _Json:
@@ -1934,15 +2089,17 @@ class WorldDatabase:
         return ["玩家原家园在快照中不存在，已改用当前世界的安全地点。"]
 
     def _rollback(
-        self, db: sqlite3.Connection, snapshot_id: str, tables: dict[str, list[_Json]],
+        self, db: sqlite3.Connection, snapshot_id: str, tables: dict[str, list[_Json]], identity: _Json | None,
     ) -> SnapshotRestoreResult:
         """先独立提交保护性备份，再开启恢复事务；恢复失败仍保有备份。"""
         with _transaction(db):
             # 从目标验证到取得调度锁期间，别的请求可能已经删除或轮转目标。
             if not _exists(db, "snapshots", snapshot_id):
                 raise DatabaseError(404, "SNAPSHOT_NOT_FOUND", "未找到指定快照")
+            self._validate_snapshot_map(db, identity)
             backup = self._create_snapshot(db, "读档前安全备份", False)
         with _transaction(db):
+            self._validate_snapshot_map(db, identity)
             self._merge_snapshot_state(db, tables)
             # 保留五张明确列出的业务表和独立迁移账本，删写只触及剧情表。
             for table in reversed(_ROLLBACK_COLUMNS):
@@ -1967,8 +2124,8 @@ class WorldDatabase:
         # 记住请求到达时已占用的调度，避免等连接读完时原推演刚结束，
         # 把本应拒绝的恢复变成排队执行。缺失目标始终优先返回 404。
         busy_at_request = self.tick_running
-        tables = await self._run(lambda db: self._load_snapshot(db, snapshot_id))
+        tables, identity = await self._run(lambda db: self._load_snapshot(db, snapshot_id))
         if busy_at_request:
             raise DatabaseError(409, "TICK_IN_PROGRESS", "世界正在推演中，请稍候片刻再操作")
         async with self.scheduling():
-            return await self._run(lambda db: self._rollback(db, snapshot_id, tables))
+            return await self._run(lambda db: self._rollback(db, snapshot_id, tables, identity))

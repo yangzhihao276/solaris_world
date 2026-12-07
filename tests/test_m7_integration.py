@@ -307,7 +307,7 @@ async def test_http_internal_error_is_fixed_and_trace_matches_log(plugin, monkey
 
 
 @pytest.mark.asyncio
-async def test_boot_reads_eleven_files_once_and_reopens_persisted_state(make_plugin, monkeypatch):
+async def test_boot_reads_nine_files_once_and_reopens_persisted_state(make_plugin, monkeypatch):
     # 统计真实装载器读取的包内相对名，避免用角色行数推断启动时的文件读取数。
     loader_cls = next(cls for cls in assembly._cartridge_types() if cls.id == "mod_world_packs")
     loader_module = __import__(loader_cls.__module__, fromlist=["_read_json"])
@@ -322,7 +322,7 @@ async def test_boot_reads_eleven_files_once_and_reopens_persisted_state(make_plu
     first = make_plugin()
     try:
         await asyncio.gather(first.initialize(), first.initialize())
-        assert len(read_files) == len(set(read_files)) == 11
+        assert len(read_files) == len(set(read_files)) == 9
         view = await first.db.read_console_state()
         assert len(view["characters"]) == 6 and view["player_profile"] is not None
         role = view["characters"][0]
@@ -845,16 +845,16 @@ async def test_idle_notification_commits_feedback_and_watermark_once(plugin, mon
 @pytest.mark.parametrize(("entry", "persona_mode"), [("manual", "takeover"), ("heartbeat", "append")])
 async def test_private_invitation_from_host_history_commits_on_next_tick(plugin, monkeypatch, entry, persona_mode):
     role = await plugin.db.get_character("rio")
-    origin = "jinzhou_beacon"
-    destination = "jinzhou_tacet_hollow"
+    origin = "1255665588491788288"
+    destination = "1253813533603057664"
     assert role.current_location_id == origin
     await plugin.db.save_channel_bindings(role.id, [target(SESSION_A, persona_mode=persona_mode)])
     await plugin.db.update_world_state({"chat_idle_summary_minutes": 1, "clock_mode": "realtime"})
     clock = SchedulerTime(monkeypatch)
     host = plugin.context.conversation_manager
     cid = await host.new_conversation(SESSION_A)
-    player = "莉音，愿意和我一起去断鸣涧吗？"
-    reply = "好，我会去断鸣涧。我现在还在今州中枢信标，还没出发。"
+    player = "莉音，愿意和我一起去今州城·东北水岸平台吗？"
+    reply = "好，我会去今州城·东北水岸平台。我现在还在今州城·城区主中枢，还没出发。"
     move = {"character_id": role.id, "from_location_id": origin, "to_location_id": destination}
     phases = []
 
@@ -864,17 +864,17 @@ async def test_private_invitation_from_host_history_commits_on_next_tick(plugin,
         if phase is None:
             assert purpose == "actor" and context == [{"user": player, "assistant": reply}]
             assert "npc_movement" in options["system_prompt"]
-            output = {"npc_movement": {"kind": "accept", "pair_index": 0, "destination": "断鸣涧"}}
+            output = {"npc_movement": {"kind": "accept", "pair_index": 0, "destination": "今州城·东北水岸平台"}}
         elif phase == "frame":
             assert context["pending_npc_moves"] == [move]
             assert reply not in prompt
-            output = {"region_id": "jinzhou", "location_id": destination, "scene_mode": "in_person",
+            output = {"region_id": "瑝珑-今州", "location_id": destination, "scene_mode": "in_person",
                       "participants": [role.id], "planned_moves": [move], "theme": "查看封线"}
         elif phase == "play":
             output = {"dialogue": "我会在封线外检查。"}
         else:
             assert phase == "settle"
-            output = {"title": "断鸣涧巡查", "summary": "莉音查看封线。", "category": "daily",
+            output = {"title": "今州城·东北水岸平台巡查", "summary": "莉音查看封线。", "category": "daily",
                       "execute_move_character_ids": [role.id]}
         return SimpleNamespace(value=schema.model_validate(output, strict=True),
                                trace={"latency_ms": 0, "attempts": []})

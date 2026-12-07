@@ -28,7 +28,9 @@ if "." in __package__:
         ASSET_URL_PREFIX, CONTRACT_VERSION, PLAYER_ID, JsonObject, LoggerProtocol, RouteSpec,
     )
     from ..kernel.logger import API_KEY_CONFIGURED, REDACTED, mask_channel_api_key, sanitize_value
+    from ..kernel.map import DEFAULT_MAP_VERSION, MapCatalog, MapSeedAdapter, WorldMapProjection, load_map_catalog
     from ..kernel.models import (
+        DEFAULT_LOCATION_ID,
         ChannelBinding, CharacterProfile, LocationNode, PlayerProfile, RegionPack,
         RelationEdge, StoryArc, UIPanelSpec, VisualProfile,
     )
@@ -40,7 +42,9 @@ else:
         ASSET_URL_PREFIX, CONTRACT_VERSION, PLAYER_ID, JsonObject, LoggerProtocol, RouteSpec,
     )
     from kernel.logger import API_KEY_CONFIGURED, REDACTED, mask_channel_api_key, sanitize_value
+    from kernel.map import DEFAULT_MAP_VERSION, MapCatalog, MapSeedAdapter, WorldMapProjection, load_map_catalog
     from kernel.models import (
+        DEFAULT_LOCATION_ID,
         ChannelBinding, CharacterProfile, LocationNode, PlayerProfile, RegionPack,
         RelationEdge, StoryArc, UIPanelSpec, VisualProfile,
     )
@@ -210,8 +214,6 @@ def _check_node(
 class _Pack:
     """已通过文件侧检查的强类型实体，地点索引独立于嵌套区包。"""
 
-    regions: dict[str, RegionPack]
-    locations: dict[str, LocationNode]
     characters: dict[str, CharacterProfile]
     player: PlayerProfile
     arcs: dict[str, StoryArc]
@@ -265,7 +267,6 @@ def _read_entities(root: Path, folder: str, model: type[_Model]) -> dict[str, _M
 
 def _read_pack(root: Path) -> _Pack:
     """构建原始包索引，校验文件之间的引用，再交给正式库合并。"""
-    regions = _read_entities(root, "regions", RegionPack)
     characters = _read_entities(root, "characters", CharacterProfile)
     arcs = _read_entities(root, "arcs", StoryArc)
     player = _validate(PlayerProfile, _read_json(root, root / "player.json"), _PACK_ERROR, "player.json")
@@ -274,23 +275,6 @@ def _read_pack(root: Path) -> _Pack:
     )
     if envelope.get("schema_version") != CONTRACT_VERSION or not isinstance(envelope.get("items"), list):
         raise _invalid(_PACK_ERROR, "relations.json 须提供 2.0 版本的关系数组")
-    locations: dict[str, LocationNode] = {}
-    for region in regions.values():
-        context = f"大区（ID {_safe_id(region.id)}）"
-        _check_region(region, _PACK_ERROR, context)
-        for node in region.locations:
-            key = _required(dict(node), "id", _PACK_ERROR, context + "的地点")
-            if key in locations:
-                raise _invalid(_PACK_ERROR, f"世界包中的地点 ID 重复（{_safe_id(key)}）")
-            if node.region_id != region.id:
-                raise _invalid(_PACK_ERROR, f"地点（ID {_safe_id(key)}）的 region_id 与所在区包不一致")
-            locations[key] = node
-    if not locations:
-        raise _invalid(_PACK_ERROR, "世界包至少需要一个有效地点")
-    _check_region_names(regions.values(), _PACK_ERROR)
-    for node in locations.values():
-        _check_node(node, regions.keys(), locations.keys(), f"地点（ID {_safe_id(node.id)}）", importing=True)
-    # 省略的地点字段保留内核模型的默认值，合并正式地图后再检查其有效性。
     for arc in arcs.values():
         if not characters.keys() >= set(arc.involved_characters):
             raise _invalid(_PACK_ERROR, f"暗线（ID {_safe_id(arc.id)}）的 involved_characters 引用了不存在的角色")
@@ -313,7 +297,7 @@ def _read_pack(root: Path) -> _Pack:
             raise _invalid(_PACK_ERROR, f"{context}的 updated_at 须为带时区的日期时间") from None
         seen.add(key)
         relations.append(edge)
-    return _Pack(regions, locations, characters, player, arcs, relations)
+    return _Pack(characters, player, arcs, relations)
 
 
 def _resolve_location(
@@ -365,6 +349,7 @@ class WorldPacksModule(WorldModule):
     def __init__(
         self, db: storage.WorldDatabase, registry: Registry, logger: LoggerProtocol,
         assets: AssetStore | None = None, *, world_packs_dir: str | Path | None = None,
+        map_catalog: MapCatalog | None = None, map_seed_adapter: MapSeedAdapter | None = None,
     ) -> None:
         """注入世界库、注册表、日志和可选素材服务及数据目录。"""
         super().__init__()
@@ -375,6 +360,8 @@ class WorldPacksModule(WorldModule):
         self.world_packs_dir = (
             Path(world_packs_dir) if world_packs_dir is not None else Path(__file__).resolve().parents[1] / "world_packs"
         )
+        self.map_catalog = map_catalog
+        self.map_seed_adapter = map_seed_adapter if map_seed_adapter is not None else MapSeedAdapter()
         self._load_lock = asyncio.Lock()
 
     async def setup(self) -> None:
@@ -436,26 +423,89 @@ class WorldPacksModule(WorldModule):
 
         return RouteSpec(method=method, path=path, handler=handler, description=description)
 
+    async def sync_map_catalog_to_db(self, catalog: MapCatalog) -> None:
+        """启动时原子播种或同步选定目录，已有信标存档保留剧情数据。"""
+        projection = await asyncio.to_thread(self.map_seed_adapter.project, catalog)
+        async with self._load_lock, self.db.scheduling(wait=True):
+            def sync(conn: sqlite3.Connection, _: list) -> tuple[bool, list[str]]:
+                previous = self.db._map_metadata(conn)
+                legacy = self.db._has_legacy_map(conn, previous)
+                warnings = []
+                if previous is None or legacy:
+                    pack = _read_pack(self.world_packs_dir)
+                    required = {
+                        DEFAULT_LOCATION_ID, pack.player.home_location_id,
+                        *(character.current_location_id for character in pack.characters.values()),
+                    }
+                    if not projection.locations.keys() >= required:
+                        raise _invalid(_PACK_ERROR, "首发角色、家园或默认出生点缺少信标")
+                    for arc in pack.arcs.values():
+                        references = arc.ext.get("world_map", {}).get("location_ids", {})
+                        if not all(key in projection.locations for key in references.values()):
+                            raise _invalid(_PACK_ERROR, "首发暗线引用了地图中不存在的信标")
+                    if legacy:
+                        self.db._reset_world(conn)
+                    nodes = self._write_map(conn, projection)
+                    warnings = self._import_pack(conn, pack, nodes)
+                elif previous["catalog_digest"] != projection.digest:
+                    self._write_and_sync_map(conn, previous, projection, warnings)
+                elif previous["map_version"] == catalog.version:
+                    return False, []
+
+                self._record_map(conn, catalog, projection)
+                return legacy, warnings
+
+            reset, warnings = await self.db._write(sync)
+            self.map_catalog = catalog
+            if reset:
+                with suppress(Exception):
+                    self.logger.log("WARNING", self.id, "world_packs.legacy_map_reset", "旧地图存档已清空并按信标地图重建")
+            self._warn_fallbacks(warnings)
+
+    def _record_map(self, conn: sqlite3.Connection, catalog: MapCatalog, projection: WorldMapProjection) -> None:
+        self.db._set_map_metadata(conn, {
+            "map_format": storage.MAP_FORMAT, "map_version": catalog.version, "catalog_digest": projection.digest,
+            "location_ids": list(projection.locations), "region_ids": list(projection.regions),
+        })
+
     async def load_world_packs(self, world_packs_dir: str | Path | None = None) -> JsonObject:
-        """首次导入或热加载目录；返回已提交的回退警告，失败时抛出中文业务异常。"""
+        """重导内容和当前地图，保留字段锁及回退行为。"""
         root = self.world_packs_dir if world_packs_dir is None else Path(world_packs_dir)
         async with self._load_lock:
-            pack = await asyncio.to_thread(_read_pack, root)
-            warnings = await self.db._write(lambda conn, _: self._import_pack(conn, pack))
-            for message in warnings:
-                # 日志故障不应把已经提交的整包导入报告为失败。
-                with suppress(Exception):
-                    self.logger.log("WARNING", self.id, "world_packs.location_fallback", message)
+            catalog = self.map_catalog
+            if catalog is None:
+                catalog = await asyncio.to_thread(load_map_catalog, DEFAULT_MAP_VERSION)
+            projection, pack = await asyncio.to_thread(
+                lambda: (self.map_seed_adapter.project(catalog), _read_pack(root)),
+            )
+
+            def load(conn: sqlite3.Connection, _: list) -> list[str]:
+                previous = self.db._map_metadata(conn)
+                warnings: list[str] = []
+                nodes = self._write_and_sync_map(conn, previous, projection, warnings)
+                warnings.extend(self._import_pack(conn, pack, nodes))
+                self._record_map(conn, catalog, projection)
+                return warnings
+
+            warnings = await self.db._write(load)
+            self._warn_fallbacks(warnings)
         return {"warnings": warnings}
 
-    def _import_pack(self, conn: sqlite3.Connection, pack: _Pack) -> list[str]:
-        """合并、校验和落库共用同一工作线程与 SQLite 事务。"""
+    def _warn_fallbacks(self, warnings: list[str]) -> None:
+        for message in warnings:
+            with suppress(Exception):
+                self.logger.log("WARNING", self.id, "world_packs.location_fallback", message)
+
+    def _write_map(
+        self, conn: sqlite3.Connection, projection: WorldMapProjection, *, removed: Set[str] = frozenset(),
+    ) -> dict[str, LocationNode]:
+        """投影分区和地点，保留手工锁，清理已退役信标的入边。"""
         old_nodes = {
             node.id: node for node in storage._objects(conn, LocationNode, "SELECT data_json FROM locations ORDER BY id")
         }
         old_regions = {region.id: region for region in self.db._regions(conn, list(old_nodes.values()))}
         regions = {
-            key: _with_locks(region, old_regions.get(key), "大区档案") for key, region in pack.regions.items()
+            key: _with_locks(region, old_regions.get(key), "大区档案") for key, region in projection.regions.items()
         }
         all_regions = old_regions | regions
         _check_region_names(all_regions.values(), _PACK_ERROR)
@@ -464,28 +514,75 @@ class WorldPacksModule(WorldModule):
         locked_regions = {key for key, region in old_regions.items() if "locations" in region.locked_fields}
         old_locked_nodes = {key for key, node in old_nodes.items() if node.region_id in locked_regions}
         locations = {}
-        for key, node in pack.locations.items():
+        for key, node in projection.locations.items():
             previous = old_nodes.get(key)
             if key in old_locked_nodes or node.region_id in locked_regions:
                 continue
             merged = _with_locks(node, previous, "地点档案")
             locations[key] = merged
-        all_nodes = old_nodes | locations
-        place_ids = set(all_nodes)
-        region_ids = set(all_regions)
+        all_nodes = {key: node for key, node in (old_nodes | locations).items() if key not in removed}
+        for key, node in all_nodes.items():
+            if removed.intersection(node.neighbors):
+                locations[key] = all_nodes[key] = node.model_copy(
+                    update={"neighbors": [neighbor for neighbor in node.neighbors if neighbor not in removed]},
+                )
         for node in locations.values():
-            _check_node(node, region_ids, place_ids, f"地点（ID {_safe_id(node.id)}）", importing=True)
+            _check_node(node, all_regions.keys(), all_nodes.keys(), f"地点（ID {_safe_id(node.id)}）", importing=True)
+        for region in regions.values():
+            storage._put_model(conn, "regions", region.model_copy(update={"locations": []}))
+        for node in locations.values():
+            storage._put_model(conn, "locations", node)
+        return all_nodes
 
-        # 仅安全屋和枢纽可作为回退地点，优先安全屋，同类按稳定加载顺序取首项。
-        # 地点全部由人工锁保护时仍可使用正式地图中的有效节点。
-        eligible = [all_nodes[key] for key in pack.locations if key in all_nodes] or list(all_nodes.values())
-        fallback_priority = {"safehouse": 0, "hub": 1}
-        fallback_node = min(
-            (node for node in eligible if node.node_type in fallback_priority),
-            key=lambda node: fallback_priority[node.node_type],
+    @staticmethod
+    def _map_fallback(nodes: Iterable[LocationNode]) -> str | None:
+        priority = {"safehouse": 0, "hub": 1}
+        node = min(
+            (node for node in nodes if node.node_type in priority),
+            key=lambda node: (priority[node.node_type], node.id != DEFAULT_LOCATION_ID, node.id),
             default=None,
         )
-        fallback = fallback_node.id if fallback_node is not None else None
+        return node.id if node else None
+
+    def _write_and_sync_map(
+        self, conn: sqlite3.Connection, previous: JsonObject | None, projection: WorldMapProjection,
+        warnings: list[str],
+    ) -> dict[str, LocationNode]:
+        removed = set(previous["location_ids"]) - projection.locations.keys() if previous else set()
+        nodes = self._write_map(conn, projection, removed=removed)
+        if previous is None:
+            return nodes
+        fallback = self._map_fallback(nodes.values())
+        place_ids = set(nodes)
+        world = storage._world(conn)
+        if world.player_location_id in removed:
+            world.player_location_id = _resolve_location(world.player_location_id, place_ids, fallback, "玩家当前位置", warnings)
+            storage._put_model(conn, "world_state", world)
+        player = self.db._player(conn)
+        if player is not None and player.home_location_id in removed:
+            player.home_location_id = _resolve_location(player.home_location_id, place_ids, fallback, "玩家家园", warnings)
+            storage._put_model(conn, "player_profile", player)
+        for character in storage._objects(
+            conn, CharacterProfile, "SELECT data_json FROM characters WHERE current_location_id IN "
+            "(SELECT value FROM json_each(?)) ORDER BY id", (storage._json(sorted(removed)),),
+        ):
+            character.current_location_id = _resolve_location(
+                character.current_location_id, place_ids, fallback, f"角色（ID {_safe_id(character.id)}）当前位置", warnings,
+            )
+            storage._put_model(conn, "characters", character)
+        conn.executemany("DELETE FROM locations WHERE id=?", ((key,) for key in sorted(removed)))
+        conn.executemany(
+            "DELETE FROM regions WHERE id=? AND NOT EXISTS (SELECT 1 FROM locations WHERE region_id=regions.id)",
+            ((key,) for key in sorted(set(previous["region_ids"]) - projection.regions.keys())),
+        )
+        return nodes
+
+    def _import_pack(
+        self, conn: sqlite3.Connection, pack: _Pack, nodes: dict[str, LocationNode],
+    ) -> list[str]:
+        """在地图播种事务内写入角色、玩家及初始关系。"""
+        place_ids = set(nodes)
+        fallback = self._map_fallback(nodes.values())
         warnings: list[str] = []
         player = _with_locks(pack.player, self.db._player(conn), "玩家档案")
         player.home_location_id = _resolve_location(
@@ -518,10 +615,6 @@ class WorldPacksModule(WorldModule):
 
         # 原包已核验关系端点。合并阶段只新增或更新实体，端点不会从正式库消失。
         # 校验结束后按外键依赖顺序写入，任何查询或写入失败都会回滚。
-        for region in regions.values():
-            storage._put_model(conn, "regions", region.model_copy(update={"locations": []}))
-        for node in locations.values():
-            storage._put_model(conn, "locations", node)
         for character in characters.values():
             storage._put_model(conn, "characters", character)
         for arc in arcs.values():

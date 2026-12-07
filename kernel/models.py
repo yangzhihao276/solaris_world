@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 # 模型是依赖底层。这些共享值也由 kernel.contracts 对外提供。
 CONTRACT_VERSION: Final = "2.0"
 PLAYER_ID: Final = "player"
-DEFAULT_LOCATION_ID: Final = "jinzhou_safehouse"
+DEFAULT_LOCATION_ID: Final = "1253813533678555136"
 ASSET_URL_PREFIX: Final = "asset://"
 ASSET_NAME_HASH_LENGTH: Final = 16
 ASSET_NAME_PATTERN: Final = re.compile(

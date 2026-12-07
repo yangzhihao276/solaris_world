@@ -236,7 +236,7 @@ def test_sqlite_uses_standard_driver_and_explicit_statements():
 
 
 @pytest.mark.asyncio
-async def test_migration_has_18_application_tables_and_no_retained_foreign_keys(tmp_path):
+async def test_migration_has_19_application_tables_and_no_retained_foreign_keys(tmp_path):
     """实际迁移后检查 SQLite schema，剔除 SQLite 自己创建的内部表。"""
     database = WorldDatabase(tmp_path)
     try:
@@ -253,8 +253,8 @@ async def test_migration_has_18_application_tables_and_no_retained_foreign_keys(
             return tables, foreign_keys, connection.execute("PRAGMA foreign_keys").fetchone()[0]
 
         tables, foreign_keys, enabled = await database._run(inspect)
-        assert len(tables) == 18
-        assert RETAINED_TABLES | {"schema_migrations", "npc_movement_intents"} <= tables
+        assert len(tables) == 19
+        assert RETAINED_TABLES | {"schema_migrations", "npc_movement_intents", "journeys"} <= tables
         assert enabled == 1
         assert foreign_keys == {table: [] for table in RETAINED_TABLES}
     finally:
@@ -279,6 +279,8 @@ async def test_migrated_explicit_index_definitions(tmp_path):
         "idx_draft_status": ("compiler_drafts", "status ASC, created_at_iso DESC, id DESC"),
         "idx_proactive_char_wall": ("proactive_logs", "character_id ASC, wall_date ASC, sent_at_iso ASC"),
         "idx_proactive_kind_wall": ("proactive_logs", "kind ASC, wall_date ASC, status ASC"),
+        "idx_journey_actor_time": ("journeys", "actor_id ASC, departed_at DESC, journey_id DESC"),
+        "idx_journey_status_eta": ("journeys", "status ASC, eta_at ASC, journey_id ASC"),
         "idx_npc_movement_pending": ("npc_movement_intents", "created_at ASC, character_id ASC"),
     }
 

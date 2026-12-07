@@ -121,8 +121,6 @@ _HEARTBEAT_ROUTES = {
 }
 _CLOCK_BASIS_FIELDS = {"clock_mode", "speed_multiplier"}
 _INTERNAL_MESSAGE = "服务内部异常，请查看调试日志"
-_SEED_NAMESPACE = "plugin_shell"
-_SEED_KEY = "starter_packs_initialized"
 _LOCATION_GUARD_EXTRA = "_solaris_location_guard"
 _LOCATION_UNAVAILABLE = "我现在无法确认所在位置和行程。"
 
@@ -427,8 +425,6 @@ class SolarisWorldPlugin(Star):
         self.assets = AssetStore(self.data_dir)
         db = self.db = WorldDatabase(self.data_dir, self.bus)
         await db.initialize()
-        state = await db.get_world_state()
-        logger.set_level(state.log_level)
         await self._load_map(logger)
         self.clock = WorldClock()
         self.weather = WeatherEngine()
@@ -452,6 +448,7 @@ class SolarisWorldPlugin(Star):
             "danbooru_cache_path": self.danbooru_cache_path, "conversation_mgr": self._conversation_mgr,
             "nai_generator": self._nai_generator, "reschedule_heartbeat": self._reschedule_heartbeat,
             "get_current_conversation_id": self._history.get_curr_conversation_id,
+            "map_catalog": self.map_catalog,
         }
         for cartridge_type in _cartridge_types():
             # 按公开构造参数注入依赖。卡带自己 setup，之后才覆盖启停初值，
@@ -462,10 +459,12 @@ class SolarisWorldPlugin(Star):
             })
             self._modules.append(cartridge)
             await cartridge.setup()
-            registry.set_module_enabled(cartridge.id, state.enabled_modules.get(cartridge.id, True))
 
-        await self._seed_world(db, registry)
+        await self._seed_world(registry)
         state = await db.get_world_state()
+        logger.set_level(state.log_level)
+        for cartridge in self._modules:
+            registry.set_module_enabled(cartridge.id, state.enabled_modules.get(cartridge.id, True))
         self._register_web_routes(registry)
         await self.bus.publish(EventNames.WORLD_BOOTED, WorldBootedPayload(
             world_time_iso=state.world_time_iso, tick_count=state.tick_count,
@@ -500,23 +499,15 @@ class SolarisWorldPlugin(Star):
             edge_count=catalog.edge_count, world_units_per_meter=catalog.world_units_per_meter,
         )
 
-    async def _seed_world(self, db: WorldDatabase, registry: Registry) -> None:
-        """只初始化空库；升级旧有正式库或恢复旧存档时都保留已有世界。"""
-        if await db.get_module_value(_SEED_NAMESPACE, _SEED_KEY):
+    async def _seed_world(self, registry: Registry) -> None:
+        """把已校验的目录交给世界包卡带完成播种或地图同步。"""
+        if self.map_catalog is None:
             return
-        world = await db.read_console_state()
-        already_populated = any(world[key] for key in (
-            "player_profile", "regions", "locations", "characters", "relations",
-            "active_arcs", "pending_todos", "pending_drafts",
-        )) or world["world_state"].tick_count or world["world_state"].prologue_completed
-        if not already_populated and not await db.query_recent_events(limit=1) and not await db.list_snapshots():
-            # 通过登记的公开内容包能力进入其单事务导入；导入失败时不登记完成标记。
-            loader = registry.get_module_by_namespace("world_packs")
-            load_world_packs = getattr(loader, "load_world_packs", None)
-            if load_world_packs is None:
-                raise RuntimeError("初始化空白世界库需要世界内容包卡带")
-            await load_world_packs()
-        await db.set_module_value(_SEED_NAMESPACE, _SEED_KEY, True)
+        loader = registry.get_module_by_namespace("world_packs")
+        sync = getattr(loader, "sync_map_catalog_to_db", None)
+        if sync is None:
+            raise RuntimeError("初始化信标地图需要世界内容包卡带")
+        await sync(self.map_catalog)
 
     async def _discover_sessions(self) -> list[SessionView]:
         """枚举宿主已有 UMO。仅用平台元数据分类，显示标签不读取私聊标题或正文。"""

@@ -368,6 +368,10 @@ def load_map_catalog(version: str, maps_root: Path | None = None, verify_assets:
     except (OSError, RuntimeError) as exc:
         raise MapIntegrityError("无法定位 maps 目录") from exc
     manifest = _read_manifest(root)
+    if isinstance(version, str) and version not in manifest.supported_versions:
+        canonical = version.strip().upper()
+        if canonical in manifest.supported_versions:
+            version = canonical
     if not isinstance(version, str) or version not in manifest.supported_versions:
         raise MapVersionError(
             f"不支持地图版本 {version!r}，可选版本：{', '.join(manifest.supported_versions)}"

@@ -15,14 +15,14 @@
 将插件安装到 AstrBot v4，插件目录名使用 `astrbot_plugin_solaris_world`。手动部署时，将项目放进 `<ASTRBOT_DATA_DIR>/plugins/`，并在 AstrBot 使用的 Python 环境中安装 `requirements.txt`。随后在 AstrBot 后台启用或重载插件，打开插件的「索拉里斯世界控制台」。
 
 - 插件配置页提供启用开关、VoceChat 发信地址、Danbooru 只读缓存覆盖路径和自动心跳开关。启用自动心跳后，插件按现实时间推进世界。角色绑定仅匹配已选 AstrBot 会话。世界规则、卡带开关和模型路由在控制台设置中心配置。
-- 首次启动会在 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_solaris_world/` 初始化 SQLite 并导入 11 份首发包。保留该目录即可在重启或升级后继续使用已有世界。
+- 首次启动会在 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_solaris_world/` 初始化 SQLite，从配置的地图版本播种信标并导入 9 份首发包。旧拓扑存档及快照首次升级时会清空并重建。信标地图后续更新会保留剧情进度，退役信标上的角色与玩家会回退到安全点。
 - Danbooru 缓存默认读取 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_danbooru_lookup/cache.json`。若缓存放在其他位置，可配置 `danbooru_cache_path`。相对路径以 AstrBot 数据根为基准，插件只读该缓存。
 - 在容器部署中，分别确认 VoceChat 可以访问 AstrBot 的收信 Webhook，AstrBot 可以访问 VoceChat 的发信 API。为控制台反向代理留足请求体空间，支持 5 MB 素材经 Base64 编码上传。 [脱敏部署交接模板](./docs/SERVER_HANDOFF.example.md)
 
 ## 核心特点
 
 - **微内核 + 可插拔卡带架构**：`kernel/` 提供开放数据模型、六类注册插槽（模组、Prompt 拦截器、通道、媒体、采集源、前端面板）和独立的异步事件总线（12 个强类型事件）、脱敏滚动日志、安全本地素材托管与控制台服务层。Prompt 改写走拦截链，`chat.before_llm` 只发通知，不广播私密记忆；卡带互不导入，坚持「角色 = 数据」。
-- **首发 11 份纯 JSON 世界包**：1 份玩家、2 个大区（瑝珑·今州、黑海岸）、6 名角色（调月莉音与今州五女）、1 份序幕暗线、1 份初始关系。`world_packs/relations.json` 采用 `{"schema_version": "2.0", "items": [RelationEdge, ...]}`，包含 `rio → player`、`jinhsi ↔ changli/sanhua`、`yangyang ↔ jinhsi/sanhua/changli`、`sanhua → rio`（察觉异界微弱异常频率）、`yinlin → jinhsi/changli`。首次导入在事务中写入，重导用 `INSERT OR IGNORE`，不覆盖已有动态关系；内容支持字段级人工锁与自动编译。
+- **首发 9 份纯 JSON 世界包**：1 份玩家、6 名角色（调月莉音与今州五女）、1 份序幕暗线、1 份初始关系。`world_packs/relations.json` 采用 `{"schema_version": "2.0", "items": [RelationEdge, ...]}`，包含 `rio → player`、`jinhsi ↔ changli/sanhua`、`yangyang ↔ jinhsi/sanhua/changli`、`sanhua → rio`（察觉异界微弱异常频率）、`yinlin → jinhsi/changli`。首次导入在事务中写入，重导用 `INSERT OR IGNORE`，不覆盖已有动态关系；内容支持字段级人工锁与自动编译。
 - **SQLite 方案 A 与安全读档**：标准库 `sqlite3` + `asyncio.Lock` + `asyncio.to_thread`，零外部数据库驱动；`isolation_level=None` 下显式执行 `BEGIN IMMEDIATE / COMMIT / ROLLBACK`，迁移用 `sqlite3.complete_statement` 拆句，禁用 `executescript()`。快照以 `zlib` 压缩业务状态到 `payload_blob`，记录格式版本，不带冗余调试 Trace；目标缺失返回 `404`，有效目标先建保护性备份再恢复。`proactive_logs`、`compiler_drafts`、`module_kv`、`snapshots`、`player_profile` 保留，严禁对回滚表建立 `FOREIGN KEY`。
 - **多角色运行边界**：推演在单事务内落盘事件、角色和关系；私聊仅注入该角色可见的记忆。会话绑定同时校验同角色数组内重复与跨角色启用绑定占用（`409 SESSION_BINDING_CONFLICT`，停用不占跨角色名额），同次主动图文锁定同一目标。现实墙钟与游戏世界日分工，支持低功耗巡航、推演超时熔断及幂等停机；演练只读，不落盘、不外发。
 - **《鸣潮》盘古终端风格可插拔控制台**：内置 AstrBot 原生 WebUI 面板，支持浅色/深色双主题自动同步、大区动态氛围色、60fps 交互式拓扑地图（支持一键自动舒展排版与本地底图上传）、暗线进度与待办管理、日常纯净模式与开发者调试模式（含实时日志与一键脱敏排障包）。

@@ -572,7 +572,7 @@ def _npc_unquoted(text: str, token: str) -> str:
 
 
 def _travel_destination(suffix: str, token: str) -> bool:
-    # 地名须紧跟行动动词，不能把背景里的地名或「断鸣涧外的未建地点」当成终点。
+    # 地名须紧跟行动动词，不能把背景里的地名或「信标外的未建地点」当成终点。
     return bool(re.match(r"\s*(?:(?:to|at|for)\s+)?" + re.escape(token) + _NPC_TAIL, suffix, re.IGNORECASE))
 
 

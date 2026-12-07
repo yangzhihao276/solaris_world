@@ -24,15 +24,15 @@ from modules.mod_director import DirectorError, DirectorModule
 pytestmark = pytest.mark.asyncio
 ROLE = "role"
 SESSION = "fixture:FriendMessage:private"
-INVITE = "莉音，愿意和我一起去断鸣涧吗？"
-ACCEPT = "好，我会去断鸣涧。我现在还在信标，还没出发。"
+INVITE = "莉音，愿意和我一起去松风峡吗？"
+ACCEPT = "好，我会去松风峡。我现在还在信标，还没出发。"
 TIMESTAMP = datetime(2026, 12, 4, tzinfo=timezone.utc)
 MOVE = {"character_id": ROLE, "from_location_id": "beacon", "to_location_id": "hollow"}
 
 
 class OfflineRouter:
     def __init__(self):
-        self.feedback = {"kind": "accept", "pair_index": 0, "destination": "断鸣涧"}
+        self.feedback = {"kind": "accept", "pair_index": 0, "destination": "松风峡"}
         self.phase = {}
         self.frames = []
         self.idle_calls = 0
@@ -79,7 +79,7 @@ async def world(tmp_path):
             LocationNode(id=key, name=name, region_id=region, node_type=kind, neighbors=neighbors, atmosphere="静谧")
             for key, name, region, kind, neighbors in (
                 ("beacon", "信标", "west", "beacon", ["hollow", "shore"]),
-                ("hollow", "断鸣涧", "west", "wild", ["beacon"]),
+                ("hollow", "松风峡", "west", "wild", ["beacon"]),
                 ("island", "孤岛", "west", "wild", []),
                 ("shore", "码头", "east", "hub", ["beacon"]),
             )
@@ -174,34 +174,34 @@ async def test_private_acceptance_is_only_completed_by_the_formal_movement_trans
 
 
 @pytest.mark.parametrize(("player", "reply", "destination", "index"), [
-    (INVITE, "听起来不错，不过我还没决定。", "断鸣涧", 0),
-    (INVITE, "好，我知道了。", "断鸣涧", 0),
-    (INVITE, "好。我知道了。", "断鸣涧", 0),
-    (INVITE, "好。我不能陪你去断鸣涧。", "断鸣涧", 0),
-    (INVITE, "小明说：\n我会去断鸣涧。", "断鸣涧", 0),
-    ("小明说：\n陪我去断鸣涧好吗？", "好。", "断鸣涧", 0),
-    ("我和队友一起去断鸣涧。", "好。", "断鸣涧", 0),
-    (INVITE, "好。你先去断鸣涧。", "断鸣涧", 0),
-    (INVITE, "好，如果有空我就去断鸣涧。", "断鸣涧", 0),
-    (INVITE, "好，我明天去断鸣涧。", "断鸣涧", 0),
-    (INVITE, "好，我稍后去断鸣涧。", "断鸣涧", 0),
-    (INVITE, "好。18:30 再去断鸣涧。", "断鸣涧", 0),
-    (INVITE, "好，我出发了。", "断鸣涧", 0),
-    (INVITE, "好，到坡口了。", "断鸣涧", 0),
-    (INVITE, "对方说：‘我会去断鸣涧’。", "断鸣涧", 0),
-    (INVITE, "小明说，我会去断鸣涧。", "断鸣涧", 0),
-    (INVITE, "She said:\nI'll go to 断鸣涧.", "断鸣涧", 0),
-    (INVITE, "好，我会去断鸣涧。只是开玩笑。", "断鸣涧", 0),
-    (INVITE, "好，我会去北门秘密据点。", "断鸣涧", 0),
-    (INVITE, "好，我会去「北门秘密据点」。", "断鸣涧", 0),
-    (INVITE, "好，我会去码头。", "断鸣涧", 0),
-    (INVITE, "好，我会去「码头」。", "断鸣涧", 0),
-    (INVITE, "好，我不答应这次邀请。", "断鸣涧", 0),
-    ("我们去断鸣涧附近的秘密据点吧。", "好。", "断鸣涧", 0),
-    ("你愿意去断鸣涧或者码头吗？", "好。", "断鸣涧", 0),
-    ("角色扮演例句：‘我们一起去断鸣涧吧’。", "好。", "断鸣涧", 0),
+    (INVITE, "听起来不错，不过我还没决定。", "松风峡", 0),
+    (INVITE, "好，我知道了。", "松风峡", 0),
+    (INVITE, "好。我知道了。", "松风峡", 0),
+    (INVITE, "好。我不能陪你去松风峡。", "松风峡", 0),
+    (INVITE, "小明说：\n我会去松风峡。", "松风峡", 0),
+    ("小明说：\n陪我去松风峡好吗？", "好。", "松风峡", 0),
+    ("我和队友一起去松风峡。", "好。", "松风峡", 0),
+    (INVITE, "好。你先去松风峡。", "松风峡", 0),
+    (INVITE, "好，如果有空我就去松风峡。", "松风峡", 0),
+    (INVITE, "好，我明天去松风峡。", "松风峡", 0),
+    (INVITE, "好，我稍后去松风峡。", "松风峡", 0),
+    (INVITE, "好。18:30 再去松风峡。", "松风峡", 0),
+    (INVITE, "好，我出发了。", "松风峡", 0),
+    (INVITE, "好，到坡口了。", "松风峡", 0),
+    (INVITE, "对方说：‘我会去松风峡’。", "松风峡", 0),
+    (INVITE, "小明说，我会去松风峡。", "松风峡", 0),
+    (INVITE, "She said:\nI'll go to 松风峡.", "松风峡", 0),
+    (INVITE, "好，我会去松风峡。只是开玩笑。", "松风峡", 0),
+    (INVITE, "好，我会去北门秘密据点。", "松风峡", 0),
+    (INVITE, "好，我会去「北门秘密据点」。", "松风峡", 0),
+    (INVITE, "好，我会去码头。", "松风峡", 0),
+    (INVITE, "好，我会去「码头」。", "松风峡", 0),
+    (INVITE, "好，我不答应这次邀请。", "松风峡", 0),
+    ("我们去松风峡附近的秘密据点吧。", "好。", "松风峡", 0),
+    ("你愿意去松风峡或者码头吗？", "好。", "松风峡", 0),
+    ("角色扮演例句：‘我们一起去松风峡吧’。", "好。", "松风峡", 0),
     ("我们一起去北门秘密据点吧。", "好。", "北门秘密据点", 0),
-    (INVITE, ACCEPT, "断鸣涧", 99),
+    (INVITE, ACCEPT, "松风峡", 99),
 ])
 async def test_rejects_ungrounded_model_suggestions(world, player, reply, destination, index):
     world.router.feedback.update(destination=destination, pair_index=index)
@@ -238,16 +238,16 @@ async def test_withdrawal_only_applies_to_the_trip_that_was_cancelled(world):
     history = pair()
     await idle(world, history)
     world.router.feedback["kind"] = "withdraw"
-    history += pair("你还要去断鸣涧吗？", "我不去其他据点，断鸣涧见。", "reply-2")
+    history += pair("你还要去松风峡吗？", "我不去其他据点，松风峡见。", "reply-2")
     await idle(world, history)
     assert (await world.db.query_pending_npc_movements())[0].destination_location_id == "hollow"
 
-    history += pair("取消这次去断鸣涧的行程。", "知道了。", "reply-3")
+    history += pair("取消这次去松风峡的行程。", "知道了。", "reply-3")
     await idle(world, history)
     assert not await world.db.query_pending_npc_movements()
 
 
-@pytest.mark.parametrize("reply", ["好。", "好，我愿意陪你去断鸣涧。"])
+@pytest.mark.parametrize("reply", ["好。", "好，我愿意陪你去松风峡。"])
 async def test_actor_can_accept_by_name_or_direct_response(world, reply):
     await idle(world, pair(actor=reply))
     pending, = await world.db.query_pending_npc_movements()
@@ -257,7 +257,7 @@ async def test_actor_can_accept_by_name_or_direct_response(world, reply):
 @pytest.mark.parametrize(("kind", "index"), [("accept", 0), ("withdraw", 1)])
 async def test_later_confirmation_supersedes_an_earlier_cancellation(world, kind, index):
     history = pair()
-    history += pair("取消这次去断鸣涧的行程。", "知道了。", "reply-2")
+    history += pair("取消这次去松风峡的行程。", "知道了。", "reply-2")
     history += pair(INVITE, ACCEPT, "reply-3")
     world.router.feedback.update(kind=kind, pair_index=index)
 
@@ -293,7 +293,7 @@ async def test_disabling_source_binding_withdraws_pending_movement(world):
 
 async def test_location_named_inside_the_destination_is_not_a_second_destination(world):
     await world.db.save_locations([
-        LocationNode(id="short-name", name="断鸣", region_id="west", node_type="wild", atmosphere="静谧"),
+        LocationNode(id="short-name", name="松风", region_id="west", node_type="wild", atmosphere="静谧"),
     ])
 
     await idle(world, pair())
@@ -310,7 +310,7 @@ async def test_other_private_binding_cannot_cancel_the_source_sessions_intent(wo
     history = pair()
     await idle(world, history)
     world.router.feedback.update(kind="withdraw")
-    cancellation = pair("取消这次去断鸣涧的行程。", "知道了。", "reply-2")
+    cancellation = pair("取消这次去松风峡的行程。", "知道了。", "reply-2")
 
     await idle(world, cancellation, other)
     assert (await world.db.query_pending_npc_movements())[0].destination_location_id == "hollow"
@@ -329,13 +329,13 @@ async def test_bound_group_chat_cannot_create_npc_intent(world):
     assert not await world.db.query_pending_npc_movements()
 
 
-@pytest.mark.parametrize("reply", ["我不去了。", "我去不了断鸣涧。", "我不答应。"])
+@pytest.mark.parametrize("reply", ["我不去了。", "我去不了松风峡。", "我不答应。"])
 async def test_pending_trip_is_cancelled_even_if_extractor_omits_the_decision(world, reply):
     history = pair()
     await idle(world, history)
     world.router.feedback = None
 
-    await idle(world, history + pair("你还要去断鸣涧吗？", reply, "reply-2"))
+    await idle(world, history + pair("你还要去松风峡吗？", reply, "reply-2"))
 
     assert not await world.db.query_pending_npc_movements()
     assert (await world.director.run_tick()).event.planned_moves == []
@@ -446,7 +446,7 @@ async def test_migration_upgrades_a_populated_v1_database(world, tmp_path):
             versions = await upgraded._run(lambda db: [row[0] for row in db.execute(
                 "SELECT version FROM schema_migrations ORDER BY version"
             )])
-            assert versions == [1, 2]
+            assert versions == [1, 2, 3]
             assert await upgraded.get_character(ROLE) == role
             assert await upgraded.get_module_value("mod_chat_bridge", key) == watermark
             assert not await upgraded.query_pending_npc_movements()
