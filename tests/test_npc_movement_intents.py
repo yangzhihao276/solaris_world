@@ -18,7 +18,7 @@ from kernel.event_bus import EventBus
 from kernel.models import ChannelBinding, CharacterProfile, LocationNode, RegionPack, VisualProfile
 from kernel.registry import Registry
 from main import SolarisWorldPlugin
-from modules.mod_chat_bridge import ChatBridgeModule
+from modules.mod_chat_bridge import ChatBridgeModule, _ExtractedNpcMovement, _feedback_npc_movement
 from modules.mod_director import DirectorError, DirectorModule
 
 
@@ -40,6 +40,14 @@ COLAB_T9_ACCEPT = (
     "收到。靠里侧的长椅，待到十一点。我这就去。路上我会带着终端，到了先看一样东西："
     "从东北平台望过去，信标的角度和中枢这侧差得够远，如果那两次闪动还是同一个间隔，"
     "我就能把‘设备自身的延迟’这一项划掉。……我保证会去……"
+)
+COLAB_T4_INVITE = (
+    "我愿意等，目标就是信标读数，我在今州城·东北水岸平台的灯柱旁等你。"
+    "你现在就动身来今州城·东北水岸平台吧。"
+)
+COLAB_T4_ACCEPT = (
+    "收到。目标清楚了：信标读数。灯柱旁——记下了。"
+    "……到了灯柱旁我会发一条，写清到达的时刻和当下读数。……我这就走。"
 )
 COLAB_WEST_BRIDGE = "1253812273782231040"
 COLAB_WEST_BRIDGE_NAME = "今州城·西侧城外桥头"
@@ -196,7 +204,37 @@ async def test_private_acceptance_is_only_completed_by_the_formal_movement_trans
 @pytest.mark.parametrize("version", ["V1.0", "V2.0"])
 @pytest.mark.parametrize("use_kuro_id", [False, True], ids=["display-name", "kuro-id"])
 @pytest.mark.parametrize(("target_name", "target_id", "player", "reply", "accepted"), [
-    pytest.param(COLAB_DESTINATION_NAME, COLAB_DESTINATION, COLAB_INVITE, COLAB_ACCEPT, True, id="original"),
+    pytest.param(
+        COLAB_DESTINATION_NAME, COLAB_DESTINATION, COLAB_T4_INVITE, COLAB_T4_ACCEPT, True, id="t4-arrival-readout-and-departure",
+    ),
+    pytest.param(
+        COLAB_DESTINATION_NAME, COLAB_DESTINATION,
+        "你现在就动身去今州城·东北水岸平台吧。", "我这就走，到了之后再把抵达时间发给你。", True,
+        id="immediate-departure-and-arrival-follow-up",
+    ),
+    pytest.param(
+        COLAB_DESTINATION_NAME, COLAB_DESTINATION,
+        "你现在就动身去今州城·东北水岸平台吧。", "我这就出发，等我到达那边再看读数。", True,
+        id="immediate-departure-and-await-arrival",
+    ),
+    pytest.param(
+        COLAB_DESTINATION_NAME, COLAB_DESTINATION,
+        "你现在就动身去今州城·东北水岸平台吧。", "我已经到达今州城·东北水岸平台了。", False,
+        id="already-arrived-at-destination",
+    ),
+    pytest.param(
+        COLAB_DESTINATION_NAME, COLAB_DESTINATION,
+        "你现在就动身去今州城·东北水岸平台吧。", "我刚到灯柱旁，正在等你。", False,
+        id="already-at-landmark",
+    ),
+    pytest.param(
+        COLAB_DESTINATION_NAME, COLAB_DESTINATION,
+        "你现在就动身去今州城·东北水岸平台吧。", "我已经在半路上了。", False,
+        id="already-in-transit",
+    ),
+    pytest.param(
+        COLAB_DESTINATION_NAME, COLAB_DESTINATION, COLAB_INVITE, COLAB_ACCEPT, True, id="original",
+    ),
     pytest.param(COLAB_DESTINATION_NAME, COLAB_DESTINATION, COLAB_T9_INVITE, COLAB_T9_ACCEPT, True, id="t9"),
     pytest.param(
         COLAB_DESTINATION_NAME, COLAB_DESTINATION,
@@ -362,6 +400,34 @@ async def test_rejects_ungrounded_model_suggestions(world, player, reply, destin
     assert world.router.idle_calls == 1
     assert not await world.db.query_pending_npc_movements()
     assert (await world.db.get_character(ROLE)).current_location_id == "beacon"
+
+
+async def test_completed_or_in_transit_replies_are_rejected_as_already_claimed(world):
+    nodes = (await world.db.read_console_state())["locations"]
+    nodes.append(LocationNode(
+        id=COLAB_DESTINATION, name=COLAB_DESTINATION_NAME, region_id="east",
+        node_type="hub", atmosphere="静谧",
+    ))
+    for index, reply in enumerate((
+        "我已经到达今州城·东北水岸平台了。",
+        "我刚到灯柱旁，正在等你。",
+        "我已经在半路上了。",
+    )):
+        player = "你现在就动身去今州城·东北水岸平台吧。"
+        payload = ChatIdleSummaryPayload(
+            character_id=ROLE, session_umo=SESSION,
+            messages=[
+                {"role": "user", "content": player},
+                {"role": "assistant", "content": reply, "message_id": f"already-claimed-{index}"},
+            ],
+            trace_id="already-claimed",
+        )
+        candidate = _ExtractedNpcMovement(kind="accept", pair_index=0, destination=COLAB_DESTINATION_NAME)
+        feedback, reason = _feedback_npc_movement(
+            candidate, [(player, reply)], [1], payload, nodes, None,
+        )
+        assert feedback is None
+        assert reason == "movement_already_claimed"
 
 
 async def test_filtered_candidate_logs_reason_without_conversation(world):

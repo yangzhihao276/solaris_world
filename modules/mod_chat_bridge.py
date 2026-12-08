@@ -191,17 +191,30 @@ _NPC_ASSENT = re.compile(
     re.IGNORECASE,
 )
 _NPC_TRAVEL = re.compile(
-    r"(?:^|(?<=[，,、：:]))\s*(?:(?:但(?:是)?|不过|没关系)\s*)?"
+    r"(?:^|(?<=[，,、：:]))\s*(?:(?:但(?:是)?|不过|没关系)\s*)?(?:"
     rf"(?:(?:我(?:们)?|咱们)(?:这边)?(?:{_NPC_IMMEDIATE}|就|会|一定|答应|保证|承诺|愿意|决定|也|一起){{0,3}}|"
     rf"(?:(?:我(?:们)?(?:这边)?|咱们)?{_NPC_PREPARE}\s*(?:{_NPC_IMMEDIATE}|就))|"
     rf"{_NPC_IMMEDIATE}|就)\s*(?:(?:陪|跟|和)你(?:一起)?)?{_NPC_MOVE}|"
+    rf"(?:我(?:们)?|咱们)?{_NPC_IMMEDIATE}\s*走)|"
     r"(?:^|(?<=[,:]))\s*(?:i|we)(?:['’]ll|\s+will)\s+(?:go|come|meet|head)\b", re.IGNORECASE,
 )
+_NPC_FOLLOW_UP_ACTION = r"(?:把|发|告诉|记录|记下|看|观察|检查|测量|留意)"
+_NPC_FOLLOW_UP_CUE = r"(?:我)?(?:会|再|就(?!在)|先|顺便)"
+_NPC_AFTER_ARRIVAL = rf"(?:之后|以后|后(?=$|[，,、]|{_NPC_FOLLOW_UP_CUE}|{_NPC_FOLLOW_UP_ACTION}))"
+_NPC_ARRIVAL_ADJUNCT = (
+    rf"(?:(?:到了|等我?(?:到了|到达|抵达))[^，,、了啦]{{0,36}}?(?:{_NPC_AFTER_ARRIVAL}|"
+    rf"(?:[，,、]\s*)?(?={_NPC_FOLLOW_UP_CUE}))|(?:到达|抵达){_NPC_AFTER_ARRIVAL})"
+)
+_NPC_UPON_ARRIVAL = re.compile(rf"(?:^|(?<=[，,、：:]))\s*{_NPC_ARRIVAL_ADJUNCT}")
+_NPC_ARRIVAL_FOLLOW_UP = re.compile(
+    rf"{_NPC_UPON_ARRIVAL.pattern}(?=\s*(?:[，,、]\s*)?(?:{_NPC_FOLLOW_UP_CUE})?{_NPC_FOLLOW_UP_ACTION})"
+)
+_NPC_ARRIVAL_NOUN = re.compile(r"(?:到达|抵达)(?:的?时刻|时间)")
 _NPC_UNNAMED_TRAVEL_TAIL = re.compile(
     r"\s*(?:的|那里|那儿|那边|过去|there|now|right away)?(?:看看|一趟)?\s*"
     r"(?:[，,、]\s*(?:(?:并且|而且|并|还|也|顺便)(?:会)?(?:顺便)?|"
-    r"(?:路上|到了(?:之后|以后|后)?)(?:我)?(?:就|再|顺便|会|先)?)"
-    r"(?:把|记录|记下|看看|观察|检查|测量|留意)[^。！？?]*)?",
+    rf"路上(?:我)?(?:就|再|顺便|会|先)?|{_NPC_ARRIVAL_ADJUNCT}\s*(?:[，,、]\s*)?(?:{_NPC_FOLLOW_UP_CUE})?)"
+    rf"{_NPC_FOLLOW_UP_ACTION}[^。！？?]*)?",
     re.IGNORECASE,
 )
 _NPC_DETOUR = re.compile(
@@ -233,11 +246,11 @@ _NPC_EXECUTED = re.compile(
     r"(?:正在|正|已经在|已在)(?:前往|赶往|去|赶路|半路上|路上)|"
     rf"(?:^|[，,、：:])\s*(?:我(?:们)?|咱们)?(?:还|现在|已经)?在"
     rf"(?:(?:半)?路上|{_NPC_MOVE_TO}[^，,、]{{1,36}}的路上)(?:了|啦|呢)?\s*(?=$|[，,、])|"
+    r"(?:^|[，,、：:])\s*(?:我(?:们)?|咱们)?刚刚?(?:到达|抵达|到(?!底|处|时|期))|"
     r"(?<![没未])(?:出发|动身|上路|走|到|抵达)(?:了|啦)|"
     r"(?<![没未])(?:到达|到了|到|抵达)[^，,。！？?]{1,18}(?:了|啦)|"
     r"\b(?:i (?:left|arrived)|already\s+(?:left|arrived)|(?:am|i['’]m) on my way)\b", re.IGNORECASE,
 )
-_NPC_UPON_ARRIVAL = re.compile(r"(?:^|(?<=[，,、：:]))\s*到了(?=后|之后|以后|先|再|就(?!在))")
 _NPC_TAIL = (
     r"(?=$|\s*[,，、？?]|\s*(?:吧|好吗|可以吗|吗|么|呢|见面|会合|汇合|看看|找[我你]|一趟|"
     r"那(?:边|里|儿)(?:看看)?|一起)\s*(?:$|[,，、？?]))"
@@ -722,6 +735,9 @@ def _trip_is_uncertain(text: str, *, invitation: bool = False) -> bool:
                 lambda match: match[0] if later_invitation and match["elliptical"] else "", sentence,
             )
             later_invitation |= bool(_NPC_INVITATION.search(sentence))
+        else:
+            # 「等我到达那边再看读数」说明何时读数，出发条件仍用原有规则判定。
+            sentence = _NPC_ARRIVAL_FOLLOW_UP.sub("", sentence)
         if _NPC_TRIP_FRAGMENT.search(sentence):
             return True
         if not _NPC_UNCERTAIN.search(sentence):
@@ -787,8 +803,11 @@ def _acceptance_rejection(player: str, reply: str, location: LocationNode, nodes
         return "conditional_or_deferred_invitation"
     if _trip_is_uncertain(reply):
         return "conditional_or_deferred_reply"
-    if any(_NPC_EXECUTED.search(_NPC_UPON_ARRIVAL.sub("", sentence)) for sentence in _NPC_CLAUSE.findall(reply)):
-        return "movement_already_claimed"
+    for sentence in _NPC_CLAUSE.findall(reply):
+        # 保留同句里的完成态陈述，只略过未来抵达状语和时间名词。
+        claims = _NPC_ARRIVAL_NOUN.sub(" ", _NPC_UPON_ARRIVAL.sub("", sentence))
+        if _NPC_EXECUTED.search(claims):
+            return "movement_already_claimed"
 
     aliases = _location_aliases(location)
     if (any(_trip_has_alternative(text, aliases) for text in (player, reply))
