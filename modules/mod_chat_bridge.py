@@ -386,6 +386,7 @@ class _Watermark(_StrictDTO):
     last_message_count: int = Field(ge=0)
     last_message_hash: str
     last_summarized_at_iso: _AwareIso
+    conversation_id: str | None = None
 
 
 class _ExtractedTodo(_StrictDTO):
@@ -908,9 +909,11 @@ def _feedback_npc_movement(
     message = payload.messages[reply_index]
     source_id = _source_message_id(message)
     identity = {"id": source_id} if source_id is not None else {"index": reply_index, "hash": _message_hash(message)}
+    source = {"session": payload.session_umo, "reply": identity}
+    if payload.conversation_id is not None:
+        source["conversation_id"] = payload.conversation_id
     return NpcMovementFeedback(
-        kind=kind, destination_location_id=destination,
-        source_message_hash=_message_hash({"session": payload.session_umo, "reply": identity}),
+        kind=kind, destination_location_id=destination, source_message_hash=_message_hash(source),
     ), rejection
 
 
@@ -973,6 +976,7 @@ class ChatBridgeModule(WorldModule):
         self, db: WorldDatabase, bus: EventBus, registry: Registry, llm_router: LlmRouter,
         *, clock: WorldClock | None = None, logger: LoggerProtocol | None = None,
         get_current_conversation_id: Callable[[str], Awaitable[str | None]] | None = None,
+        get_conversation_history: Callable[[str, str], Awaitable[list[JsonObject]]] | None = None,
     ) -> None:
         super().__init__()
         self._db = db
@@ -982,6 +986,7 @@ class ChatBridgeModule(WorldModule):
         self._logger = logger
         self._clock = clock if clock is not None else WorldClock()
         self._get_current_conversation_id = get_current_conversation_id
+        self._get_conversation_history = get_conversation_history
         self._idle_lock = asyncio.Lock()
         self._idle_tasks: set[asyncio.Task[None]] = set()
         self._idle_subscribed = False
@@ -1228,10 +1233,17 @@ class ChatBridgeModule(WorldModule):
                 nodes = [node for node in nodes if self._db.map_catalog.get_node(node.id) is not None]
             await self._consume_history(payload, matched[1], nodes)
 
-    async def _current_conversation(self, payload: ChatIdleSummaryPayload) -> bool:
-        return payload.conversation_id is None or (
+    async def _current_conversation(self, payload: ChatIdleSummaryPayload, *, verify_history: bool = False) -> bool:
+        cid = payload.conversation_id
+        if cid is None:
+            return True
+        if verify_history and self._get_conversation_history is not None:
+            # 重置时复核宿主当前内容，防止迟到的同 CID 通知再次被当成重建历史。
+            history = await self._get_conversation_history(payload.session_umo, cid)
+            return history[:len(payload.messages)] == payload.messages
+        return (
             self._get_current_conversation_id is not None
-            and await self._get_current_conversation_id(payload.session_umo) == payload.conversation_id
+            and await self._get_current_conversation_id(payload.session_umo) == cid
         )
 
     async def _consume_history(
@@ -1241,10 +1253,18 @@ class ChatBridgeModule(WorldModule):
         key = f"{_WATERMARK_PREFIX}{character_id}:{session_umo}"
         raw = await self._db.get_module_value(self.id, key)
         previous = _Watermark.model_validate(raw, strict=True) if raw is not None else None
+        cid = payload.conversation_id
+        previous_cid = previous.conversation_id if previous else None
         start = previous.last_message_count if previous else 0
-        if start and (len(messages) < start or _message_hash(messages[start - 1]) != previous.last_message_hash):
-            # 缩短或切换了宿主历史，无法确认边界。保留水位，避免旧通知恢复时重播。
-            return
+        changed_cid = cid is not None and previous_cid not in (None, cid)
+        lost_anchor = previous is not None and start > 0 and (
+            len(messages) < start or _message_hash(messages[start - 1]) != previous.last_message_hash
+        )
+        resetting = changed_cid or lost_anchor
+        if resetting:
+            if cid is None or not await self._current_conversation(payload, verify_history=True):
+                return
+            start = 0
 
         boundary, pairs, reply_indices = _complete_pairs(messages, start)
         if boundary == start:
@@ -1253,6 +1273,7 @@ class ChatBridgeModule(WorldModule):
         next_watermark = _Watermark(
             last_message_count=boundary, last_message_hash=_message_hash(messages[boundary - 1]),
             last_summarized_at_iso=stamp,
+            conversation_id=cid or previous_cid,
         )
         feedback = _IdleFeedback()
         private = _is_private_session(session_umo) and (
@@ -1273,7 +1294,7 @@ class ChatBridgeModule(WorldModule):
                 feedback = _IdleFeedback.model_validate(result.value.model_dump(), strict=True)
             except LlmRouterError:
                 # 明确撤回不依赖模型可用性；其余反馈和水位仍可随下一次通知重试。
-                if pending is not None and await self._current_conversation(payload):
+                if pending is not None and await self._current_conversation(payload, verify_history=resetting):
                     withdrawal, _ = _feedback_npc_movement(None, pairs, reply_indices, payload, nodes, pending_destination)
                     if withdrawal is not None:
                         await self._db.withdraw_pending_npc_movement(session_umo, pending)
@@ -1302,10 +1323,10 @@ class ChatBridgeModule(WorldModule):
                 )
         current = self._binding(await self._db.read_console_state(), session_umo)
         if (current is None or current[0].id != character_id or current[1] != binding
-                or not await self._current_conversation(payload)):
+                or not await self._current_conversation(payload, verify_history=resetting)):
             return
         await self._db.commit_idle_feedback(
-            character_id, session_umo, next_watermark.model_dump(), expected_watermark=raw,
+            character_id, session_umo, next_watermark.model_dump(exclude_none=True), expected_watermark=raw,
             character_updates={"mood": redact_secrets(feedback.mood)} if feedback.mood else None,
             relation_deltas=relations, todos=todos, npc_movement=npc_movement, trace_id=payload.trace_id,
         )

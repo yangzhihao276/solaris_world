@@ -488,6 +488,7 @@ class SolarisWorldPlugin(Star):
             "danbooru_cache_path": self.danbooru_cache_path, "conversation_mgr": self._conversation_mgr,
             "nai_generator": self._nai_generator, "reschedule_heartbeat": self._reschedule_heartbeat,
             "get_current_conversation_id": self._history.get_curr_conversation_id,
+            "get_conversation_history": lambda session, cid: self._history.history(session, expected_cid=cid),
             "map_catalog": self.map_catalog,
         }
         for cartridge_type in _cartridge_types():

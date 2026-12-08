@@ -27,6 +27,8 @@
 | `max_upload_size_mb` | 非负整数，`50` | 控制台上传图片的解码后上限，单位 MiB，`0` 表示插件端不限大小 |
 | `map_version` | 字符串，`V1.0` | 可选 `V1.0` 或 `V2.0`。切换时只需修改这一项，保存并重载插件 |
 
+在控制台「设置中心 → 模型用途路由 → 模型单步超时（秒）」可调整 `llm_timeout_seconds`。默认 120 秒，接受 15～600 的整数，含格式修复重试。保存后下一次模型调用采用新值。导演推演与序幕另有 180 秒的整轮时限。
+
 容器部署时，确认 VoceChat 可访问 AstrBot 收信 Webhook，AstrBot 可访问 VoceChat 发信 API。反向代理需为图片上传的 Base64 和 JSON 封装预留空间。 [脱敏部署交接模板](./docs/SERVER_HANDOFF.example.md)
 
 ## 信标地图、旅行与版本更新

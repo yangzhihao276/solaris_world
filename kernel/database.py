@@ -686,7 +686,7 @@ class WorldDatabase:
         setting_keys = clock_keys | {
             "debug_mode", "log_level", "dry_run_mode", "quiet_hours_start", "quiet_hours_end",
             "max_proactive_per_day", "max_images_per_day", "proactive_cooldown_minutes",
-            "max_unanswered_proactive", "chat_idle_summary_minutes", "model_routes",
+            "max_unanswered_proactive", "chat_idle_summary_minutes", "llm_timeout_seconds", "model_routes",
         }
         if patch.keys() - setting_keys or (
             player_profile is not None
@@ -1609,6 +1609,7 @@ class WorldDatabase:
             or watermark["last_message_count"] < 0
             or not isinstance(watermark.get("last_message_hash"), str)
             or not isinstance(watermark.get("last_summarized_at_iso"), str)
+            or ("conversation_id" in watermark and not isinstance(watermark["conversation_id"], str))
         ):
             raise DatabaseError(400, "INVALID_REQUEST", "闲置对话水位线格式无效")
         key = f"idle_watermark:{character_id}:{session_umo}"
@@ -1620,6 +1621,7 @@ class WorldDatabase:
                 original is not None
                 and original["last_message_count"] == watermark["last_message_count"]
                 and original["last_message_hash"] == watermark["last_message_hash"]
+                and original.get("conversation_id") == watermark.get("conversation_id")
             ):
                 return False
             if original != expected_watermark:

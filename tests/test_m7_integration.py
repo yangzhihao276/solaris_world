@@ -6,6 +6,7 @@ import base64
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from ipaddress import IPv4Address
 from pathlib import Path
 from types import SimpleNamespace
@@ -841,6 +842,69 @@ async def test_idle_notification_commits_feedback_and_watermark_once(plugin, mon
     after = await plugin.db.read_console_state()
     assert after["pending_todos"] == view["pending_todos"]
     assert after["relations"] == view["relations"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reset", [
+    "new-cid", "new-cid-matching-anchor", "same-cid-shorter", "same-cid-replaced", "legacy-watermark",
+])
+async def test_idle_summarizes_rebuilt_host_history_once(plugin, monkeypatch, reset):
+    role = await plugin.db.get_character("rio")
+    await plugin.db.save_channel_bindings(role.id, [target(SESSION_A)])
+    await plugin.db.update_world_state({"chat_idle_summary_minutes": 1})
+    clock = SchedulerTime(monkeypatch)
+    host = plugin.context.conversation_manager
+    old_cid = await host.new_conversation(SESSION_A)
+    player = "莉音，愿意和我一起去今州城·东北水岸平台吗？"
+    reply = "好，我会去今州城·东北水岸平台。"
+    old_reply = reply if reset == "new-cid-matching-anchor" else "系统说明"
+    old_history = messages("[系统情境：旧会话]", "系统说明") * 4 + messages("[系统情境：最终通知]", old_reply)
+    host.histories[old_cid] = old_history
+    notices = AsyncMock()
+    plugin.bus.on(EventNames.CHAT_IDLE_SUMMARY, notices)
+
+    async def feedback(purpose, prompt, schema, **options):
+        assert purpose == "actor"
+        assert json.loads(prompt) == [{"user": player, "assistant": reply}]
+        return SimpleNamespace(value=schema.model_validate({
+            "npc_movement": {"kind": "accept", "pair_index": 0, "destination": "今州城·东北水岸平台"},
+        }, strict=True))
+
+    actor = AsyncMock(side_effect=feedback)
+    monkeypatch.setattr(plugin.llm_router, "call_json", actor)
+
+    async def wait_for_idle():
+        await intercept(plugin, SESSION_A)
+        timer = plugin._idle_tasks[role.id, SESSION_A]
+        clock.value += 61
+        await web_ok(plugin, monkeypatch, "POST", "settings/save", body={"world_settings": {"chat_idle_summary_minutes": 1}})
+        await asyncio.wait_for(asyncio.shield(timer), 5)
+
+    await wait_for_idle()
+    old_notice = notices.await_args.args[0]
+    old = await read_watermark(plugin, role.id, SESSION_A)
+    assert old["last_message_count"] == 10 and old["conversation_id"] == old_cid
+    actor.assert_not_awaited()
+
+    cid = await host.new_conversation(SESSION_A) if reset.startswith("new-cid") else old_cid
+    if reset == "legacy-watermark":
+        del old["conversation_id"]
+        await plugin.db.set_module_value("mod_chat_bridge", f"idle_watermark:{role.id}:{SESSION_A}", old)
+    new_history = old_history[:8] if reset in ("new-cid-matching-anchor", "same-cid-replaced") else []
+    host.histories[cid] = new_history + messages(player, reply)
+    await wait_for_idle()
+    fresh = await read_watermark(plugin, role.id, SESSION_A)
+    encoded = json.dumps(host.histories[cid][-1], sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+    assert fresh["conversation_id"] == cid
+    assert fresh["last_message_count"] == len(host.histories[cid])
+    assert fresh["last_message_hash"] == sha256(encoded.encode("ascii")).hexdigest()
+    pending, = await plugin.db.query_pending_npc_movements()
+    assert (pending.character_id, pending.destination_location_id) == (role.id, "1253813533603057664")
+
+    await plugin.bus.publish(EventNames.CHAT_IDLE_SUMMARY, notices.await_args.args[0])
+    await plugin.bus.publish(EventNames.CHAT_IDLE_SUMMARY, old_notice)
+    actor.assert_awaited_once()
+    assert await read_watermark(plugin, role.id, SESSION_A) == fresh
 
 
 @pytest.mark.asyncio

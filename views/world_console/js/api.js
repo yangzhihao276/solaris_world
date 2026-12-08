@@ -582,7 +582,7 @@ const world = {
   tick_count: 7, prologue_completed: true, global_weather: "薄雾", player_location_id: "preview-beacon-1",
   debug_mode: false, log_level: "INFO", dry_run_mode: false, quiet_hours_start: "23:00", quiet_hours_end: "07:00",
   max_proactive_per_day: 6, max_images_per_day: 2, proactive_cooldown_minutes: 90,
-  max_unanswered_proactive: 2, chat_idle_summary_minutes: 10, model_routes: {},
+  max_unanswered_proactive: 2, chat_idle_summary_minutes: 10, llm_timeout_seconds: 120, model_routes: {},
   enabled_modules: Object.fromEntries(modules.map(({ id }) => [id, true])), module_settings: {}, ext: {},
 };
 const usage = {
@@ -907,7 +907,7 @@ function saveSettings(body) {
   const bad = () => invalid(code, "设置字段、类型或取值无效");
   const limits = {
     max_proactive_per_day: [0, 30], max_images_per_day: [0, 15], proactive_cooldown_minutes: [5, 1440],
-    max_unanswered_proactive: [1, 5], chat_idle_summary_minutes: [1, 120],
+    max_unanswered_proactive: [1, 5], chat_idle_summary_minutes: [1, 120], llm_timeout_seconds: [15, 600],
   };
   shape(body, ["world_settings", "player_profile", "enabled_modules", "module_settings"], code);
   const patch = shape(body.world_settings === undefined ? {} : body.world_settings, [

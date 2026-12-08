@@ -59,7 +59,7 @@ _CLOCK_FIELDS = frozenset({
 _WORLD_FIELDS = _CLOCK_FIELDS | {
     "debug_mode", "log_level", "dry_run_mode", "quiet_hours_start", "quiet_hours_end",
     "max_proactive_per_day", "max_images_per_day", "proactive_cooldown_minutes",
-    "max_unanswered_proactive", "chat_idle_summary_minutes", "model_routes",
+    "max_unanswered_proactive", "chat_idle_summary_minutes", "llm_timeout_seconds", "model_routes",
 }
 _WORLD_VIEW_FIELDS = _WORLD_FIELDS | {
     "schema_version", "world_time_iso", "tick_count", "prologue_completed", "global_weather",

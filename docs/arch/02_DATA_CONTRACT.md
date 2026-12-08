@@ -66,6 +66,7 @@ class WorldState(ExtensibleModel):
     proactive_cooldown_minutes: int = Field(120, ge=5, le=1440)  # 【按现实墙钟】单角色主动冷却（按 character_id 独立计算）
     max_unanswered_proactive: int = Field(2, ge=1, le=5)    # 单角色连续未回复停发上限（按 character_id 独立计算）
     chat_idle_summary_minutes: int = Field(10, ge=1, le=120) # 【按现实墙钟】对话闲置多久触发反哺总结（有新消息重置倒计时）
+    llm_timeout_seconds: int = Field(120, ge=15, le=600)  # 模型单步时限，含修复重试
     # 动态模型路由字典（按用途标签自由扩展！首发3项，未来新卡带可自动注册新用途）
     model_routes: dict[str, str] = Field(default_factory=lambda: {
         "director": "",   # 世界导演与推演模型（空=跟随AstrBot默认）
@@ -93,7 +94,7 @@ class WorldState(ExtensibleModel):
 > | **停机重启追赶规则** | 服务维护/重启后重新启动心跳 | `clock.py` 平滑对齐至当前现实时间，**最多仅补跑 1 次推演**，严禁 `while` 循环补跑停机期间漏掉的全部心跳 |
 
 - **低功耗巡航**：按现实墙钟距离上次玩家活动达到 `low_power_idle_hours`，启用时将有效心跳间隔置为 `min(1440, ceil(tick_interval_minutes * low_power_multiplier))` 分钟，不改变世界流速或取消暂停。首次没有活跃记录时以首次启用巡航的现实时间为基准；任意角色私聊触发 `chat.before_llm` 或玩家显式操作控制台（非后台轮询）立即刷新 `last_player_activity_at_iso` 并重新排程，恢复原间隔。`mod_proactive` 启用时由其订阅处理私聊活跃；未启用时由薄壳经内核活跃更新入口兜底。纯只读演练本身不写活跃时间。`low_power_idle_hours` 为正整数，`low_power_multiplier` 范围 `1.0..48.0`。
-- **超时熔断与日用量**：`llm_router` 单步调用默认超时 **60 秒**（含重试）；`mod_director` 一轮推演总时限 **180 秒**，超时取消未完成流程，记脱敏 `ERROR` 并在 `finally` 释放全局调度锁。`module_kv` 以 `namespace="llm_router"`、`key="llm_usage_today:{YYYY-MM-DD}"` 保存现实自然日（`+08:00`）统计：`call_count`、`prompt_tokens`（输入）、`completion_tokens`（输出）、`total_tokens`、`by_purpose`（按用途记录前四项）。实际发起的 Provider 重试或切换调用另计；读档不回滚统计。纯只读演练不持久化用量。
+- **超时熔断与日用量**：`llm_router` 单步调用通过 `llm_timeout_seconds` 设置超时，默认为 **120 秒**（含重试）。旧存档缺省回退到默认值，可在设置中心热修改为 15～600 秒的整数；`mod_director` 一轮推演总时限 **180 秒**，超时取消未完成流程，记脱敏 `ERROR` 并在 `finally` 释放全局调度锁。`module_kv` 以 `namespace="llm_router"`、`key="llm_usage_today:{YYYY-MM-DD}"` 保存现实自然日（`+08:00`）统计：`call_count`、`prompt_tokens`（输入）、`completion_tokens`（输出）、`total_tokens`、`by_purpose`（按用途记录前四项）。实际发起的 Provider 重试或切换调用另计；读档不回滚统计。纯只读演练不持久化用量。
 - **演练只读**：`dry_run` 不写库、不增加 `tick_count`、不修改 `prologue_completed`、不保存快照、不发送消息或图片，也不写 `proactive_logs` 或 AstrBot 对话。拟结算结果仅在内存构造并返回预览；超时以 `ERROR` 级诊断返回，不落持久日志。演练不发布正式业务事件。
 
 ### 2. 地图大区 `RegionPack` 与地点节点 `LocationNode`
@@ -303,7 +304,7 @@ class UIPanelSpec(BaseModel):
 ### 4. AstrBot 对话回写与闲置反哺水位线
 - **序幕、主动文字与配图统一回写**：用已锁定绑定的 `bound_session_umo` 取得会话（无则先 `new_conversation(umo)`），只用 `add_message_pair`，严禁 `append_message()` 或单写 `assistant`。`user` 写轻量系统锚点（文字示例：`[系统情境：索拉里斯加密终端收到来自{character_name}的新联络]`；配图示例：`[系统情境：{character_name}发来一张现场照片：{scene_brief}]`），`assistant` 写合并后的单条完整角色文本（配图为文字说明，无文案时用 `scene_brief` 组成完整一句）。
 - **按实际送达回写**：2～3 段文字若部分成功，按原顺序仅合并已送达片段，成功记录按一次主动联系计量，并在 `proactive_logs` 保留失败详情；全部失败只记失败、不回写。配图仅实际发送成功才写锚点与对应说明，生成成功或上传成功不等于送达。
-- **持久水位线**：`mod_chat_bridge` 在 `module_kv` 以 `namespace="mod_chat_bridge"`、`key="idle_watermark:{character_id}:{session_umo}"` 保存 `{"last_message_count": int, "last_message_hash": str, "last_summarized_at_iso": str}`。薄壳在闲置到期时复核启用绑定后提交待检查问答；条数以原始会话已消费前缀计，哈希校验该前缀最后一条消息。仅提取其后的完整玩家与角色问答，过滤 `[系统情境：...]` 锚点及其对应 `assistant`，未配对的尾部玩家消息留待下次。历史截断或切换宿主当前会话导致边界无法核对时，不把历史窗口当增量重播。
+- **持久水位线**：`mod_chat_bridge` 在 `module_kv` 以 `namespace="mod_chat_bridge"`、`key="idle_watermark:{character_id}:{session_umo}"` 保存 `last_message_count`、`last_message_hash`、`last_summarized_at_iso` 及宿主提供的 `conversation_id`。薄壳在闲置到期时复核启用绑定后提交待检查问答；条数以原始会话已消费前缀计，哈希校验该前缀最后一条消息。仅提取其后的完整玩家与角色问答，过滤 `[系统情境：...]` 锚点及其对应 `assistant`，未配对的尾部玩家消息留待下次。同一绑定下，换 CID 或历史缩短、末条哈希失配时，先核验通知与宿主现有历史，再从头提取新历史。缺少可核验 CID 的通知遇到边界失配时保留原水位。转绑到已有历史时先建水位，后续才提取新增问答。
 - **推进条件**：没有真实有效新增（例如仅寒暄、有效玩家字符不足 8 且无明确约定关键词）时直接推进到已检查的完整边界，不调 LLM；有有效新增时，提取与落盘成功后才消费，反哺结果和水位线同事务写入，失败不推进。闲置反哺与读档、推演共享调度互斥，读档保留水位线，默认不重放旧对话。
 
 ---
@@ -324,7 +325,7 @@ class UIPanelSpec(BaseModel):
 | `WORLD_MEDIA_REQUESTED` (`world.media.requested`) | `character_id: str`, `event_id: str`, `media_type: str`（如 `"image"`）, `scene_hint: str`, `dry_run: bool`, `trace_id: str` | `channel_type: str = "vocechat_dm"`, `caption_hint: str = ""`, `target_binding_index: int \| None = None`, `target_binding_ref: TargetBindingRef \| None = None` | `mod_proactive`（文字实际送达后）→ `mod_visual_nai` |
 | `WORLD_DAY_ENDED` (`world.day.ended`) | `ended_world_date: str`, `new_world_date: str`, `skipped_days: int`, `trace_id: str` | `dry_run: bool = False` | `mod_director` → 日结/日记/快照/扩展 |
 | `CHAT_BEFORE_LLM` (`chat.before_llm`) | `character_id: str`, `session_umo: str`, `persona_mode: Literal["takeover", "append"]`, `is_face_to_face: bool` | `location_id: str = ""`, `trace_id: str = ""` | `main.py` → **`mod_proactive`（清零未回复计数、刷新玩家活跃时间）** |
-| `CHAT_IDLE_SUMMARY` (`chat.idle_summary`) | `character_id: str`, `session_umo: str`, `messages: list[dict]`, `trace_id: str` | `idle_minutes: int = 10` | `main.py`（闲置计时器）→ `mod_chat_bridge` |
+| `CHAT_IDLE_SUMMARY` (`chat.idle_summary`) | `character_id: str`, `session_umo: str`, `messages: list[dict]`, `trace_id: str` | `idle_minutes: int = 10`, `conversation_id: str \| None = None` | `main.py`（闲置计时器）→ `mod_chat_bridge` |
 | `CHARACTER_MOVED` (`character.moved`) | `character_id: str`, `from_location_id: str`, `to_location_id: str`, `source_module: str` | `event_id: str = ""`, `trace_id: str = ""` | `kernel/database.py`（唯一落点）→ 前端/扩展 |
 | `RELATION_CHANGED` (`relation.changed`) | `source_id: str`, `target_id: str`, `old_stage: str`, `new_stage: str`, `affection: int`, `trust: int`, `affection_delta: int`, `trust_delta: int`, `source_module: str` | `trace_id: str = ""` | `kernel/database.py`（唯一落点）→ 前端/扩展 |
 

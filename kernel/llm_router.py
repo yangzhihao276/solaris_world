@@ -25,9 +25,8 @@ from .console_service import LlmProbeResult, ProviderView, TokenUsage
 from .contracts import JsonObject, LoggerProtocol
 from .database import LlmUsageToday
 from .logger import REDACTED, sanitize_value
-from .models import WorldState
+from .models import MAX_LLM_TIMEOUT_SECONDS, WorldState
 
-DEFAULT_TIMEOUT_SECONDS = 60.0
 _WALL_TZ = timezone(timedelta(hours=8))
 _PREVIEW_LIMIT = 160
 _T = TypeVar("_T")
@@ -399,11 +398,11 @@ class LlmRouter:
         gateway: LlmGateway,
         *,
         logger: LoggerProtocol | None = None,
-        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        timeout_seconds: float | None = None,
         now: Callable[[], datetime] = _wall_now,
     ) -> None:
         """注入无宿主依赖的访问接口，时限可配置，现实墙钟可替换。"""
-        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+        if timeout_seconds is not None and (not math.isfinite(timeout_seconds) or timeout_seconds <= 0):
             raise ValueError("模型单步超时须为有限正数")
         self._db = db
         self._gateway = gateway
@@ -466,16 +465,18 @@ class LlmRouter:
         phase: str = "",
     ) -> LlmResult[_T]:
         """在同一时限内解析 Provider、调用、校验及按需修复。"""
-        step = _Step(
-            purpose, trace_id or uuid4().hex, dry_run,
-            asyncio.get_running_loop().time() + self._timeout_seconds,
-            phase=phase,
-        )
+        started_at = asyncio.get_running_loop().time()
+        timeout_override = self._timeout_seconds
+        budget = timeout_override if timeout_override is not None else MAX_LLM_TIMEOUT_SECONDS
+        step = _Step(purpose, trace_id or uuid4().hex, dry_run, started_at + budget, phase=phase)
         try:
             if not isinstance(purpose, str) or not purpose.strip():
                 raise _Failure("LLM_INVALID_PURPOSE")
             for attempt in (0, 1):
-                text = await self._request(step, prompt, system_prompt, session_umo)
+                text = await self._request(
+                    step, prompt, system_prompt, session_umo,
+                    configured_from=started_at if attempt == 0 and timeout_override is None else None,
+                )
                 step.check_deadline()
                 try:
                     value = parse(_strip_thinking(text))
@@ -513,6 +514,7 @@ class LlmRouter:
 
     async def _request(
         self, step: _Step, prompt: str, system_prompt: str, session_umo: str | None,
+        *, configured_from: float | None,
     ) -> str:
         """每次请求重新读库和选路；发送边界由宿主标记，本协程内完成记账。"""
         step.check_deadline()
@@ -537,8 +539,12 @@ class LlmRouter:
                 step.first_dispatch = started
 
         try:
-            async with asyncio.timeout_at(step.deadline):
+            async with asyncio.timeout_at(step.deadline) as budget:
                 state = await self._db.get_world_state()
+                if configured_from is not None:
+                    # 首次读库前使用上限，随后按实际配置收紧从调用开始计算的时限。
+                    step.deadline = configured_from + state.llm_timeout_seconds
+                    budget.reschedule(step.deadline)
                 # 路由缺省或显式为空时，由宿主按会话配置选择默认模型。
                 step.check_deadline()
                 provider = await self._resolve(state, step, session_umo)

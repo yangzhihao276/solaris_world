@@ -376,7 +376,7 @@ function settingsForm(ui) {
   const player = card("玩家档案");
   const playerFields = node("div", "settings-fields");
   player.append(playerFields);
-  const models = card("模型用途路由", "保存后热切换。每个用途可独立选择模型。");
+  const models = card("模型用途路由", "每个用途可独立选择模型，设置保存后即时生效。");
   const modelFields = node("div", "settings-fields");
   models.append(modelFields);
   const modules = card("世界卡带", "启停和单个卡带的配置随设置一起保存。");
@@ -458,13 +458,19 @@ function settingsForm(ui) {
     }
     if (all || previous?.manifest !== state.manifest || previous?.available_providers !== state.available_providers) {
       paint("models", modelFields, (add) => {
+        const timeout = spec("llm_timeout_seconds", "模型单步超时（秒）", "int", {
+          default: 120, min_val: 15, max_val: 600,
+          description: "包含格式修复重试。世界推演另有 180 秒的整轮时限。",
+        });
+        add(modelFields, timeout, snapshot.world_state.llm_timeout_seconds ?? timeout.default,
+          ["world_settings", timeout.key]);
         const options = [{ value: "", label: "跟随 AstrBot 默认" },
           ...state.available_providers.map(({ id, label }) => ({ value: id, label }))];
         for (const { key, label, desc } of state.manifest?.llm_purposes ?? []) {
           add(modelFields, spec(key, label, "select", { description: desc, options }),
             snapshot.world_state.model_routes?.[key] ?? "", ["world_settings", "model_routes", key]);
         }
-        if (!modelFields.childElementCount) modelFields.append(node("p", "muted", "当前没有已注册的模型用途。"));
+        if (!state.manifest?.llm_purposes?.length) modelFields.append(node("p", "muted", "当前没有已注册的模型用途。"));
       }, keepDraft);
     }
     if (all || previous?.manifest !== state.manifest) {

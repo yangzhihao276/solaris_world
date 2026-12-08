@@ -44,7 +44,7 @@
 
 | 表名 | 读档策略与索引 |
 |---|---|
-| `world_state` | 回滚 `world_time_iso/clock_mode/speed_multiplier/tick_count/prologue_completed/global_weather/player_location_id`；保留 `schema_version/model_routes/debug_mode/log_level/dry_run_mode/quiet_hours_*/max_*/proactive_cooldown_minutes/tick_interval_minutes/chat_idle_summary_minutes/low_power_enabled/low_power_idle_hours/low_power_multiplier/last_player_activity_at_iso/enabled_modules/module_settings`；`ext` 按下文归类 |
+| `world_state` | 回滚 `world_time_iso/clock_mode/speed_multiplier/tick_count/prologue_completed/global_weather/player_location_id`；保留 `schema_version/model_routes/llm_timeout_seconds/debug_mode/log_level/dry_run_mode/quiet_hours_*/max_*/proactive_cooldown_minutes/tick_interval_minutes/chat_idle_summary_minutes/low_power_enabled/low_power_idle_hours/low_power_multiplier/last_player_activity_at_iso/enabled_modules/module_settings`；`ext` 按下文归类 |
 | `player_profile` | 保留最新档案，仅修复读档后悬空的 `home_location_id` |
 | `regions` | 恢复分区数据，对快照仍存在的自定义分区保留当前本地 `asset://` 底图 |
 | `locations` | 完整回滚；`idx_loc_region` |

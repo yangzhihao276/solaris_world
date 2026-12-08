@@ -207,3 +207,20 @@ test("离线示例仍能返回清单并保留业务拒绝", async () => {
   assert.ok((await preview.apiGet("console/manifest")).panels.length > 0);
   await assert.rejects(preview.apiGet("console/debug/logs"), { code: "DEBUG_MODE_REQUIRED", http_status: 403 });
 });
+
+test("离线设置可热保存模型单步超时并校验范围", async () => {
+  globalThis.location.search = "?mock=1";
+  const preview = await import("../views/world_console/js/api.js?mock-llm-timeout");
+  globalThis.location.search = "";
+  const read = async () => (await preview.apiGet("console/settings")).world_state.llm_timeout_seconds;
+  const save = (value) => preview.apiPost("console/settings/save", { world_settings: { llm_timeout_seconds: value } });
+
+  assert.equal(await read(), 120);
+  for (const value of [15, 600, 180]) {
+    assert.equal((await save(value)).world_state.llm_timeout_seconds, value);
+  }
+  for (const value of [0, -1, 9999, 120.5, "180", true]) {
+    await assert.rejects(save(value), { code: "INVALID_SETTINGS", http_status: 400 });
+  }
+  assert.equal(await read(), 180);
+});

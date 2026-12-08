@@ -152,7 +152,7 @@ type WorldSettingsPatch = ClockPatch & {
   debug_mode?: boolean; log_level?: LogLevel; dry_run_mode?: boolean;
   quiet_hours_start?: string; quiet_hours_end?: string; max_proactive_per_day?: int;
   max_images_per_day?: int; proactive_cooldown_minutes?: int; max_unanswered_proactive?: int;
-  chat_idle_summary_minutes?: int; model_routes?: Record<string, string>;
+  chat_idle_summary_minutes?: int; llm_timeout_seconds?: int; model_routes?: Record<string, string>;
 };
 type WorldState = Required<WorldSettingsPatch> & {
   schema_version: string; world_time_iso: Iso; tick_count: int; prologue_completed: boolean;
@@ -276,6 +276,7 @@ type Manifest = {
 - **`data`**：`{ world_state: WorldState, player_profile: PlayerProfile, enabled_modules: Record<string, bool>, module_settings: Record<string, JsonObject> }`；返回同一提交后的完整状态，热生效无需重启。
 - `world_settings` 的时钟字段沿用 `console/clock` 的规则；勿扰时间为 `HH:MM`、跨午夜支持、起止相同表示勿扰关闭；每日文字/发图上限分别为 `0..30` / `0..15`，冷却 `5..1440` 分钟，连续未回复上限 `1..5`，闲置反哺 `1..120` 分钟。模式关闭后 `dry_run_mode` 归 `false`；显式启用时要求合并后的 `debug_mode=true`。
 - 字典 `model_routes`、`enabled_modules` 按键合并；`module_settings` 按模块 ID 和 `settings_schema[].key` 合并，提供的单项值整体替换，值类型/可空性按声明校验。`model_routes` 仅接受注册用途，空字符串表示跟随 AstrBot 默认；其他值须是可用 Provider ID。`player_profile.ext` 传入时整字典替换。
+- `world_settings.llm_timeout_seconds` 接受 15～600 的整数，默认 120 秒。保存后下一次模型调用采用新值，格式修复重试与初次调用共用该时限。
 - **关键错误**：`400 INVALID_SETTINGS`（非法字段、用途、模块或配置值）、`400 INVALID_CLOCK_CONFIG`（非法时钟组合）、`403 DEBUG_MODE_REQUIRED`（在关闭调试的目标状态下显式启用演练）、`404 LOCATION_NOT_FOUND`（家园地点不存在）。整体校验后原子提交，失败不改变现有各组设置。
 
 #### `GET console/snapshots`
