@@ -862,9 +862,16 @@ class ConsoleService:
         if binding is None:
             raise DatabaseError(400, "INVALID_BINDING_INDEX", "未找到指定的启用通道绑定")
 
-        channel = self.registry.get_channel(binding.channel_type, enabled_only=True)
+        channel_type = binding.channel_type
+        channel = self.registry.get_channel(channel_type, enabled_only=True)
         if channel is None:
-            return {"ok": False, "latency_ms": 0, "detail_zh": "通道未配置或当前不可用"}
+            if self.registry.get_channel(channel_type, enabled_only=False) is not None:
+                detail = f'通道 "{channel_type}" 当前已停用'
+            else:
+                registered_types = ", ".join(adapter.channel_type for adapter in self.registry.get_channels())
+                registration = f"当前已注册通道：{registered_types}" if registered_types else "当前无已注册通道"
+                detail = f'通道类型 "{channel_type}" 未注册（{registration}）'
+            return {"ok": False, "latency_ms": 0, "detail_zh": _probe_text(detail, binding.api_key)}
         started = perf_counter()
         try:
             result: ChannelCheckResult = await (

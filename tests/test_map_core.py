@@ -231,11 +231,29 @@ def test_explicit_floor_changes_and_pending_edges(catalogs):
     ))
 
     pending = catalog.get_edge("MZDB-E-001")
-    for origin in (pending.from_id, pending.to_id):
-        assert all(step.edge_id != pending.edge_id for step in route.get_neighbors(origin))
-        steps = route.get_neighbors(origin, RouteOptions(include_unverified=True))
-        step, = [step for step in steps if step.edge_id == pending.edge_id]
+    for origin, destination in ((pending.from_id, pending.to_id), (pending.to_id, pending.from_id)):
+        plan = route.find_route(origin, destination, RouteOptions())
+        step, = plan.steps
+        assert step.edge_id == pending.edge_id and step.to_id == destination
         assert step.world_minutes == 3 and not step.verified
+        assert not route.can_reach(origin, destination, RouteOptions(include_unverified=False))
+
+
+def test_pending_edges_extend_black_shores_routes_after_story_unlocks(catalogs):
+    catalog = catalogs["V1.0"]
+    route = RouteService(catalog)
+    origin = catalog.find_nodes_by_text("JZC-ZS-01")[0].kuro_id
+    targets = [node.kuro_id for node in catalog.list_nodes(region="黑海岸") if not node.is_hub]
+    assert len(targets) == 16
+    assert not any(route.can_reach(origin, target) for target in targets)
+
+    conditions = frozenset(catalog.get_edge(edge_id).unlock_condition for edge_id in (
+        "X-1253820547887378432-1289960196455604224-01", "HHA-E-018", "HHA-E-015",
+    ))
+    unlocked = RouteOptions(unlocked_conditions=conditions)
+    verified_only = RouteOptions(unlocked_conditions=conditions, include_unverified=False)
+    assert all(route.can_reach(origin, target, unlocked) for target in targets)
+    assert sum(route.can_reach(origin, target, verified_only) for target in targets) == 6
 
 
 def test_same_beacon_and_unknown_beacon(catalogs):

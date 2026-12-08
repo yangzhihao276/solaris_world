@@ -1907,6 +1907,30 @@ async def test_console_module_disabled_and_unhandled_error_boundary(world, wall_
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("channel_type", "registered", "expected"), [
+    ("vocechat", False, '通道类型 "vocechat" 未注册（当前无已注册通道）'),
+    ("vocechat", True, '通道类型 "vocechat" 未注册（当前已注册通道：vocechat_dm）'),
+    ("vocechat_dm", True, '通道 "vocechat_dm" 当前已停用'),
+])
+async def test_console_debug_channel_registration_errors(world, channel_type, registered, expected):
+    await world.db.update_world_state({"debug_mode": True})
+    binding = ChannelBinding(channel_type=channel_type, bound_session_umo=SESSION)
+    await world.db.save_channel_bindings(ACTOR, [binding])
+    check = AsyncMock()
+    if registered:
+        world.registry.register_channel(SimpleNamespace(channel_type="vocechat_dm", health_check=check))
+        if channel_type == "vocechat_dm":
+            world.registry.set_channel_enabled(channel_type, False)
+
+    result = await console_ok(
+        world, "POST", "debug/channel/test", keys={"ok", "latency_ms", "detail_zh"},
+        body={"character_id": ACTOR},
+    )
+    assert result == {"ok": False, "latency_ms": 0, "detail_zh": expected}
+    check.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_console_debug_probe_failures_and_log_routes(world, wall_clock, monkeypatch):
     """调试探测失败仍回 HTTP 200 并脱敏，日志三个入口遵守冻结 DTO 且不刷新活动。"""
     await world.db.update_world_state({"debug_mode": True, "last_player_activity_at_iso": WALL_TIME.isoformat()})

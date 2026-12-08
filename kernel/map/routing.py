@@ -23,13 +23,13 @@ class RouteNotFoundError(RouteError):
 
 
 class RouteOptions(_MapModel):
-    """默认启用跨分区中枢互传及总表换层连接，排除待核和未解锁的边。
+    """默认启用中枢互传、换层，并将待核边暂按双向通行处理。
 
-    开启 include_unverified 时按 README 将待核边暂视为双向。
+    显式设置 include_unverified=False 可排除待核边。
     unlocked_conditions 使用总表的完整解锁文本。中枢通用互传独立于剧情边条件。
     """
 
-    include_unverified: bool = False
+    include_unverified: bool = True
     unlocked_conditions: frozenset[str] = frozenset()
     ignore_unlock_requirements: bool = False
     allow_hub_teleport: bool = True
