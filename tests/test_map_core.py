@@ -202,6 +202,56 @@ def test_hub_rules_and_overlapping_story_edge(catalogs):
     )) == []
 
 
+def test_routes_use_at_most_one_hub_teleport(catalogs):
+    catalog = catalogs["V1.0"]
+    route = RouteService(catalog)
+    destination = "1255665588403707904"
+    for origin in ("1255665588491788288", "1253813533678555136"):
+        plan = route.find_route(origin, destination)
+        assert plan.total_minutes == (66 if origin == "1255665588491788288" else 74)
+        assert not any(step.kind == "hub_teleport" for step in plan.steps)
+        assert all(catalog.get_node(node_id).unit == "瑝珑-今州" for node_id in plan.node_ids)
+
+
+def test_route_rejects_second_hub_teleport_even_with_short_external_walk(catalogs):
+    catalog = catalogs["V1.0"]
+    route = RouteService(catalog)
+    units = {}
+    for node in catalog.list_hub_nodes():
+        units.setdefault(node.unit, []).append(node.kuro_id)
+    same_unit = next(unit for unit, ids in units.items() if len(ids) >= 2)
+    outside = [unit for unit in units if unit != same_unit]
+    origin, destination = units[same_unit][:2]
+    hub_x, hub_y = units[outside[0]][:1][0], units[outside[1]][:1][0]
+
+    def step(edge_id, source, target, minutes, kind):
+        from kernel.map.models import RouteStep
+        return RouteStep(edge_id=edge_id, from_id=source, to_id=target, world_minutes=minutes,
+                         kind=kind, mode=("传送",) if kind == "hub_teleport" else ("步行",))
+
+    route._adjacency = {
+        origin: (step("first-hop", origin, hub_x, 5, "hub_teleport"),
+                 step("local-road", origin, destination, 30, "explicit")),
+        hub_x: (step("short-walk", hub_x, hub_y, 1, "explicit"),),
+        hub_y: (step("second-hop", hub_y, destination, 5, "hub_teleport"),),
+    }
+    plan = route.find_route(origin, destination)
+    assert plan.total_minutes == 30
+    assert [edge.kind for edge in plan.steps] == ["explicit"]
+    assert plan.node_ids == (origin, destination)
+
+
+@pytest.mark.parametrize("target_unit", ["黎那汐塔-拉古那西部", "黑海岸"])
+def test_cross_unit_routes_still_use_one_hub_teleport(catalogs, target_unit):
+    catalog = catalogs["V1.0"]
+    route = RouteService(catalog)
+    origin = next(node.kuro_id for node in catalog.list_hub_nodes() if node.unit == "瑝珑-今州")
+    destination = next(node.kuro_id for node in catalog.list_hub_nodes() if node.unit == target_unit)
+    plan = route.find_route(origin, destination)
+    assert plan.total_minutes == 5
+    assert sum(step.kind == "hub_teleport" for step in plan.steps) == 1
+
+
 def test_direction_and_unlock_filters(catalogs):
     catalog = catalogs["V1.0"]
     route = RouteService(catalog)

@@ -130,7 +130,7 @@ class RegionPack(ExtensibleModel):
 
 `DEFAULT_LOCATION_ID = "1253813533678555136"` 是玩家和角色的默认位置，也是 `PlayerProfile.home_location_id` 的模型默认值。`MapSeedAdapter` 按信标 `kuro_id` 和分区 `unit` 生成地点与分区。`LocationNode.x/y` 镜像 `pct_x/pct_y`。控制台地图使用目录中的拼接像素投影。地图源地点的 `id/region_id/x/y/node_type/neighbors`、分区底图及地理扩展字段受只读保护。
 
-`kernel/map/` 中的冻结模型表示版本目录。`MapCatalog` 提供 `BeaconNode`、`MapRegion`、`MapEdge`、`MapTravelConfig` 及共享的 `PlaceLabel` 和 `MapPlacement`。`RouteService` 按当前可通行的有向边计算最短世界分钟数。`RoutePlan` 记录起终点、地图版本、`total_minutes`、`steps` 和 `node_ids`。步骤种类为 `explicit`、`hub_teleport` 或 `floor_change`。
+`kernel/map/` 中的冻结模型表示版本目录。`MapCatalog` 提供 `BeaconNode`、`MapRegion`、`MapEdge`、`MapTravelConfig` 及共享的 `PlaceLabel` 和 `MapPlacement`。`RouteService` 按当前可通行的有向边计算最短世界分钟数，且单次路线最多使用一次中枢互传。`RoutePlan` 记录起终点、地图版本、`total_minutes`、`steps` 和 `node_ids`。步骤种类为 `explicit`、`hub_teleport` 或 `floor_change`。
 
 `MapLoadStatus` 在控制台响应中用 `map_status` 表示，包含 `ready`、`requested_version`、`active_version`、`error_message`、`schema_version`、`node_count`、`edge_count` 和 `world_units_per_meter`。可用版本由同级的 `supported_versions` 提供。
 ### 3. 通用通道绑定 `ChannelBinding` + 角色档案 `CharacterProfile`

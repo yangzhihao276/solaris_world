@@ -122,7 +122,7 @@ class RouteService:
     def find_route(
         self, origin_id: str, destination_id: str, options: RouteOptions | None = None,
     ) -> RoutePlan:
-        """按世界分钟求最短路线。同耗时优先步数较少，再按官方 ID 稳定遍历。
+        """按世界分钟求最短路线，同耗时优先步数较少；单次路线最多使用一次中枢互传。
 
         未知端点抛出 UnknownBeaconError，不可达抛出 RouteNotFoundError。
         合法同点路线保留一个节点，耗时为零且步骤为空。
@@ -130,19 +130,20 @@ class RouteService:
         self._require_node(origin_id)
         self._require_node(destination_id)
         options = options if options is not None else _DEFAULT_OPTIONS
-        best = {origin_id: (0.0, 0)}
-        previous: dict[str, RouteStep] = {}
-        queue = [(0.0, 0, origin_id)]
+        initial_state = (origin_id, False)
+        best = {initial_state: (0.0, 0)}
+        previous: dict[tuple[str, bool], tuple[tuple[str, bool], RouteStep]] = {}
+        queue = [(0.0, 0, origin_id, False)]
         while queue:
-            minutes, hops, current = heappop(queue)
-            if best[current] != (minutes, hops):
+            minutes, hops, current, used_hub_teleport = heappop(queue)
+            state = (current, used_hub_teleport)
+            if best[state] != (minutes, hops):
                 continue
             if current == destination_id:
                 steps = []
-                while current != origin_id:
-                    step = previous[current]
+                while state != initial_state:
+                    state, step = previous[state]
                     steps.append(step)
-                    current = step.from_id
                 steps.reverse()
                 return RoutePlan(
                     origin_id=origin_id, destination_id=destination_id, map_version=self.map_version,
@@ -151,11 +152,15 @@ class RouteService:
                 )
 
             for step in self._neighbors(current, options):
+                next_used_hub_teleport = used_hub_teleport or step.kind == "hub_teleport"
+                if used_hub_teleport and step.kind == "hub_teleport":
+                    continue
+                next_state = (step.to_id, next_used_hub_teleport)
                 cost = (minutes + step.world_minutes, hops + 1)
-                if step.to_id not in best or cost < best[step.to_id]:
-                    best[step.to_id] = cost
-                    previous[step.to_id] = step
-                    heappush(queue, (*cost, step.to_id))
+                if next_state not in best or cost < best[next_state]:
+                    best[next_state] = cost
+                    previous[next_state] = (state, step)
+                    heappush(queue, (*cost, *next_state))
 
         raise RouteNotFoundError(f"信标 {origin_id!r} 无法到达 {destination_id!r}")
 
