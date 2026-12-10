@@ -985,7 +985,7 @@ async def test_asset_short_hash_collision_preserves_original(world, tmp_path, mo
 
 def test_asset_decoded_limit_and_early_base64_rejection(tmp_path, monkeypatch):
     """两个边界载荷编码长度相同，另用解码探针证明超长请求未分配解码内存。"""
-    store = AssetStore(tmp_path)
+    store = AssetStore(tmp_path, max_upload_bytes=BYTES_5_MIB)
     edge = PNG.ljust(BYTES_5_MIB, b"x")
     valid, oversized = b64(edge), b64(edge + b"x")
     assert len(valid) == len(oversized)
@@ -1037,7 +1037,7 @@ def test_asset_rejects_invalid_read_name_without_disk_path(tmp_path, name):
 
 STORY_TABLES = (
     "world_state", "characters", "regions", "locations", "relations", "events", "event_participants",
-    "daily_summaries", "story_arcs", "secret_diaries", "todos",
+    "daily_summaries", "story_arcs", "secret_diaries", "todos", "journeys",
 )
 RETAINED_TABLES = ("player_profile", "proactive_logs", "compiler_drafts", "module_kv", "snapshots")
 
@@ -1051,7 +1051,7 @@ def read_tables(connection, names):
 
 
 async def database_tables(database):
-    """按契约清单读取整库，供故障用例确认 17 表均没有部分写入。"""
+    """按契约清单读取整库，供故障用例确认没有部分写入。"""
     return await database._run(lambda conn: read_tables(conn, (*STORY_TABLES, *RETAINED_TABLES, "schema_migrations")))
 
 
@@ -1169,8 +1169,8 @@ async def test_db_snapshot_exact_rollback_and_retention(world, wall_clock):
 
     codec, version, compressed = await db._run(lambda conn: snapshot_blob(conn, snapshot["id"]))
     raw = zlib.decompress(compressed)
-    data = json.loads(raw.decode("utf-8"))
-    assert (codec, version) == ("zlib", 1) and len(compressed) < len(raw)
+    data = json.loads(raw.decode("utf-8"))["tables"]
+    assert (codec, version) == ("zlib", 2) and len(compressed) < len(raw)
     assert set(data) == set(STORY_TABLES)
     assert "trace" not in data["events"][0]["data_json"] and "旧世界纪要".encode() in raw
 
@@ -1214,13 +1214,13 @@ async def test_db_snapshot_exact_rollback_and_retention(world, wall_clock):
     })
     later_snapshot = await db.create_snapshot("后续故事")
     current_tables = await database_tables(db)
-    for name in STORY_TABLES:
+    for name in set(STORY_TABLES) - {"journeys"}:
         assert saved_tables[name] != current_tables[name], name
 
     result = await db.rollback_snapshot(snapshot["id"])
     assert set(result) == {"restored_id", "backup_id"} and result["restored_id"] == snapshot["id"]
     backup_payload = (await db._run(lambda conn: snapshot_blob(conn, result["backup_id"])))[2]
-    restored_backup = json.loads(zlib.decompress(backup_payload))
+    restored_backup = json.loads(zlib.decompress(backup_payload))["tables"]
     assert {row["id"] for row in restored_backup["events"]} == {"saved_event", "new_event"}
     assert restored_backup["world_state"][0]["data_json"]["global_weather"] == "fixture_storm"
     restored_tables = await database_tables(db)
@@ -1510,11 +1510,12 @@ async def console_ok(world, method, suffix, *, keys, **request):
 STATUS_KEYS = {
     "tick_count", "tick_running", "debug_mode", "world_time_iso", "global_weather", "latest_event_id",
     "today_proactive_count", "today_image_count", "recent_error_count", "low_power_mode",
-    "effective_tick_interval_minutes", "llm_usage_today",
+    "effective_tick_interval_minutes", "llm_usage_today", "map_status", "supported_versions",
 }
 BOOTSTRAP_KEYS = {
     "world_state", "player_profile", "regions", "locations", "characters", "relations", "active_arcs",
     "pending_todos", "available_providers", "available_sessions", "badges", "llm_usage_today",
+    "map_status", "supported_versions", "max_upload_bytes",
 }
 SETTINGS_KEYS = {"world_state", "player_profile", "enabled_modules", "module_settings"}
 
@@ -1632,14 +1633,14 @@ async def test_console_snapshot_and_asset_writes_refresh_only_on_success(world, 
 
 @pytest.mark.asyncio
 async def test_console_route_inventory_bootstrap_status_and_move(world, monkeypatch, wall_clock):
-    """核对 19 个登记入口，首屏和状态用同一账本，重复移动使用同一精简投影。"""
+    """核对 21 个登记入口，首屏和状态用同一账本，重复移动使用同一精简投影。"""
     routes = {(spec.method, spec.path.removeprefix("console/")): spec for spec in world.console.web_routes()}
     get_paths = {"manifest", "bootstrap", "status", "snapshots", "assets/get", "debug/logs", "debug/logs/export",
-                 "clock", "settings"}
+                 "clock", "settings", "map/catalog", "map/route", "map/image"}
     post_paths = {"clock", "player/move", "settings/save", "snapshots/create", "snapshots/restore",
                   "snapshots/delete", "assets/upload", "debug/channel/test", "debug/llm/test", "debug/logs/clear"}
     assert set(routes) == {("GET", path) for path in get_paths} | {("POST", path) for path in post_paths}
-    assert len(routes) == len(world.console.web_routes()) == 19
+    assert len(routes) == len(world.console.web_routes()) == 22
     assert all(spec.path == f"console/{path}" for (_, path), spec in routes.items())
     assert all(spec.require_debug == path.startswith("debug/") for (_, path), spec in routes.items())
     module = cartridge()
@@ -1906,6 +1907,30 @@ async def test_console_module_disabled_and_unhandled_error_boundary(world, wall_
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("channel_type", "registered", "expected"), [
+    ("vocechat", False, '通道类型 "vocechat" 未注册（当前无已注册通道）'),
+    ("vocechat", True, '通道类型 "vocechat" 未注册（当前已注册通道：vocechat_dm）'),
+    ("vocechat_dm", True, '通道 "vocechat_dm" 当前已停用'),
+])
+async def test_console_debug_channel_registration_errors(world, channel_type, registered, expected):
+    await world.db.update_world_state({"debug_mode": True})
+    binding = ChannelBinding(channel_type=channel_type, bound_session_umo=SESSION)
+    await world.db.save_channel_bindings(ACTOR, [binding])
+    check = AsyncMock()
+    if registered:
+        world.registry.register_channel(SimpleNamespace(channel_type="vocechat_dm", health_check=check))
+        if channel_type == "vocechat_dm":
+            world.registry.set_channel_enabled(channel_type, False)
+
+    result = await console_ok(
+        world, "POST", "debug/channel/test", keys={"ok", "latency_ms", "detail_zh"},
+        body={"character_id": ACTOR},
+    )
+    assert result == {"ok": False, "latency_ms": 0, "detail_zh": expected}
+    check.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_console_debug_probe_failures_and_log_routes(world, wall_clock, monkeypatch):
     """调试探测失败仍回 HTTP 200 并脱敏，日志三个入口遵守冻结 DTO 且不刷新活动。"""
     await world.db.update_world_state({"debug_mode": True, "last_player_activity_at_iso": WALL_TIME.isoformat()})
@@ -2065,7 +2090,7 @@ async def test_restore_keeps_current_schema_version(world):
     blob = await db._run(lambda conn: conn.execute(
         "SELECT payload_blob FROM snapshots WHERE id=?", (snapshot["id"],)
     ).fetchone()[0])
-    saved = json.loads(zlib.decompress(blob))["world_state"][0]["data_json"]
+    saved = json.loads(zlib.decompress(blob))["tables"]["world_state"][0]["data_json"]
     assert (saved["schema_version"], saved["tick_count"]) == ("1.9", 7)
     current = await db.update_world_state({"schema_version": "2.0", "tick_count": 19})
     assert (current.schema_version, current.tick_count) == ("2.0", 19)

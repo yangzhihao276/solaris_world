@@ -7,52 +7,34 @@
 | 层级 / 阶段 | Layer 3 / 阶段 2 |
 | 所属 | [M6 世界控制台](../README.md) · [任务总索引](../../README.md) |
 | 前置与并行起点 | 默认按四阶段依赖图，在 [M1](../../01-kernel-core/README.md)验收后与 [M2](../../02-kernel-runtime/README.md)并行启动 M6；若仅依 `03`/`04` 契约提前做 Mock，M1 契约与 `manifest()` 落定后须做一轮字段对齐。 |
-| 分派与联调 | 待 [M6.1 外壳](../01-theme-and-shell/README.md)交付公共接口后，与其余四个面板并行；按契约联调 [世界内容包](../../03-world-content/01-world-packs-module/README.md)与 [导演路由](../../04-world-director/02-lifecycle-and-routes/README.md) |
+| 分派与联调 | 使用外壳提供的 `api`、`store` 和 `toast`，联调地图主干接口和导演空投 |
 
 ## 2. 引用材料与路径清单
 
-必读 [协作规范](../../../../AGENTS.md)、[总架构](../../../arch/01_ARCHITECTURE.md)、[数据契约](../../../arch/02_DATA_CONTRACT.md)的大区/坐标/在场角色、[API 契约](../../../arch/03_API_CONTRACT.md)的素材、移动、地点保存与空投、[UI 规范](../../../arch/04_UI_SPEC.md)及 [会话手册](../../../arch/05_SESSION_PLAYBOOK.md)的全局调度与验收准则。
+阅读 [总架构](../../../arch/01_ARCHITECTURE.md)、[数据契约](../../../arch/02_DATA_CONTRACT.md)、[地图 API](../../../arch/03_API_CONTRACT.md#3-版本地图与图片)和 [UI 规范](../../../arch/04_UI_SPEC.md)。
 
-设计和编码前先看 [界面参考.webp](../../../images/界面参考.webp) 的控件层次与留白，再看下列四张大区图。它们均为 **16:9 透视场景氛围图，不是俯视测绘地图**。
+| 文件 | 职责 |
+|---|---|
+| `views/world_console/js/map_model.js` | 投影、瓦片和叠加层筛选、搜索与路线分段 |
+| `views/world_console/js/map_view.js`、`views/world_console/styles/map.css` | 地图画布、图片加载、工具栏、信标详情与交互 |
+| `views/world_console/js/api.js`、`views/world_console/js/store.js` | Bridge 地图图片读取、Blob 与状态同步 |
 
-| 阶段 / 大区 | 参考图 | 画面与用途 |
-|---|---|---|
-| 首发 · 瑝珑 · 今州（`jinzhou`） | [今州.webp](../../../images/今州.webp) | 靛蓝/雾蓝夜景、青色星光与暖金灯火；首发氛围底图与 Mock 对照。 |
-| 首发 · 黑海岸（`black_shores`） | [黑海岸.webp](../../../images/黑海岸.webp) | 蓝黑/冷灰蓝夜海星塔、淡紫植被与暖灯；首发氛围底图与 Mock 对照。 |
-| 后续扩展 · 黎那汐塔（拉古那水城） | [黎那汐塔.webp](../../../images/黎那汐塔.webp) | 海蓝/云白、砂岩米与陶瓦橙；仅供配置扩展和多区样式参考。 |
-| 后续扩展 · 拉海洛（Lahai-Roi） | [拉海洛地图.webp](../../../images/拉海洛地图.webp) | 金橙/粉紫暮光、苔绿与冷灰；仅供配置扩展和多区样式参考。 |
+## 3. 投影与视图
 
-以上映射供设计与 Mock 对照，不是运行时查找表；**严禁把两张扩展图对应大区硬编码进首发逻辑**。
+`GET console/map/catalog` 提供版本状态、分区、信标、地名、显式边、拼接参数和稀疏图片索引。信标与地名优先使用 `stitched_x/stitched_y`。需要从世界坐标换算时，使用 `(x / world_per_tile + 1) × tile_px + offset_x - origin_x` 与 `y / world_per_tile × tile_px + offset_y - origin_y`，偏移来自场景，原点来自画布。镜头缩放和平移在该像素坐标上进行。
 
-| 相对本文件目标路径 | 仓库根路径 | 用途 |
-|---|---|---|
-| `../../../../views/world_console/js/map_view.js` | `views/world_console/js/map_view.js` | 本任务实现 |
-| `../../../../views/world_console/js/api.js`、`../../../../views/world_console/js/store.js` | `views/world_console/js/api.js`、`views/world_console/js/store.js` | 外壳公共接口 |
+- **主地图**按视口截取多级稀疏瓦片，地名显示层级随缩放变化。独立面板使用场景的 `panel_canvas_box_px` 作为边界，按 `state_id` 筛选叠加层和信标。
+- **叠加层**按目录的 `box` 绘制。地表层按 `default_on` 显示，楼层与反重力层可通过工具栏筛选，也可选择全部。信标、地名、路线和图片共享坐标基准。
+- **图片加载**通过 `GET console/map/image` Bridge 查找只读瓦片与叠加层并生成 Blob URL。宿主还提供 `GET console/map/tiles/*` 和 `GET console/map/overlays/*` 的二进制接口。面板控制可见图片加载并发，并在卸载时释放图片引用及监听器。
 
-## 3. 实施提示词
+## 4. 信标详情与旅行
 
-```text
-设计和编码前先查看第 2 节五张参考图。四张地区图都是 16:9 透视场景，不是俯视测绘图；只用作拓扑画布氛围底图，叠暗角、雾化和淡雅等高线网格，保持节点、连线、无音区红脉冲、角色头像、玩家星标高对比可辨。严禁从图中反推节点坐标；坐标只由归一化 LocationNode.x/y、拖拽编辑和一键舒展排版控制。Mock 首发样例只对照 jinzhou 与 black_shores，另两区仅供配置扩展验证，不得硬编码进首发。
-只写 map_view.js，使用外壳传入的 api/store/toast，不直接导入其他面板。地图要能缩放、平移、拖拽地点和批量保存自动排版（钳位 [8, 92]，支持撤销）；真实底图取自 RegionPack.background_image_url，支持 asset://、HTTP(S) 外链与空值。仅 asset:// 经 resolveAssetUrl() 使用本地 Bridge 和 Blob 持久缓存，HTTP(S) 外链直接渲染，空值或加载失败回退默认等高线网格。支持拖拽上传替换（单图解码后 ≤5 MB，四张原图均未超限）；按外壳的 Blob URL 缓存约定释放换图和卸载时的本地引用，并控制渲染合成开销。离线 Mock 可用地区图验证多区切换和可读性。详情按在场角色筛出未完成待办并接移动、空投、编辑。以详细中文注释交代坐标换算、动画和保存边界；用 Mock 与浏览器复验视口与主题，交回步骤和证据，不加测试文件。
-```
+工具栏支持搜索信标 ID、名称、地名或分区，并提供分区跳转和定位玩家。详情展示信标的类别、场景层级、重力、说明和当前停留角色。玩家当前位置、家园和安全点使用标记区分。
 
-## 4. 详细功能规格与防踩坑红线
+选择目的地后，`GET console/map/route` 使用 `origin_id` 和 `destination_id` 读取预览。路线显示总世界分钟数、地图版本、可点击的分段及普通路径、中枢互传、换层的不同线型。跨独立面板的路线按各自的投影显示。点击「移动至此」向 `POST console/player/move` 发送 `{location_id}`，由同一次提交更新玩家位置、世界钟和在场角色，并显示行程耗时。导演卡带启用时，信标详情可通过 `POST console/mod/director/god_drop` 提交空投。
 
-1. **拓扑画布**：帧内使用 SVG/Canvas 实现 60fps 缩放、平移和头像缓动，尊重减少动效。默认等高线，区内实线、跨区信标流光虚线；`tacet_anomaly` 显示红色雷达脉冲，玩家位置用金色星标，玩家与角色同地点显示「此刻面对面」。大区切换从 store 联动主题色，不硬编码角色和大区。`LocationNode.x/y` 始终保持模型归一化 `0..100`，由数据、拖拽编辑和一键舒展排版控制；严禁按图中透视位置反推节点坐标，也不要把屏幕像素直接保存进数据库。
-2. **底图与前景分层**：四张 16:9 地区图是透视场景，不是俯视测绘图。场景作为独立半透明氛围底层，叠暗角和柔雾，再叠淡雅等高线网格；确保节点与文字、区内/跨区连线、无音区红脉冲、角色头像、玩家星标与底图有足够对比。不在缩放/拖动的每一帧重新解码图片或重算全屏模糊，控制渲染合成开销。
-   - **真实运行**：底图读取 `RegionPack.background_image_url`，支持 `asset://`、HTTP(S) 外链与空值。仅 `asset://` 经 `resolveAssetUrl()` 走本地 Bridge 与 Blob 持久缓存，命中内存或持久缓存时不请求后端，渲染使用 Blob URL；换图或卸载释放旧引用，最后一个使用者释放后 `URL.revokeObjectURL`。HTTP(S) 外链直接渲染，不走本地 Bridge 或 Blob 持久缓存。空值、加载失败或等待加载时保持默认等高线网格，忽略迟到响应，不出现裂图。拖拽上传替换使用 `POST console/assets/upload` 的 Base64 JSON 获取 `asset_url`，再经 `POST console/mod/world_packs/region/save` 保存该字段；单图 **≤5 MB** 指 Base64 解码后真实字节，四张地区原图均未超限。
-   - **离线 Mock**：可引用各自的氛围图验证多区切换、前景可读性和无图回退。首发只含 `jinzhou`、`black_shores`；另外两张只给扩展配置与多区样式用。不得把仓库参考图路径或扩展大区硬编码进真实首发逻辑。
-3. **编辑**：支持「拖拽编辑节点」开关与单节点保存。提供「✨ 一键自动舒展排版」：先记录本区参与节点的 `{id, x, y}` 本地快照，防重叠排版输出的 `x/y` 均钳位到 `[8, 92]`，只改变自动排版，不影响手动或 API 的 `0..100` 范围。通过 `POST console/mod/world_packs/location/save` 一次原子保存 `{locations: [{id, x, y}]}`，成功后用响应 `locations` 更新画布，再按世界/大区保存这一次排版前的快照。
-   - **「撤销上次排版」**：用同一批量接口原样重存快照（包括原在 `[8, 92]` 外的合法坐标），仅在成功后按响应更新画布并移除快照。新排版成功才替换快照；保存/撤销失败保留现有布局与上一次有效快照并提示中文 Toast，不逐点提交、不部分覆盖。
-4. **详情抽屉**：桌面 70% 地图 / 30% 侧栏，手机改底部上拉。显示天气、氛围、在场角色与近期事件；以角色 ID 筛选 `bootstrap.pending_todos`，展示**在场角色关联的未完成待办**。支持 `POST console/player/move` 移动玩家（请求 `{location_id}`，用响应 `world_state` 与 `present_characters` 更新）、`POST console/mod/director/god_drop` 在该地点空投、编辑地点；不擅自移动 NPC。内容使用 `textContent` 或严格转义；面板卸载时结束动画、监听与订阅。
+## 5. 验收清单
 
-## 5. DoD 清单
-
-- [ ] Mock 验证缩放、平移、等高线、拖放底图存 `asset://`、红脉冲、头像移动、玩家星标和面对面徽标；验证自动坐标均留边 `[8, 92]`、单次批量保存、跨大区快照隔离、撤销原样重存（含区间外坐标）、失败不改布局或快照，以及手动坐标仍可用 `0..100`。
-- [ ] 对照四张 16:9 透视场景，Mock 验证首发今州/黑海岸与配置扩展切换；暗角、柔雾、等高线层不淹没节点、连线、无音区红脉冲、头像和星标，且缩放时合成开销可控。首发无扩展大区分支；换图、裁切、清空或加载失败只改变氛围层，不改 `LocationNode.x/y`，不能从透视图取点。按真实运行契约验证 ≤5 MB 拖拽上传替换、超限拦截、`RegionPack.background_image_url` 为 `asset://` 时经本地 Bridge 与 Blob 持久缓存渲染，HTTP(S) 外链直接渲染、不请求本地 Bridge 或写入 Blob 持久缓存；验证换图/卸载回收本地 Blob URL、迟到响应不覆盖新图，空值/加载失败回退默认等高线。
-- [ ] 详情只展示在场角色的未完成待办；移动、空投、编辑均按契约，手机抽屉可操作。浏览器实测 1440 / 1024 / 390 px × 浅深双主题，核对 60fps 与溢出。
-- [ ] 按 CPU 和可用内存动态调整验证并发，保持峰值内存 **<90%**。当前用已有测试、离线命令/脚本和浏览器操作逐项留证；若需将 `tests/test_m*.py` 入库，由用户明确确认。
-
-## 6. GitHub 分派与 PR 规范
-
-建议 Milestone `v2.0 / M6`；Labels `module:m6`、`submodule:map-view`。先合外壳，再合独立地图 PR，附批量发包与六格视口主题证据；未经用户审阅确认不推送。
+- [ ] 核对投影、稀疏瓦片层级和视口、独立面板、楼层与反重力筛选，以及搜索定位。
+- [ ] 验证普通路线、中枢互传和换层预览，验证移动回包刷新时钟和在场角色，检查地图离线与版本变化的中文反馈。
+- [ ] 运行 `node --test tests/test_world_console_map.mjs`。浏览器验收覆盖 1440 / 1024 / 390 px 和浅深主题，检查缩放、键盘、触屏、画布与详情布局。

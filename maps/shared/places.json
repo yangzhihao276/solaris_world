@@ -1,0 +1,5555 @@
+{
+  "labels": [
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 1,
+      "map_group": null,
+      "name": "瑝珑",
+      "parent_name": null,
+      "state_id": 8,
+      "stitched_x": 6465.8,
+      "stitched_y": 7804.3,
+      "unit": null,
+      "world_x": -31569.0,
+      "world_y": 105644.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 1,
+      "map_group": null,
+      "name": "黑海岸",
+      "parent_name": null,
+      "state_id": 8,
+      "stitched_x": 8504.1,
+      "stitched_y": 7943.5,
+      "unit": null,
+      "world_x": 306821.0,
+      "world_y": 128753.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 1,
+      "map_group": null,
+      "name": "黎那汐塔",
+      "parent_name": null,
+      "state_id": 8,
+      "stitched_x": 10949.2,
+      "stitched_y": 10660.7,
+      "unit": null,
+      "world_x": 712737.0,
+      "world_y": 579840.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 1,
+      "map_group": null,
+      "name": "罗伊冰原",
+      "parent_name": null,
+      "state_id": 8,
+      "stitched_x": 6156.0,
+      "stitched_y": 4059.5,
+      "unit": null,
+      "world_x": -83000.0,
+      "world_y": -516060.0
+    },
+    {
+      "coordinate_source": {
+        "beacon_count": 99,
+        "fields": [
+          "location[].x",
+          "location[].y"
+        ],
+        "file": "position_8.json",
+        "kind": "beacon_mean"
+      },
+      "country_id": 1,
+      "level": 1,
+      "map_group": "今州",
+      "name": "今州",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 6823.5,
+      "stitched_y": 8250.2,
+      "unit": null,
+      "world_x": 27815.86,
+      "world_y": 179657.41
+    },
+    {
+      "coordinate_source": {
+        "beacon_count": 19,
+        "fields": [
+          "location[].x",
+          "location[].y"
+        ],
+        "file": "position_8.json",
+        "kind": "beacon_mean"
+      },
+      "country_id": 1,
+      "level": 1,
+      "map_group": "梦州",
+      "name": "梦州",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 2374.2,
+      "stitched_y": 6940.9,
+      "unit": null,
+      "world_x": -710842.11,
+      "world_y": -37694.74
+    },
+    {
+      "coordinate_source": {
+        "beacon_count": 49,
+        "fields": [
+          "location[].x",
+          "location[].y"
+        ],
+        "file": "position_8.json",
+        "kind": "beacon_mean"
+      },
+      "country_id": 3,
+      "level": 1,
+      "map_group": "拉古那",
+      "name": "拉古那",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 11737.1,
+      "stitched_y": 10844.3,
+      "unit": null,
+      "world_x": 843539.33,
+      "world_y": 610321.37
+    },
+    {
+      "coordinate_source": {
+        "beacon_count": 21,
+        "fields": [
+          "location[].x",
+          "location[].y"
+        ],
+        "file": "position_8.json",
+        "kind": "beacon_mean"
+      },
+      "country_id": 4,
+      "level": 1,
+      "map_group": "冰原地表",
+      "name": "冰原地表",
+      "parent_name": "罗伊冰原",
+      "state_id": 8,
+      "stitched_x": 6189.4,
+      "stitched_y": 3016.9,
+      "unit": null,
+      "world_x": -77466.67,
+      "world_y": -689142.86
+    },
+    {
+      "coordinate_source": {
+        "beacon_count": 37,
+        "fields": [
+          "location[].x",
+          "location[].y"
+        ],
+        "file": "position_906.json",
+        "kind": "beacon_mean"
+      },
+      "country_id": 4,
+      "level": 1,
+      "map_group": "拉海洛",
+      "name": "拉海洛",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 11516.6,
+      "stitched_y": 4108.8,
+      "unit": null,
+      "world_x": -128063.81,
+      "world_y": -592875.84
+    },
+    {
+      "coordinate_source": {
+        "beacon_count": 17,
+        "fields": [
+          "location[].x",
+          "location[].y"
+        ],
+        "file": "position_909.json",
+        "kind": "beacon_mean"
+      },
+      "country_id": 4,
+      "level": 1,
+      "map_group": "黯原",
+      "name": "黯原",
+      "parent_name": "罗伊冰原",
+      "state_id": 909,
+      "stitched_x": 2854.2,
+      "stitched_y": 3722.5,
+      "unit": null,
+      "world_x": 48835.65,
+      "world_y": 22996.71
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "云陵谷",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 5885.4,
+      "stitched_y": 7507.4,
+      "unit": "瑝珑-今州",
+      "world_x": -127935.0,
+      "world_y": 56340.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "今州城",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 6465.8,
+      "stitched_y": 7804.3,
+      "unit": "瑝珑-今州",
+      "world_x": -31569.0,
+      "world_y": 105644.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "中曲台地",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 6331.3,
+      "stitched_y": 7561.1,
+      "unit": "瑝珑-今州",
+      "world_x": -53901.0,
+      "world_y": 65258.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "荒石高地",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 6474.7,
+      "stitched_y": 7081.8,
+      "unit": "瑝珑-今州",
+      "world_x": -30096.0,
+      "world_y": -14306.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "虎口山脉",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 6487.6,
+      "stitched_y": 8234.7,
+      "unit": "瑝珑-今州",
+      "world_x": -27950.0,
+      "world_y": 177084.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "怨鸟泽",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 6936.5,
+      "stitched_y": 8826.4,
+      "unit": "瑝珑-今州",
+      "world_x": 46570.0,
+      "world_y": 275326.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "无光之森",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 6397.4,
+      "stitched_y": 8819.1,
+      "unit": "瑝珑-今州",
+      "world_x": -42925.0,
+      "world_y": 274116.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "归墟港市",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 5847.6,
+      "stitched_y": 8391.5,
+      "unit": "瑝珑-今州",
+      "world_x": -134208.0,
+      "world_y": 203114.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "无明湾",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 6792.2,
+      "stitched_y": 8196.2,
+      "unit": "瑝珑-今州",
+      "world_x": 22619.0,
+      "world_y": 170699.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "北落野",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 7014.7,
+      "stitched_y": 6504.5,
+      "unit": "瑝珑-今州",
+      "world_x": 59542.0,
+      "world_y": -110144.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "今州",
+      "name": "乘霄山",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 8156.6,
+      "stitched_y": 9053.3,
+      "unit": "瑝珑-今州",
+      "world_x": 249127.0,
+      "world_y": 312994.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "梦州",
+      "name": "玄方城",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 2490.3,
+      "stitched_y": 6623.5,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -691572.0,
+      "world_y": -90388.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "梦州",
+      "name": "方擎西峰",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 1804.7,
+      "stitched_y": 6972.7,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -805396.0,
+      "world_y": -32420.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "梦州",
+      "name": "落渊南丘",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 2409.3,
+      "stitched_y": 7190.6,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -705020.0,
+      "world_y": 3750.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "梦州",
+      "name": "玄幽东岳",
+      "parent_name": "瑝珑",
+      "state_id": 8,
+      "stitched_x": 2967.4,
+      "stitched_y": 6812.6,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -612364.0,
+      "world_y": -59000.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 2,
+      "map_group": "梦州",
+      "name": "梦枢天罗",
+      "parent_name": "瑝珑",
+      "state_id": 912,
+      "stitched_x": 2532.1,
+      "stitched_y": 9652.9,
+      "unit": "瑝珑-梦枢天罗",
+      "world_x": -4640.0,
+      "world_y": -12475.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 2,
+      "map_group": null,
+      "name": "黑海岸群岛",
+      "parent_name": "黑海岸",
+      "state_id": 8,
+      "stitched_x": 8504.1,
+      "stitched_y": 7943.5,
+      "unit": "黑海岸",
+      "world_x": 306821.0,
+      "world_y": 128753.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 2,
+      "map_group": null,
+      "name": "泰缇斯之底",
+      "parent_name": "黑海岸",
+      "state_id": 900,
+      "stitched_x": 5135.1,
+      "stitched_y": 5944.9,
+      "unit": "黑海岸",
+      "world_x": 2510.0,
+      "world_y": 51950.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 2,
+      "map_group": null,
+      "name": "时隙废都",
+      "parent_name": "黑海岸",
+      "state_id": 910,
+      "stitched_x": 4116.2,
+      "stitched_y": 8704.0,
+      "unit": "黑海岸",
+      "world_x": 3350.0,
+      "world_y": 0.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "拉古那城",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 10949.2,
+      "stitched_y": 10660.7,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 712737.0,
+      "world_y": 579840.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "埃弗拉德金库",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 12195.7,
+      "stitched_y": 10987.5,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 919680.0,
+      "world_y": 634098.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "悲叹墓岛",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 11619.8,
+      "stitched_y": 10187.7,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 824065.0,
+      "world_y": 501324.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "赞悼圣迹",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 11720.0,
+      "stitched_y": 10476.1,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 840696.0,
+      "world_y": 549204.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "拂风水畔",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 11125.7,
+      "stitched_y": 10516.0,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 742034.0,
+      "world_y": 555816.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "氤柔水境",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 11653.3,
+      "stitched_y": 10914.8,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 829632.0,
+      "world_y": 622027.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "槲生半岛",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 12192.5,
+      "stitched_y": 10328.9,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 919143.0,
+      "world_y": 524756.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "狄萨莱海脊",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 11474.6,
+      "stitched_y": 11203.1,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 799971.0,
+      "world_y": 669884.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "下层金库",
+      "parent_name": "黎那汐塔",
+      "state_id": 902,
+      "stitched_x": 14143.8,
+      "stitched_y": 10457.8,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 223087.0,
+      "world_y": 36166.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "黎乔利群岛",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 10930.9,
+      "stitched_y": 9141.8,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 709704.0,
+      "world_y": 327685.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "阿维纽林",
+      "parent_name": "黎那汐塔",
+      "state_id": 903,
+      "stitched_x": 11264.0,
+      "stitched_y": 14198.7,
+      "unit": "黎那汐塔-阿维纽林",
+      "world_x": 0.0,
+      "world_y": -22802.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "贝奥海域",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 12612.4,
+      "stitched_y": 12037.0,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 988851.0,
+      "world_y": 808331.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "七丘",
+      "name": "七丘",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 13871.1,
+      "stitched_y": 14099.6,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1197817.0,
+      "world_y": 1150751.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "拉古那",
+      "name": "隐海试验场",
+      "parent_name": "黎那汐塔",
+      "state_id": 905,
+      "stitched_x": 6533.8,
+      "stitched_y": 13237.7,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": -20291.0,
+      "world_y": 72671.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 2,
+      "map_group": "七丘",
+      "name": "桑古伊斯狩原",
+      "parent_name": "黎那汐塔",
+      "state_id": 8,
+      "stitched_x": 13736.2,
+      "stitched_y": 15204.1,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1175419.0,
+      "world_y": 1334125.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "冰原地表",
+      "name": "冰原运输港",
+      "parent_name": "罗伊冰原",
+      "state_id": 8,
+      "stitched_x": 6156.0,
+      "stitched_y": 4059.5,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -83000.0,
+      "world_y": -516060.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "冰原地表",
+      "name": "加拉尔冠阶",
+      "parent_name": "罗伊冰原",
+      "state_id": 8,
+      "stitched_x": 6276.6,
+      "stitched_y": 3045.0,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -62980.0,
+      "world_y": -684480.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "冰原地表",
+      "name": "盲望之塌",
+      "parent_name": "罗伊冰原",
+      "state_id": 8,
+      "stitched_x": 5673.7,
+      "stitched_y": 3191.8,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -163070.0,
+      "world_y": -660110.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "冰原地表",
+      "name": "元林遗址",
+      "parent_name": "罗伊冰原",
+      "state_id": 8,
+      "stitched_x": 7036.9,
+      "stitched_y": 2898.2,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": 63230.0,
+      "world_y": -708850.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "冰原地表",
+      "name": "覆海原",
+      "parent_name": "罗伊冰原",
+      "state_id": 8,
+      "stitched_x": 5849.3,
+      "stitched_y": 2048.8,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -133920.0,
+      "world_y": -849860.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "拉海洛",
+      "name": "蚀刻平原",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 12508.0,
+      "stitched_y": 3937.0,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": 36526.0,
+      "world_y": -621394.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "黯原",
+      "name": "落日堤屿",
+      "parent_name": "罗伊冰原",
+      "state_id": 909,
+      "stitched_x": 3304.2,
+      "stitched_y": 4157.1,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 123544.0,
+      "world_y": 95148.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "拉海洛",
+      "name": "星炬学院",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 11943.2,
+      "stitched_y": 4459.8,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -57241.0,
+      "world_y": -534609.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "黯原",
+      "name": "封存地",
+      "parent_name": "罗伊冰原",
+      "state_id": 909,
+      "stitched_x": 2393.6,
+      "stitched_y": 4038.1,
+      "unit": "罗伊冰原-黯原",
+      "world_x": -27620.0,
+      "world_y": 75380.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "拉海洛",
+      "name": "联运椎骨",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 10062.7,
+      "stitched_y": 2302.1,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -369436.0,
+      "world_y": -892821.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "黯原",
+      "name": "寂静断崖",
+      "parent_name": "罗伊冰原",
+      "state_id": 909,
+      "stitched_x": 2478.3,
+      "stitched_y": 3235.1,
+      "unit": "罗伊冰原-黯原",
+      "world_x": -13560.0,
+      "world_y": -57930.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "拉海洛",
+      "name": "牙列石壑",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 12072.6,
+      "stitched_y": 3166.1,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -35765.0,
+      "world_y": -749380.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "黯原",
+      "name": "恒黯之原",
+      "parent_name": "罗伊冰原",
+      "state_id": 909,
+      "stitched_x": 3172.5,
+      "stitched_y": 3328.3,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 101680.0,
+      "world_y": -42450.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "拉海洛",
+      "name": "浮光林",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 9961.2,
+      "stitched_y": 3721.4,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -386289.0,
+      "world_y": -657193.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "拉海洛",
+      "name": "陷足流川",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 11309.5,
+      "stitched_y": 4704.3,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -162442.0,
+      "world_y": -494007.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "拉海洛",
+      "name": "复生丘原",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 11177.0,
+      "stitched_y": 4012.4,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -184444.0,
+      "world_y": -608873.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "拉海洛",
+      "name": "隐喙深腹",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 12337.3,
+      "stitched_y": 5407.7,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": 8177.0,
+      "world_y": -377241.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 2,
+      "map_group": "拉海洛",
+      "name": "巨目远野",
+      "parent_name": "罗伊冰原",
+      "state_id": 906,
+      "stitched_x": 12924.2,
+      "stitched_y": 4798.3,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": 105621.0,
+      "world_y": -478408.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "鸣钟涧",
+      "parent_name": "云陵谷",
+      "state_id": 8,
+      "stitched_x": 5741.7,
+      "stitched_y": 7665.1,
+      "unit": "瑝珑-今州",
+      "world_x": -151787.0,
+      "world_y": 82524.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "玉龙台",
+      "parent_name": "云陵谷",
+      "state_id": 8,
+      "stitched_x": 5877.5,
+      "stitched_y": 7546.1,
+      "unit": "瑝珑-今州",
+      "world_x": -129237.0,
+      "world_y": 62768.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "夜明坡",
+      "parent_name": "云陵谷",
+      "state_id": 8,
+      "stitched_x": 5852.2,
+      "stitched_y": 7466.6,
+      "unit": "瑝珑-今州",
+      "world_x": -133438.0,
+      "world_y": 49569.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "今州城界",
+      "parent_name": "今州城",
+      "state_id": 8,
+      "stitched_x": 6390.3,
+      "stitched_y": 7804.7,
+      "unit": "瑝珑-今州",
+      "world_x": -44105.0,
+      "world_y": 105694.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "倚湖丘",
+      "parent_name": "今州城",
+      "state_id": 8,
+      "stitched_x": 6368.3,
+      "stitched_y": 8017.4,
+      "unit": "瑝珑-今州",
+      "world_x": -47756.0,
+      "world_y": 141007.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "屛庭山",
+      "parent_name": "今州城",
+      "state_id": 8,
+      "stitched_x": 6606.0,
+      "stitched_y": 7960.2,
+      "unit": "瑝珑-今州",
+      "world_x": -8294.0,
+      "world_y": 131521.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "萤泊海",
+      "parent_name": "中曲台地",
+      "state_id": 8,
+      "stitched_x": 5995.7,
+      "stitched_y": 8093.6,
+      "unit": "瑝珑-今州",
+      "world_x": -109625.0,
+      "world_y": 153661.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "撷华庄",
+      "parent_name": "中曲台地",
+      "state_id": 8,
+      "stitched_x": 5896.2,
+      "stitched_y": 7887.4,
+      "unit": "瑝珑-今州",
+      "world_x": -126145.0,
+      "world_y": 119433.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "龙望郊",
+      "parent_name": "中曲台地",
+      "state_id": 8,
+      "stitched_x": 6138.9,
+      "stitched_y": 7807.0,
+      "unit": "瑝珑-今州",
+      "world_x": -85839.0,
+      "world_y": 106080.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "叠石坪",
+      "parent_name": "中曲台地",
+      "state_id": 8,
+      "stitched_x": 5960.4,
+      "stitched_y": 7584.2,
+      "unit": "瑝珑-今州",
+      "world_x": -115477.0,
+      "world_y": 69104.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "桃源乡",
+      "parent_name": "中曲台地",
+      "state_id": 8,
+      "stitched_x": 6094.2,
+      "stitched_y": 7506.0,
+      "unit": "瑝珑-今州",
+      "world_x": -93268.0,
+      "world_y": 56106.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "祈池村",
+      "parent_name": "中曲台地",
+      "state_id": 8,
+      "stitched_x": 6305.2,
+      "stitched_y": 7406.2,
+      "unit": "瑝珑-今州",
+      "world_x": -58233.0,
+      "world_y": 39551.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "谷北地",
+      "parent_name": "中曲台地",
+      "state_id": 8,
+      "stitched_x": 6094.7,
+      "stitched_y": 7320.6,
+      "unit": "瑝珑-今州",
+      "world_x": -93179.0,
+      "world_y": 25338.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "潮生崖",
+      "parent_name": "中曲台地",
+      "state_id": 8,
+      "stitched_x": 6544.0,
+      "stitched_y": 7430.3,
+      "unit": "瑝珑-今州",
+      "world_x": -18592.0,
+      "world_y": 43551.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "原点科考站",
+      "parent_name": "中曲台地",
+      "state_id": 8,
+      "stitched_x": 6944.2,
+      "stitched_y": 7708.8,
+      "unit": "瑝珑-今州",
+      "world_x": 47840.0,
+      "world_y": 89773.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "远望营地",
+      "parent_name": "荒石高地",
+      "state_id": 8,
+      "stitched_x": 6377.3,
+      "stitched_y": 6832.4,
+      "unit": "瑝珑-今州",
+      "world_x": -46270.0,
+      "world_y": -55717.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "凋零防线",
+      "parent_name": "荒石高地",
+      "state_id": 8,
+      "stitched_x": 6496.5,
+      "stitched_y": 6943.5,
+      "unit": "瑝珑-今州",
+      "world_x": -26474.0,
+      "world_y": -37268.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "止戈关峡",
+      "parent_name": "荒石高地",
+      "state_id": 8,
+      "stitched_x": 6680.0,
+      "stitched_y": 7041.9,
+      "unit": "瑝珑-今州",
+      "world_x": 3990.0,
+      "world_y": -20940.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "伏波阵前",
+      "parent_name": "荒石高地",
+      "state_id": 8,
+      "stitched_x": 6482.0,
+      "stitched_y": 7114.1,
+      "unit": "瑝珑-今州",
+      "world_x": -28879.0,
+      "world_y": -8949.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "泷垂川",
+      "parent_name": "虎口山脉",
+      "state_id": 8,
+      "stitched_x": 6398.8,
+      "stitched_y": 8073.3,
+      "unit": "瑝珑-今州",
+      "world_x": -42706.0,
+      "world_y": 150301.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "虎口矿场",
+      "parent_name": "虎口山脉",
+      "state_id": 8,
+      "stitched_x": 6434.7,
+      "stitched_y": 8253.3,
+      "unit": "瑝珑-今州",
+      "world_x": -36737.0,
+      "world_y": 180172.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "集散中心",
+      "parent_name": "虎口山脉",
+      "state_id": 8,
+      "stitched_x": 6423.0,
+      "stitched_y": 8443.7,
+      "unit": "瑝珑-今州",
+      "world_x": -38680.0,
+      "world_y": 211786.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "鲧巢港",
+      "parent_name": "怨鸟泽",
+      "state_id": 8,
+      "stitched_x": 7015.3,
+      "stitched_y": 8651.4,
+      "unit": "瑝珑-今州",
+      "world_x": 59650.0,
+      "world_y": 246261.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "觉林峡",
+      "parent_name": "怨鸟泽",
+      "state_id": 8,
+      "stitched_x": 7093.4,
+      "stitched_y": 8771.8,
+      "unit": "瑝珑-今州",
+      "world_x": 72617.0,
+      "world_y": 266251.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "稷廷遗址",
+      "parent_name": "怨鸟泽",
+      "state_id": 8,
+      "stitched_x": 7090.9,
+      "stitched_y": 8936.5,
+      "unit": "瑝珑-今州",
+      "world_x": 72205.0,
+      "world_y": 293591.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "塬上旧址",
+      "parent_name": "怨鸟泽",
+      "state_id": 8,
+      "stitched_x": 6961.5,
+      "stitched_y": 8795.3,
+      "unit": "瑝珑-今州",
+      "world_x": 50722.0,
+      "world_y": 270151.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "龙山渡",
+      "parent_name": "怨鸟泽",
+      "state_id": 8,
+      "stitched_x": 7329.2,
+      "stitched_y": 8935.3,
+      "unit": "瑝珑-今州",
+      "world_x": 111760.0,
+      "world_y": 293407.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "羽鹭湿地",
+      "parent_name": "怨鸟泽",
+      "state_id": 8,
+      "stitched_x": 6963.9,
+      "stitched_y": 9065.0,
+      "unit": "瑝珑-今州",
+      "world_x": 51117.0,
+      "world_y": 314934.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "呜呜仓储站",
+      "parent_name": "怨鸟泽",
+      "state_id": 8,
+      "stitched_x": 6730.3,
+      "stitched_y": 8881.5,
+      "unit": "瑝珑-今州",
+      "world_x": 12331.0,
+      "world_y": 284469.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "紫月榕",
+      "parent_name": "无光之森",
+      "state_id": 8,
+      "stitched_x": 6270.4,
+      "stitched_y": 8768.5,
+      "unit": "瑝珑-今州",
+      "world_x": -64008.0,
+      "world_y": 265710.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "丛棘步道",
+      "parent_name": "无光之森",
+      "state_id": 8,
+      "stitched_x": 6423.5,
+      "stitched_y": 8755.4,
+      "unit": "瑝珑-今州",
+      "world_x": -38594.0,
+      "world_y": 263537.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "中央巨榕",
+      "parent_name": "无光之森",
+      "state_id": 8,
+      "stitched_x": 6402.7,
+      "stitched_y": 9011.0,
+      "unit": "瑝珑-今州",
+      "world_x": -42057.0,
+      "world_y": 305967.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "闻野滩",
+      "parent_name": "无光之森",
+      "state_id": 8,
+      "stitched_x": 6648.5,
+      "stitched_y": 8975.7,
+      "unit": "瑝珑-今州",
+      "world_x": -1239.0,
+      "world_y": 300114.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "猢思崖",
+      "parent_name": "无光之森",
+      "state_id": 8,
+      "stitched_x": 6119.0,
+      "stitched_y": 8843.8,
+      "unit": "瑝珑-今州",
+      "world_x": -89151.0,
+      "world_y": 278214.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "潮音海丘",
+      "parent_name": "归墟港市",
+      "state_id": 8,
+      "stitched_x": 5782.9,
+      "stitched_y": 8178.9,
+      "unit": "瑝珑-今州",
+      "world_x": -144948.0,
+      "world_y": 167825.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "东麓研究站",
+      "parent_name": "归墟港市",
+      "state_id": 8,
+      "stitched_x": 6100.7,
+      "stitched_y": 8321.4,
+      "unit": "瑝珑-今州",
+      "world_x": -92181.0,
+      "world_y": 191478.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "落定岭",
+      "parent_name": "归墟港市",
+      "state_id": 8,
+      "stitched_x": 6229.6,
+      "stitched_y": 8575.1,
+      "unit": "瑝珑-今州",
+      "world_x": -70789.0,
+      "world_y": 233597.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "焚焰海",
+      "parent_name": "归墟港市",
+      "state_id": 8,
+      "stitched_x": 5836.3,
+      "stitched_y": 8414.9,
+      "unit": "瑝珑-今州",
+      "world_x": -136076.0,
+      "world_y": 206998.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "弦月礁",
+      "parent_name": "无明湾",
+      "state_id": 8,
+      "stitched_x": 6761.8,
+      "stitched_y": 8226.1,
+      "unit": "瑝珑-今州",
+      "world_x": 17559.0,
+      "world_y": 175656.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "荒弃岩壑",
+      "parent_name": "无明湾",
+      "state_id": 8,
+      "stitched_x": 6633.5,
+      "stitched_y": 8260.1,
+      "unit": "瑝珑-今州",
+      "world_x": -3728.0,
+      "world_y": 181306.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "无存残所",
+      "parent_name": "无明湾",
+      "state_id": 8,
+      "stitched_x": 6809.2,
+      "stitched_y": 8512.7,
+      "unit": "瑝珑-今州",
+      "world_x": 25428.0,
+      "world_y": 223243.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "漱石原",
+      "parent_name": "无明湾",
+      "state_id": 8,
+      "stitched_x": 6646.9,
+      "stitched_y": 8662.6,
+      "unit": "瑝珑-今州",
+      "world_x": -1511.0,
+      "world_y": 248131.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "北落峡谷",
+      "parent_name": "北落野",
+      "state_id": 8,
+      "stitched_x": 6768.3,
+      "stitched_y": 6716.8,
+      "unit": "瑝珑-今州",
+      "world_x": 18648.0,
+      "world_y": -74912.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "悬浮废墟",
+      "parent_name": "北落野",
+      "state_id": 8,
+      "stitched_x": 7091.3,
+      "stitched_y": 6552.6,
+      "unit": "瑝珑-今州",
+      "world_x": 72259.0,
+      "world_y": -102166.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "隙光滩",
+      "parent_name": "乘霄山",
+      "state_id": 8,
+      "stitched_x": 7775.2,
+      "stitched_y": 8871.2,
+      "unit": "瑝珑-今州",
+      "world_x": 185811.0,
+      "world_y": 282753.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "璇玑岭",
+      "parent_name": "乘霄山",
+      "state_id": 8,
+      "stitched_x": 7895.5,
+      "stitched_y": 9141.2,
+      "unit": "瑝珑-今州",
+      "world_x": 205779.0,
+      "world_y": 327586.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "虹镇",
+      "parent_name": "乘霄山",
+      "state_id": 8,
+      "stitched_x": 8071.1,
+      "stitched_y": 9051.0,
+      "unit": "瑝珑-今州",
+      "world_x": 234922.0,
+      "world_y": 312612.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "天取木",
+      "parent_name": "乘霄山",
+      "state_id": 8,
+      "stitched_x": 8202.2,
+      "stitched_y": 9176.2,
+      "unit": "瑝珑-今州",
+      "world_x": 256695.0,
+      "world_y": 333392.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "游龙脊",
+      "parent_name": "乘霄山",
+      "state_id": 8,
+      "stitched_x": 8228.3,
+      "stitched_y": 9320.9,
+      "unit": "瑝珑-今州",
+      "world_x": 261025.0,
+      "world_y": 357408.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "卧龙冈",
+      "parent_name": "乘霄山",
+      "state_id": 8,
+      "stitched_x": 8169.4,
+      "stitched_y": 8954.1,
+      "unit": "瑝珑-今州",
+      "world_x": 251252.0,
+      "world_y": 296520.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "今州",
+      "name": "盘龙崖",
+      "parent_name": "乘霄山",
+      "state_id": 8,
+      "stitched_x": 8351.2,
+      "stitched_y": 9040.4,
+      "unit": "瑝珑-今州",
+      "world_x": 281432.0,
+      "world_y": 310846.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "玄方·天工部",
+      "parent_name": "玄方城",
+      "state_id": 8,
+      "stitched_x": 2479.2,
+      "stitched_y": 6503.6,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -693410.0,
+      "world_y": -110300.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "玄方·军策府",
+      "parent_name": "玄方城",
+      "state_id": 8,
+      "stitched_x": 2586.0,
+      "stitched_y": 6561.2,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -675690.0,
+      "world_y": -100730.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "汇珍坊",
+      "parent_name": "玄方城",
+      "state_id": 8,
+      "stitched_x": 2580.1,
+      "stitched_y": 6667.0,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -676660.0,
+      "world_y": -83170.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "玄方·华胥院",
+      "parent_name": "玄方城",
+      "state_id": 8,
+      "stitched_x": 2410.4,
+      "stitched_y": 6681.7,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -704840.0,
+      "world_y": -80730.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "匣林苑",
+      "parent_name": "玄方城",
+      "state_id": 8,
+      "stitched_x": 2386.9,
+      "stitched_y": 6579.0,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -708740.0,
+      "world_y": -97790.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "玄方广场",
+      "parent_name": "玄方城",
+      "state_id": 8,
+      "stitched_x": 2499.4,
+      "stitched_y": 6712.0,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -690060.0,
+      "world_y": -75700.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "西擎坡",
+      "parent_name": "玄方城",
+      "state_id": 8,
+      "stitched_x": 2190.6,
+      "stitched_y": 6712.4,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -741320.0,
+      "world_y": -75630.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "东幽隘",
+      "parent_name": "玄方城",
+      "state_id": 8,
+      "stitched_x": 2810.2,
+      "stitched_y": 6559.6,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -638470.0,
+      "world_y": -101000.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "千形坊·流线",
+      "parent_name": "方擎西峰",
+      "state_id": 8,
+      "stitched_x": 1821.5,
+      "stitched_y": 6864.5,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -802600.0,
+      "world_y": -50380.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "千形坊·构间",
+      "parent_name": "方擎西峰",
+      "state_id": 8,
+      "stitched_x": 1436.7,
+      "stitched_y": 7054.7,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -866480.0,
+      "world_y": -18810.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "千形坊·湮墟",
+      "parent_name": "方擎西峰",
+      "state_id": 8,
+      "stitched_x": 1787.3,
+      "stitched_y": 7248.4,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -808280.0,
+      "world_y": 13340.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "玄方界门",
+      "parent_name": "落渊南丘",
+      "state_id": 8,
+      "stitched_x": 2604.4,
+      "stitched_y": 7407.7,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -672630.0,
+      "world_y": 39800.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "井栈",
+      "parent_name": "落渊南丘",
+      "state_id": 8,
+      "stitched_x": 2610.6,
+      "stitched_y": 7279.4,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -671600.0,
+      "world_y": 18500.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "雀回苑",
+      "parent_name": "落渊南丘",
+      "state_id": 8,
+      "stitched_x": 2596.9,
+      "stitched_y": 7159.0,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -673880.0,
+      "world_y": -1500.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "洗羽潭",
+      "parent_name": "落渊南丘",
+      "state_id": 8,
+      "stitched_x": 2407.0,
+      "stitched_y": 7139.1,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -705400.0,
+      "world_y": -4800.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "鸣秋川",
+      "parent_name": "落渊南丘",
+      "state_id": 8,
+      "stitched_x": 2258.8,
+      "stitched_y": 7213.2,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -730000.0,
+      "world_y": 7500.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "沁喙林",
+      "parent_name": "落渊南丘",
+      "state_id": 8,
+      "stitched_x": 2298.3,
+      "stitched_y": 6931.7,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -723450.0,
+      "world_y": -39230.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "终武方庭",
+      "parent_name": "落渊南丘",
+      "state_id": 8,
+      "stitched_x": 2580.5,
+      "stitched_y": 6907.8,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -676600.0,
+      "world_y": -43200.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "百节廊",
+      "parent_name": "落渊南丘",
+      "state_id": 8,
+      "stitched_x": 2172.1,
+      "stitched_y": 7051.7,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -744400.0,
+      "world_y": -19300.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "寂渊旧墟",
+      "parent_name": "玄幽东岳",
+      "state_id": 8,
+      "stitched_x": 2819.6,
+      "stitched_y": 6749.7,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -636910.0,
+      "world_y": -69450.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "倚枝岭",
+      "parent_name": "玄幽东岳",
+      "state_id": 8,
+      "stitched_x": 3117.2,
+      "stitched_y": 6567.3,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -587500.0,
+      "world_y": -99720.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "雾隐阁",
+      "parent_name": "玄幽东岳",
+      "state_id": 8,
+      "stitched_x": 3008.2,
+      "stitched_y": 6985.4,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -605600.0,
+      "world_y": -30317.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "衔翎村",
+      "parent_name": "玄幽东岳",
+      "state_id": 8,
+      "stitched_x": 2809.5,
+      "stitched_y": 7334.9,
+      "unit": "瑝珑-梦州地表",
+      "world_x": -638580.0,
+      "world_y": 27700.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "烬心域",
+      "parent_name": "梦枢天罗",
+      "state_id": 912,
+      "stitched_x": 2430.1,
+      "stitched_y": 9482.9,
+      "unit": "瑝珑-梦枢天罗",
+      "world_x": -21567.0,
+      "world_y": -40693.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "怡心域",
+      "parent_name": "梦枢天罗",
+      "state_id": 912,
+      "stitched_x": 2257.8,
+      "stitched_y": 10014.9,
+      "unit": "瑝珑-梦枢天罗",
+      "world_x": -50170.0,
+      "world_y": 47630.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "凄心域",
+      "parent_name": "梦枢天罗",
+      "state_id": 912,
+      "stitched_x": 2755.3,
+      "stitched_y": 9857.3,
+      "unit": "瑝珑-梦枢天罗",
+      "world_x": 32420.0,
+      "world_y": 21470.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "墟心域",
+      "parent_name": "梦枢天罗",
+      "state_id": 912,
+      "stitched_x": 2797.6,
+      "stitched_y": 9489.8,
+      "unit": "瑝珑-梦枢天罗",
+      "world_x": 39441.0,
+      "world_y": -39538.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "沉心域",
+      "parent_name": "梦枢天罗",
+      "state_id": 912,
+      "stitched_x": 2377.3,
+      "stitched_y": 9749.7,
+      "unit": "瑝珑-梦枢天罗",
+      "world_x": -30330.0,
+      "world_y": 3600.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "心相迷宫",
+      "parent_name": "梦枢天罗",
+      "state_id": 912,
+      "stitched_x": 2188.0,
+      "stitched_y": 9445.4,
+      "unit": "瑝珑-梦枢天罗",
+      "world_x": -61760.0,
+      "world_y": -46920.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 1,
+      "level": 3,
+      "map_group": "梦州",
+      "name": "相心域",
+      "parent_name": "梦枢天罗",
+      "state_id": 912,
+      "stitched_x": 2856.2,
+      "stitched_y": 10024.2,
+      "unit": "瑝珑-梦枢天罗",
+      "world_x": 49180.0,
+      "world_y": 49180.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "移转异象所",
+      "parent_name": "黑海岸群岛",
+      "state_id": 8,
+      "stitched_x": 8523.4,
+      "stitched_y": 7687.7,
+      "unit": "黑海岸",
+      "world_x": 310013.0,
+      "world_y": 86279.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "泰缇斯枢纽",
+      "parent_name": "黑海岸群岛",
+      "state_id": 8,
+      "stitched_x": 8540.7,
+      "stitched_y": 7956.3,
+      "unit": "黑海岸",
+      "world_x": 312884.0,
+      "world_y": 130864.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "新枝地",
+      "parent_name": "黑海岸群岛",
+      "state_id": 8,
+      "stitched_x": 8411.9,
+      "stitched_y": 7911.0,
+      "unit": "黑海岸",
+      "world_x": 291502.0,
+      "world_y": 123346.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "艾多斯之镜",
+      "parent_name": "泰缇斯之底",
+      "state_id": 900,
+      "stitched_x": 4913.6,
+      "stitched_y": 6115.7,
+      "unit": "黑海岸",
+      "world_x": -34260.0,
+      "world_y": 80310.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "数据洪流",
+      "parent_name": "泰缇斯之底",
+      "state_id": 900,
+      "stitched_x": 5120.0,
+      "stitched_y": 5651.3,
+      "unit": "黑海岸",
+      "world_x": 0.0,
+      "world_y": 3200.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "调律大厅",
+      "parent_name": "泰缇斯之底",
+      "state_id": 900,
+      "stitched_x": 4916.8,
+      "stitched_y": 5856.2,
+      "unit": "黑海岸",
+      "world_x": -33740.0,
+      "world_y": 37220.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "能源中心",
+      "parent_name": "泰缇斯之底",
+      "state_id": 900,
+      "stitched_x": 4843.9,
+      "stitched_y": 6005.5,
+      "unit": "黑海岸",
+      "world_x": -45830.0,
+      "world_y": 62010.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "谬误收容所",
+      "parent_name": "泰缇斯之底",
+      "state_id": 900,
+      "stitched_x": 5017.0,
+      "stitched_y": 6029.9,
+      "unit": "黑海岸",
+      "world_x": -17100.0,
+      "world_y": 66060.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "金枝地",
+      "parent_name": "泰缇斯之底",
+      "state_id": 900,
+      "stitched_x": 5119.5,
+      "stitched_y": 6238.1,
+      "unit": "黑海岸",
+      "world_x": -80.0,
+      "world_y": 100620.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "列车长咖啡厅",
+      "parent_name": "时隙废都",
+      "state_id": 910,
+      "stitched_x": 4129.2,
+      "stitched_y": 8738.2,
+      "unit": "黑海岸",
+      "world_x": 5515.0,
+      "world_y": 5671.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "细波大道",
+      "parent_name": "时隙废都",
+      "state_id": 910,
+      "stitched_x": 4055.2,
+      "stitched_y": 8704.0,
+      "unit": "黑海岸",
+      "world_x": -6766.0,
+      "world_y": 0.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 900,
+      "level": 3,
+      "map_group": null,
+      "name": "幸缘喷泉广场",
+      "parent_name": "时隙废都",
+      "state_id": 910,
+      "stitched_x": 4149.9,
+      "stitched_y": 8665.9,
+      "unit": "黑海岸",
+      "world_x": 8944.0,
+      "world_y": -6318.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "广场区",
+      "parent_name": "拉古那城",
+      "state_id": 8,
+      "stitched_x": 10856.5,
+      "stitched_y": 10642.9,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 697351.0,
+      "world_y": 576886.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "银行街",
+      "parent_name": "拉古那城",
+      "state_id": 8,
+      "stitched_x": 10876.9,
+      "stitched_y": 10723.9,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 700740.0,
+      "world_y": 590328.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "隐海修会",
+      "parent_name": "拉古那城",
+      "state_id": 8,
+      "stitched_x": 11008.2,
+      "stitched_y": 10707.9,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 722526.0,
+      "world_y": 587685.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "莫塔里区",
+      "parent_name": "拉古那城",
+      "state_id": 8,
+      "stitched_x": 10890.5,
+      "stitched_y": 10574.2,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 702999.0,
+      "world_y": 565478.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "埃弗拉德金库",
+      "parent_name": "埃弗拉德金库",
+      "state_id": 8,
+      "stitched_x": 12166.6,
+      "stitched_y": 10977.8,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 914844.0,
+      "world_y": 632486.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "船首祭地",
+      "parent_name": "悲叹墓岛",
+      "state_id": 8,
+      "stitched_x": 11658.3,
+      "stitched_y": 10062.9,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 830462.0,
+      "world_y": 480602.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "嗟叹长阶",
+      "parent_name": "悲叹墓岛",
+      "state_id": 8,
+      "stitched_x": 11728.3,
+      "stitched_y": 10336.5,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 842074.0,
+      "world_y": 526025.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "船葬滩",
+      "parent_name": "悲叹墓岛",
+      "state_id": 8,
+      "stitched_x": 11914.1,
+      "stitched_y": 10006.9,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 872934.0,
+      "world_y": 471294.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "遗颂河谷",
+      "parent_name": "赞悼圣迹",
+      "state_id": 8,
+      "stitched_x": 11718.3,
+      "stitched_y": 10565.1,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 840427.0,
+      "world_y": 563979.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "白月林迹",
+      "parent_name": "拂风水畔",
+      "state_id": 8,
+      "stitched_x": 11116.4,
+      "stitched_y": 10188.1,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 740488.0,
+      "world_y": 501383.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "独眼风车群",
+      "parent_name": "拂风水畔",
+      "state_id": 8,
+      "stitched_x": 11314.6,
+      "stitched_y": 10558.8,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 773399.0,
+      "world_y": 562926.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "埃格拉镇",
+      "parent_name": "拂风水畔",
+      "state_id": 8,
+      "stitched_x": 11375.3,
+      "stitched_y": 10919.5,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 783473.0,
+      "world_y": 622815.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "泊金港",
+      "parent_name": "氤柔水境",
+      "state_id": 8,
+      "stitched_x": 11889.9,
+      "stitched_y": 10725.4,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 868905.0,
+      "world_y": 590576.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "咏夜歌庭",
+      "parent_name": "氤柔水境",
+      "state_id": 8,
+      "stitched_x": 11666.7,
+      "stitched_y": 10860.7,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 831859.0,
+      "world_y": 613051.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "白雾堤",
+      "parent_name": "氤柔水境",
+      "state_id": 8,
+      "stitched_x": 11313.2,
+      "stitched_y": 10740.7,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 773162.0,
+      "world_y": 593117.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "青栎庭院",
+      "parent_name": "槲生半岛",
+      "state_id": 8,
+      "stitched_x": 12176.3,
+      "stitched_y": 10440.5,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 916456.0,
+      "world_y": 543293.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "蒙召海",
+      "parent_name": "槲生半岛",
+      "state_id": 8,
+      "stitched_x": 12360.8,
+      "stitched_y": 10460.0,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 947083.0,
+      "world_y": 546517.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "残息海岸",
+      "parent_name": "槲生半岛",
+      "state_id": 8,
+      "stitched_x": 12351.1,
+      "stitched_y": 9987.4,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 945471.0,
+      "world_y": 468070.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "三重冠塔",
+      "parent_name": "狄萨莱海脊",
+      "state_id": 8,
+      "stitched_x": 11342.9,
+      "stitched_y": 11345.1,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 778100.0,
+      "world_y": 693471.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "双子峪",
+      "parent_name": "狄萨莱海脊",
+      "state_id": 8,
+      "stitched_x": 11684.4,
+      "stitched_y": 11261.0,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 834786.0,
+      "world_y": 679501.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "波蒂维诺堡",
+      "parent_name": "狄萨莱海脊",
+      "state_id": 8,
+      "stitched_x": 11899.6,
+      "stitched_y": 11406.6,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 870517.0,
+      "world_y": 703679.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "失乐园",
+      "parent_name": "狄萨莱海脊",
+      "state_id": 8,
+      "stitched_x": 11845.1,
+      "stitched_y": 11111.6,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 861471.0,
+      "world_y": 654694.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "费舍塔",
+      "parent_name": "下层金库",
+      "state_id": 902,
+      "stitched_x": 13991.7,
+      "stitched_y": 10222.5,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 197846.0,
+      "world_y": -2910.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "贵金属与艺术品藏馆",
+      "parent_name": "下层金库",
+      "state_id": 902,
+      "stitched_x": 14228.4,
+      "stitched_y": 10719.6,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 237140.0,
+      "world_y": 79626.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "人才藏馆",
+      "parent_name": "下层金库",
+      "state_id": 902,
+      "stitched_x": 14339.3,
+      "stitched_y": 9998.8,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 255551.0,
+      "world_y": -40051.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "声骸藏馆",
+      "parent_name": "下层金库",
+      "state_id": 902,
+      "stitched_x": 14290.5,
+      "stitched_y": 10495.5,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 247452.0,
+      "world_y": 42415.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "声骸站台",
+      "parent_name": "下层金库",
+      "state_id": 902,
+      "stitched_x": 13917.5,
+      "stitched_y": 10594.9,
+      "unit": "黎那汐塔-拉古那中东部",
+      "world_x": 185525.0,
+      "world_y": 58926.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "黎乔利港",
+      "parent_name": "黎乔利群岛",
+      "state_id": 8,
+      "stitched_x": 11068.1,
+      "stitched_y": 9487.2,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 732484.0,
+      "world_y": 385028.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "舵盘村",
+      "parent_name": "黎乔利群岛",
+      "state_id": 8,
+      "stitched_x": 11084.9,
+      "stitched_y": 9298.3,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 735262.0,
+      "world_y": 353662.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "沉静湾",
+      "parent_name": "黎乔利群岛",
+      "state_id": 8,
+      "stitched_x": 10722.9,
+      "stitched_y": 9223.0,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 675163.0,
+      "world_y": 341154.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "莱耶斯遗迹群",
+      "parent_name": "黎乔利群岛",
+      "state_id": 8,
+      "stitched_x": 10996.1,
+      "stitched_y": 8863.9,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 720524.0,
+      "world_y": 281543.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "德雷克岛",
+      "parent_name": "黎乔利群岛",
+      "state_id": 8,
+      "stitched_x": 10714.3,
+      "stitched_y": 9854.3,
+      "unit": "黎那汐塔-拉古那西部",
+      "world_x": 673741.0,
+      "world_y": 445976.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "扉页书馆·遗址",
+      "parent_name": "阿维纽林",
+      "state_id": 903,
+      "stitched_x": 10906.4,
+      "stitched_y": 14450.2,
+      "unit": "黎那汐塔-阿维纽林",
+      "world_x": -59366.0,
+      "world_y": 18961.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "剑授大厅·遗址",
+      "parent_name": "阿维纽林",
+      "state_id": 903,
+      "stitched_x": 11574.0,
+      "stitched_y": 14479.3,
+      "unit": "黎那汐塔-阿维纽林",
+      "world_x": 51462.0,
+      "world_y": 23792.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "札贡花园·遗址",
+      "parent_name": "阿维纽林",
+      "state_id": 903,
+      "stitched_x": 11263.9,
+      "stitched_y": 13920.4,
+      "unit": "黎那汐塔-阿维纽林",
+      "world_x": -16.0,
+      "world_y": -68992.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "联结之塔",
+      "parent_name": "阿维纽林",
+      "state_id": 903,
+      "stitched_x": 11495.0,
+      "stitched_y": 14102.3,
+      "unit": "黎那汐塔-阿维纽林",
+      "world_x": 38355.0,
+      "world_y": -38790.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "圣言之间",
+      "parent_name": "阿维纽林",
+      "state_id": 903,
+      "stitched_x": 11264.0,
+      "stitched_y": 14330.5,
+      "unit": "黎那汐塔-阿维纽林",
+      "world_x": 0.0,
+      "world_y": -905.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "向上之塔",
+      "parent_name": "阿维纽林",
+      "state_id": 903,
+      "stitched_x": 11263.7,
+      "stitched_y": 14709.7,
+      "unit": "黎那汐塔-阿维纽林",
+      "world_x": -58.0,
+      "world_y": 62037.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "拯救之塔",
+      "parent_name": "阿维纽林",
+      "state_id": 903,
+      "stitched_x": 10994.2,
+      "stitched_y": 14149.7,
+      "unit": "黎那汐塔-阿维纽林",
+      "world_x": -44799.0,
+      "world_y": -30932.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "圣授厅",
+      "parent_name": "阿维纽林",
+      "state_id": 903,
+      "stitched_x": 11264.0,
+      "stitched_y": 14442.6,
+      "unit": "黎那汐塔-阿维纽林",
+      "world_x": 0.0,
+      "world_y": 17690.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "贝奥海沟",
+      "parent_name": "贝奥海域",
+      "state_id": 8,
+      "stitched_x": 12415.8,
+      "stitched_y": 11699.0,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 956212.0,
+      "world_y": 752221.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "阿维纽林 · 地上旧址",
+      "parent_name": "贝奥海域",
+      "state_id": 8,
+      "stitched_x": 12634.6,
+      "stitched_y": 12342.5,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 992546.0,
+      "world_y": 859052.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "巨石原",
+      "parent_name": "七丘",
+      "state_id": 8,
+      "stitched_x": 13536.8,
+      "stitched_y": 13840.2,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1142315.0,
+      "world_y": 1107691.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "哀恸谷",
+      "parent_name": "七丘",
+      "state_id": 8,
+      "stitched_x": 14013.2,
+      "stitched_y": 13744.8,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1221412.0,
+      "world_y": 1091845.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "分界山",
+      "parent_name": "七丘",
+      "state_id": 8,
+      "stitched_x": 13530.5,
+      "stitched_y": 14226.9,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1141267.0,
+      "world_y": 1171881.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "卡庇托山",
+      "parent_name": "七丘",
+      "state_id": 8,
+      "stitched_x": 14219.2,
+      "stitched_y": 14247.6,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1255603.0,
+      "world_y": 1175322.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "弥诺斯地下水道",
+      "parent_name": "七丘",
+      "state_id": 8,
+      "stitched_x": 13925.7,
+      "stitched_y": 14116.3,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1206879.0,
+      "world_y": 1153533.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "千殁沉岛",
+      "parent_name": "隐海试验场",
+      "state_id": 905,
+      "stitched_x": 8792.1,
+      "stitched_y": 12785.6,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 354626.0,
+      "world_y": -2398.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "生灵显地",
+      "parent_name": "隐海试验场",
+      "state_id": 905,
+      "stitched_x": 7748.0,
+      "stitched_y": 13741.0,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": 181283.0,
+      "world_y": 156219.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "蓄能中枢",
+      "parent_name": "隐海试验场",
+      "state_id": 905,
+      "stitched_x": 6549.2,
+      "stitched_y": 12677.1,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": -17732.0,
+      "world_y": -20411.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "朝拜圣所",
+      "parent_name": "隐海试验场",
+      "state_id": 905,
+      "stitched_x": 5235.1,
+      "stitched_y": 12741.0,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": -235886.0,
+      "world_y": -9789.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "涌明高塔",
+      "parent_name": "隐海试验场",
+      "state_id": 905,
+      "stitched_x": 4439.7,
+      "stitched_y": 14130.5,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": -367935.0,
+      "world_y": 220889.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "阿提留斯隘口",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 13788.2,
+      "stitched_y": 14877.1,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1184060.0,
+      "world_y": 1279830.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "狩猎者营地",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 13811.2,
+      "stitched_y": 14982.9,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1187870.0,
+      "world_y": 1297400.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "四方殿",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 13663.6,
+      "stitched_y": 15059.6,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1163375.0,
+      "world_y": 1310127.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "锈岩脊",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 13743.0,
+      "stitched_y": 15234.3,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1176545.0,
+      "world_y": 1339127.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "赤林猎场",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 13657.1,
+      "stitched_y": 15429.2,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1162295.0,
+      "world_y": 1371487.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "往世花平野",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 13502.5,
+      "stitched_y": 15508.2,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1136625.0,
+      "world_y": 1384597.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "受蚀地",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 13808.1,
+      "stitched_y": 15336.9,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1187355.0,
+      "world_y": 1356167.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "呓语镇",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 13921.1,
+      "stitched_y": 15249.1,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1206115.0,
+      "world_y": 1341587.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "彻地之楔",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 14124.5,
+      "stitched_y": 15243.1,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1239885.0,
+      "world_y": 1340597.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "七丘",
+      "name": "三王峰",
+      "parent_name": "桑古伊斯狩原",
+      "state_id": 8,
+      "stitched_x": 13267.4,
+      "stitched_y": 15462.3,
+      "unit": "黎那汐塔-七丘",
+      "world_x": 1097602.0,
+      "world_y": 1376985.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "极地科考站",
+      "parent_name": "冰原运输港",
+      "state_id": 8,
+      "stitched_x": 6070.5,
+      "stitched_y": 3916.5,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -97200.0,
+      "world_y": -539800.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "罗伊不冻港",
+      "parent_name": "冰原运输港",
+      "state_id": 8,
+      "stitched_x": 6513.1,
+      "stitched_y": 3813.9,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -23720.0,
+      "world_y": -556830.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "近海磁暴监测区",
+      "parent_name": "冰原运输港",
+      "state_id": 8,
+      "stitched_x": 6470.6,
+      "stitched_y": 4519.0,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -30780.0,
+      "world_y": -439770.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "渐湖磁暴监测区",
+      "parent_name": "加拉尔冠阶",
+      "state_id": 8,
+      "stitched_x": 6650.1,
+      "stitched_y": 3006.1,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -980.0,
+      "world_y": -690940.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "渐湖",
+      "parent_name": "加拉尔冠阶",
+      "state_id": 8,
+      "stitched_x": 6551.4,
+      "stitched_y": 2291.1,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -17370.0,
+      "world_y": -809640.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "封冻旧港",
+      "parent_name": "盲望之塌",
+      "state_id": 8,
+      "stitched_x": 5417.2,
+      "stitched_y": 3379.3,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -205660.0,
+      "world_y": -628980.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "天槎空间站",
+      "parent_name": "盲望之塌",
+      "state_id": 8,
+      "stitched_x": 5794.9,
+      "stitched_y": 2811.4,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -142960.0,
+      "world_y": -723260.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "隧阈观测站",
+      "parent_name": "盲望之塌",
+      "state_id": 8,
+      "stitched_x": 5724.7,
+      "stitched_y": 2650.5,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -154610.0,
+      "world_y": -749970.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "元林发掘区",
+      "parent_name": "元林遗址",
+      "state_id": 8,
+      "stitched_x": 6999.6,
+      "stitched_y": 2288.1,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": 57050.0,
+      "world_y": -810140.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "溯源野地",
+      "parent_name": "元林遗址",
+      "state_id": 8,
+      "stitched_x": 7240.6,
+      "stitched_y": 3152.5,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": 97050.0,
+      "world_y": -666630.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "元林再生舱",
+      "parent_name": "元林遗址",
+      "state_id": 8,
+      "stitched_x": 6942.8,
+      "stitched_y": 2931.8,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": 47620.0,
+      "world_y": -703280.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "隧者沉眠地",
+      "parent_name": "覆海原",
+      "state_id": 8,
+      "stitched_x": 5824.0,
+      "stitched_y": 1858.1,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -138130.0,
+      "world_y": -881530.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "冰原地表",
+      "name": "断流岬",
+      "parent_name": "覆海原",
+      "state_id": 8,
+      "stitched_x": 5903.8,
+      "stitched_y": 2245.6,
+      "unit": "罗伊冰原-冰原地表",
+      "world_x": -124880.0,
+      "world_y": -817200.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "银湍翼幕",
+      "parent_name": "蚀刻平原",
+      "state_id": 906,
+      "stitched_x": 10933.7,
+      "stitched_y": 4267.7,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -224832.0,
+      "world_y": -566501.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "阿图雅营地",
+      "parent_name": "蚀刻平原",
+      "state_id": 906,
+      "stitched_x": 11022.0,
+      "stitched_y": 4824.2,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -210182.0,
+      "world_y": -474109.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "空游泽",
+      "parent_name": "蚀刻平原",
+      "state_id": 906,
+      "stitched_x": 11519.2,
+      "stitched_y": 4825.5,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -127633.0,
+      "world_y": -473887.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "凝虚鳐脊",
+      "parent_name": "蚀刻平原",
+      "state_id": 906,
+      "stitched_x": 11545.8,
+      "stitched_y": 5144.2,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -123210.0,
+      "world_y": -420982.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "黯原竖井",
+      "parent_name": "落日堤屿",
+      "state_id": 909,
+      "stitched_x": 3551.9,
+      "stitched_y": 3935.4,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 164666.0,
+      "world_y": 58333.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "勘探基站",
+      "parent_name": "落日堤屿",
+      "state_id": 909,
+      "stitched_x": 3467.7,
+      "stitched_y": 4061.9,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 150695.0,
+      "world_y": 79341.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "锈丘",
+      "parent_name": "落日堤屿",
+      "state_id": 909,
+      "stitched_x": 3293.0,
+      "stitched_y": 4002.6,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 121683.0,
+      "world_y": 69488.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "薄暮林地",
+      "parent_name": "落日堤屿",
+      "state_id": 909,
+      "stitched_x": 2997.6,
+      "stitched_y": 4166.9,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 72648.0,
+      "world_y": 96773.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "栖光岩窟",
+      "parent_name": "落日堤屿",
+      "state_id": 909,
+      "stitched_x": 2969.5,
+      "stitched_y": 4102.8,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 67990.0,
+      "world_y": 86129.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "日脉源木",
+      "parent_name": "落日堤屿",
+      "state_id": 909,
+      "stitched_x": 2702.9,
+      "stitched_y": 3691.8,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 23728.0,
+      "world_y": 17895.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "峦岩肋",
+      "parent_name": "星炬学院",
+      "state_id": 906,
+      "stitched_x": 11098.9,
+      "stitched_y": 3706.1,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -197408.0,
+      "world_y": -659727.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "螺算丘",
+      "parent_name": "星炬学院",
+      "state_id": 906,
+      "stitched_x": 11574.2,
+      "stitched_y": 4075.4,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -118498.0,
+      "world_y": -598418.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "未竟残舍",
+      "parent_name": "封存地",
+      "state_id": 909,
+      "stitched_x": 2464.3,
+      "stitched_y": 4029.7,
+      "unit": "罗伊冰原-黯原",
+      "world_x": -15894.0,
+      "world_y": 74000.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "止庭",
+      "parent_name": "封存地",
+      "state_id": 909,
+      "stitched_x": 2330.6,
+      "stitched_y": 4101.3,
+      "unit": "罗伊冰原-黯原",
+      "world_x": -38078.0,
+      "world_y": 85886.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "眠樱台地",
+      "parent_name": "封存地",
+      "state_id": 909,
+      "stitched_x": 2463.9,
+      "stitched_y": 4032.9,
+      "unit": "罗伊冰原-黯原",
+      "world_x": -15959.0,
+      "world_y": 74532.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "星间叠瀑",
+      "parent_name": "寂静断崖",
+      "state_id": 909,
+      "stitched_x": 2393.7,
+      "stitched_y": 3548.6,
+      "unit": "罗伊冰原-黯原",
+      "world_x": -27609.0,
+      "world_y": -5880.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "虚妄摇篮",
+      "parent_name": "寂静断崖",
+      "state_id": 909,
+      "stitched_x": 2420.9,
+      "stitched_y": 3373.3,
+      "unit": "罗伊冰原-黯原",
+      "world_x": -23093.0,
+      "world_y": -34984.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "瞻辉岛",
+      "parent_name": "寂静断崖",
+      "state_id": 909,
+      "stitched_x": 2661.1,
+      "stitched_y": 3084.1,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 16781.0,
+      "world_y": -82983.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "坠剑湖",
+      "parent_name": "牙列石壑",
+      "state_id": 906,
+      "stitched_x": 10242.0,
+      "stitched_y": 2468.1,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -339670.0,
+      "world_y": -865252.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "深空联合",
+      "parent_name": "牙列石壑",
+      "state_id": 906,
+      "stitched_x": 11580.0,
+      "stitched_y": 2480.1,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -117542.0,
+      "world_y": -863257.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "明日阈限",
+      "parent_name": "恒黯之原",
+      "state_id": 909,
+      "stitched_x": 3005.3,
+      "stitched_y": 3399.7,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 73922.0,
+      "world_y": -30592.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "霜寂岛",
+      "parent_name": "恒黯之原",
+      "state_id": 909,
+      "stitched_x": 3060.2,
+      "stitched_y": 3071.5,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 83044.0,
+      "world_y": -85075.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "隧锚",
+      "parent_name": "恒黯之原",
+      "state_id": 909,
+      "stitched_x": 2920.2,
+      "stitched_y": 3643.3,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 59796.0,
+      "world_y": 9847.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "黯原",
+      "name": "止境荒丘",
+      "parent_name": "恒黯之原",
+      "state_id": 909,
+      "stitched_x": 2890.2,
+      "stitched_y": 3395.5,
+      "unit": "罗伊冰原-黯原",
+      "world_x": 54819.0,
+      "world_y": -31302.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "弧形坍陷带谷",
+      "parent_name": "浮光林",
+      "state_id": 906,
+      "stitched_x": 12668.6,
+      "stitched_y": 3766.1,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": 63186.0,
+      "world_y": -649763.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "碑脊垣",
+      "parent_name": "陷足流川",
+      "state_id": 906,
+      "stitched_x": 12484.1,
+      "stitched_y": 2848.7,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": 32548.0,
+      "world_y": -802077.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "联坠长廊",
+      "parent_name": "陷足流川",
+      "state_id": 906,
+      "stitched_x": 11625.0,
+      "stitched_y": 2802.7,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -110063.0,
+      "world_y": -809710.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "饮日之咽",
+      "parent_name": "陷足流川",
+      "state_id": 906,
+      "stitched_x": 12418.0,
+      "stitched_y": 3397.1,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": 21589.0,
+      "world_y": -711036.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "引日殿",
+      "parent_name": "复生丘原",
+      "state_id": 906,
+      "stitched_x": 9831.9,
+      "stitched_y": 3798.6,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -407750.0,
+      "world_y": -644377.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "青实原",
+      "parent_name": "复生丘原",
+      "state_id": 906,
+      "stitched_x": 10085.9,
+      "stitched_y": 3739.2,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -365585.0,
+      "world_y": -654232.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "赫尔琉斯",
+      "parent_name": "复生丘原",
+      "state_id": 906,
+      "stitched_x": 10426.0,
+      "stitched_y": 3697.3,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": -309122.0,
+      "world_y": -661193.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "深空测界台",
+      "parent_name": "巨目远野",
+      "state_id": 906,
+      "stitched_x": 12819.2,
+      "stitched_y": 4762.4,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": 88186.0,
+      "world_y": -484372.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "xPosition",
+          "yPosition"
+        ],
+        "file": "country.json",
+        "kind": "official_label"
+      },
+      "country_id": 4,
+      "level": 3,
+      "map_group": "拉海洛",
+      "name": "眶折谷",
+      "parent_name": "巨目远野",
+      "state_id": 906,
+      "stitched_x": 13197.8,
+      "stitched_y": 4830.6,
+      "unit": "罗伊冰原-拉海洛",
+      "world_x": 151039.0,
+      "world_y": -473045.0
+    },
+    {
+      "coordinate_source": {
+        "fields": [
+          "sldt.icon[].xPosition",
+          "sldt.icon[].yPosition"
+        ],
+        "file": "region_905.json",
+        "kind": "official_label"
+      },
+      "country_id": 3,
+      "level": 3,
+      "map_group": "拉古那",
+      "name": "化能浮池",
+      "parent_name": "隐海试验场",
+      "state_id": 905,
+      "stitched_x": 6549.2,
+      "stitched_y": 12677.1,
+      "unit": "黎那汐塔-拉古那外海",
+      "world_x": -17732.0,
+      "world_y": -20411.0
+    }
+  ],
+  "resource_version": "3196C23C984644BDA0C1D816A0C2855B"
+}

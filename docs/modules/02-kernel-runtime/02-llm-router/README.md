@@ -38,7 +38,7 @@
 
 - 从**当前** `WorldState.model_routes` 按任意用途字符串选择 AstrBot Provider：首发 `director`（导演/推演）、`actor`（演绎/主动聊天）、`compiler`（总结/编译），未来 Registry 新用途无需改路由层。空配置跟随 AstrBot 默认；热改立即生效，不缓存旧路由结果。宿主 Provider 选择/调用由可替换依赖注入，错误提供明白的中文诊断。
 - 所有输出先清洗 `<think>...</think>` / `<thinking>...</thinking>`，剥离成对区块及孤立 `</thinking>` 残留，再解析 JSON。用调用方指定的 Pydantic 模型做强校验，失败带上解析/校验原因请求修复，**最多自动重试 1 次**；再次失败应明确返回/抛出错误，不能吞掉、循环或假造结构化结果。
-- **超时与外部取消**：单步默认 `60s`，允许配置；该预算覆盖整步调用（含修复重试），不能给每次重试重新计时。支持外部取消，不吞掉 `CancelledError`、不把取消当成重试，让 M4 的 `180s` 推演总熔断取消未完成步骤，并由上层在 `finally` 释放全局调度锁。实际失败提供脱敏诊断；纯只读演练不落持久日志。
+- **超时与外部取消**：单步默认 `120s`，可在「设置中心 → 模型用途路由」通过 `llm_timeout_seconds` 热修改为 15～600 秒。每步读取配置并生成截止时间，修复重试共用该截止时间。支持外部取消，不吞掉 `CancelledError`、不把取消当成重试，让 M4 的 `180s` 推演总熔断取消未完成步骤，并由上层在 `finally` 释放全局调度锁。实际失败提供脱敏诊断；纯只读演练不落持久日志。
 - **现实日用量**：每次实际发起的 Provider 调用都登记（含已发请求的重试或切换；未发请求不计）；结束后通过 [M1.6 数据库](../../01-kernel-core/06-database-and-snapshots/README.md) 原子累加发起时所属 `+08:00` 自然日的 `llm_usage_today`。`module_kv` 使用 `namespace="llm_router"`、`key="llm_usage_today:{YYYY-MM-DD}"`，记录 `call_count`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`by_purpose`（每用途前四项）；缺报 Token 用 0，不估算。重启与读档保留。纯只读演练不写入用量，即使实际上游调用仍可能计费。
 - 结果提供可关联的 Trace（模型/Provider、耗时、Token），接入结构化 Logger 和调用链 `trace_id`，日志与样本只用脱敏摘要。`test_purpose(purpose)` 使用简短结构化探针，返回 `{ok, provider_id, latency_ms, sample_preview, detail_zh, usage?: TokenUsage}`，`usage` 仅上游报告时提供。Provider 不可用、超时、拒绝或 JSON 不合法为探测失败，由控制台返回 HTTP 200、`ok=false`；未选中 Provider 或无样本各回空字符串、未发请求耗时为 0。注册用途校验与 `debug_mode` 门禁由控制台处理。
 - 路由层不做关系限幅、阶段推导或剧情回写；限幅只在数据库的关系增量逻辑中执行，供 `apply_relation_delta` 及复合事务入口复用。
@@ -47,7 +47,7 @@
 
 - [ ] Mock Provider 验证首发用途、自定义用途、空配置默认及热换 Provider，不需要真 AstrBot。
 - [ ] 验证成对思考区块和孤立 `</thinking>` 被剥离且合法 JSON 保留；非法 JSON 与 Pydantic 字段错误分别反馈错误并仅再调用一次；二次失败无假结果。
-- [ ] 以假 Provider 验证默认 60 秒、可配置总步长、重试共用截止时间，以及外部取消立即传播、不重试、不遗留调用；联验 M4 180 秒总熔断可释放调度锁。
+- [ ] 以假 Provider 验证默认 120 秒、可配置总步长、重试共用截止时间，以及外部取消立即传播、不重试、不遗留调用；联验 M4 180 秒总熔断可释放调度锁。
 - [ ] 验证 `+08:00` 日界、并发累加、每次实际上游调用单独计数、缺报 Token 为 0、按用途聚合以及重启读档后保留；只读演练与未发请求不写。
 - [ ] 验证 Trace、日志脱敏、成功/失败的探测字段与可选 `usage`；探测失败在控制台为 HTTP 200、`ok=false`。证明业务数值不在路由器被夹紧。
 - [ ] 按 CPU 和可用内存动态调整验证并发，保持峰值内存 **<90%**。当前用已有测试和离线命令/脚本逐项留证，是否将 `tests/test_m*.py` 入库由用户明确确认。

@@ -13,7 +13,7 @@
 
 必读 [协作规范](../../../../AGENTS.md)、[总架构](../../../arch/01_ARCHITECTURE.md)、[数据契约](../../../arch/02_DATA_CONTRACT.md)的角色/关系/待办/私密日记、[API 契约](../../../arch/03_API_CONTRACT.md)、[UI 规范](../../../arch/04_UI_SPEC.md)及 [会话手册](../../../arch/05_SESSION_PLAYBOOK.md)的全局调度与验收准则。
 
-设计和编码前必看 [界面参考.webp](../../../images/界面参考.webp)，重点观察编队槽位的卡片层次与留白。联调卡片、光环在不同大区色下的辨识度时，可对照首发的 [今州](../../../images/今州.webp)、[黑海岸](../../../images/黑海岸.webp) 与仅作扩展参考的 [黎那汐塔](../../../images/黎那汐塔.webp)、[拉海洛](../../../images/拉海洛地图.webp)；面板本身不加载大区底图。
+设计和编码前查看界面参考图，联调时以浅深双主题及当前分区实际配色检查可读性。 [界面参考.webp](../../../images/界面参考.webp)
 
 | 相对本文件目标路径 | 仓库根路径 | 用途 |
 |---|---|---|
@@ -28,7 +28,7 @@
 
 ## 4. 详细功能规格与防踩坑红线
 
-1. **头像与光环**：拖拽上传经 `POST console/assets/upload`，将返回 `"asset://..."` 保存为 `visual.avatar_url`，统一 `resolveAssetUrl()` 缓存加载与占位，换图或卸载时释放旧 Blob URL 引用。`visual.halo_mode === "subtle_reactive"` 时，仅在 `resonance_stability < 70` 或情绪剧烈波动触发纤细半透明银绯色光环微光，平静隐藏；动效用 `opacity`/`transform`，尊重减少动效，禁止按角色 ID 写分支。
+1. **头像与光环**：拖拽上传经 `POST console/assets/upload`，大小取首屏 `max_upload_bytes`，将返回 `"asset://..."` 保存为 `visual.avatar_url`，统一 `resolveAssetUrl()` 缓存加载与占位，换图或卸载时释放旧 Blob URL 引用。`visual.halo_mode === "subtle_reactive"` 时，仅在 `resonance_stability < 70` 或情绪剧烈波动触发纤细半透明银绯色光环微光，平静隐藏；动效用 `opacity`/`transform`，尊重减少动效，禁止按角色 ID 写分支。
 2. **状态与档案**：显示心情、精力、共鸣稳定度三条进度条，当前穿搭/衣橱、跨世界认知词墙；通过 `POST console/mod/world_packs/character/save` 保存可私聊主角色、常驻、偶遇、暂离休眠（保留回忆与日记，不参与推演）等层级、衣橱/头像、`short_term_goal`（当前短期目标）与 `aftermath_hook`（上轮余波）；响应 `{character}` 用于更新档案。绑定区支持 `is_primary`，每角色最多一个启用主绑定（多个返回 `400 INVALID_CHANNEL_BINDING`）。保存同一角色的重复非空 `(channel_type, bound_session_umo)`（含停用项）或跨角色启用绑定冲突时，显示 `409 SESSION_BINDING_CONFLICT` 的中文 `message` 并保留表单；停用不占跨角色名额。
 3. **关系**：从 `bootstrap.relations` 渲染有向边，首发初始关系可直接可视化（含角色对玩家、NPC 单向与双向互评；双向为两条边，不硬编码角色 ID）；显示阶段徽章、`affection`/`trust` 双条和 `latest_impression`。手动微调走 `POST console/mod/world_packs/relation/save`，写入用 `affinity`、`impression`，以响应 `{relation}` 更新；玩家边 `source_id=<character_id>, target_id="player"`，不反写，NPC 互评保留源和目标方向。
 4. **约定待办**：列出当前角色及其状态，**以 [03_API_CONTRACT.md](../../../arch/03_API_CONTRACT.md) 为准**。`GET console/mod/chat_bridge/todos` 送 `{character_id?, status?}`，读取 `{items, total}`；新增、修改、完成、取消统一用 `POST console/mod/chat_bridge/todo/save`，写入前确认操作并锁定提交按钮。发送 `action`：`create` 送 `character_id` 和非空 `content`、不送 `id`；`update` 送 `id` 与实际更改字段；`complete/cancel` 除 `action` 外只送 `id`。`due_time_iso=null` 清期限，`due_hint` 只用于展示；读响应 `{todo}` 并同步筛选列表与共享待办状态。遇 `400 INVALID_TODO`、`404 TODO_NOT_FOUND` 或 `404 CHARACTER_NOT_FOUND` 保留输入并显示中文提示。

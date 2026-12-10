@@ -23,30 +23,30 @@
 
 | 允许实现目标 | 相对本文件目标路径 | 仓库根路径 |
 |---|---|---|
-| 首版迁移 | `../../../../kernel/migrations/001_init.sql` | `kernel/migrations/001_init.sql` |
+| 数据库迁移 | `../../../../kernel/migrations/` | `001_init.sql`、`002_npc_movement_intents.sql`、`003_journeys.sql` |
 | SQLite 数据库与快照 | `../../../../kernel/database.py` | `kernel/database.py` |
 | 共享离线回归（需用户确认且指定负责人） | `../../../../tests/test_m1_kernel.py` | `tests/test_m1_kernel.py` |
 
 ## 3. 实施提示词
 
 ```text
-实施 M1.6；优先遵循 AGENTS.md。读 docs/arch/02 第二、四、五节，再核对 01、03、05 中原子写入与快照责任。只写 kernel/database.py 和 kernel/migrations/001_init.sql；共享测试需用户批准并指定负责人。不改卡带、控制台或契约。
-用标准库 sqlite3 方案 A 交付 16 张核心/扩展表和 1 张 schema_migrations 迁移表（共 17 张表）、索引、原子迁移、复合推演、绑定双重校验、压缩快照、互斥读档、现实日用量和优雅关库。给事务、保留字段、调度互斥和广播顺序写详细中文注释。用临时库与假 EventBus 验证迁移故障、快照、并发、限幅、隔离及一次广播。
+实施 M1.6；优先遵循 AGENTS.md。读 docs/arch/02 第二、四、五节，再核对 01、03、05 中原子写入与快照责任。只写 kernel/database.py 和 kernel/migrations/ 中适用的迁移；共享测试需用户批准并指定负责人。不改卡带、控制台或契约。
+用标准库 sqlite3 方案 A 交付 18 张核心/扩展表和 1 张 schema_migrations 迁移表（共 19 张表）、索引、原子迁移、复合推演、绑定双重校验、压缩快照、互斥读档、现实日用量和优雅关库。给事务、保留字段、调度互斥和广播顺序写详细中文注释。用临时库与假 EventBus 验证迁移故障、快照、并发、限幅、隔离及一次广播。
 ```
 
 ## 4. 详细功能规格与防踩坑红线
 
 **方案 A、迁移与关库。** 使用标准库 `sqlite3`、`asyncio.Lock`、`asyncio.to_thread`，不新增第三方 SQLite 驱动。由插件数据目录推导 `world.db`；启用 `PRAGMA journal_mode=WAL` 和 `PRAGMA synchronous=NORMAL`。共享连接用 `check_same_thread=False`、`isolation_level=None`；同一连接锁串行化所有操作，阻塞 I/O 交给线程，整个同步事务在同一个工作函数内显式 `BEGIN IMMEDIATE / COMMIT / ROLLBACK`。调用协程被取消也必须持锁等到工作线程真正结束，不能提前复用/关闭连接。提供幂等 `async def close(self) -> None`，在同一锁下等待在途操作并安全释放连接，不再受理新操作；部分初始化或已关闭时无副作用。
 
-共 **16 张核心/扩展表 + 1 张 `schema_migrations` 迁移表（共 17 张表）**（不计 SQLite 内部表）。`schema_migrations(version INT PK, applied_at TEXT)` 记录版本；按版本顺序逐份迁移，用 `sqlite3.complete_statement` 识别完整语句并逐条执行；禁止 `executescript()` 与按分号盲切（如裸 `split(";")`）。每份 SQL 与版本登记同一事务，任一失败整份回滚，重启不重跑已登记版本。
+共 **18 张核心/扩展表 + 1 张 `schema_migrations` 迁移表（共 19 张表）**（不计 SQLite 内部表）。`schema_migrations(version INT PK, applied_at TEXT)` 记录版本；按版本顺序逐份迁移，用 `sqlite3.complete_statement` 识别完整语句并逐条执行；禁止 `executescript()` 与按分号盲切（如裸 `split(";")`）。每份 SQL 与版本登记同一事务，任一失败整份回滚，重启不重跑已登记版本。
 
 **保留表外键禁令。** `proactive_logs`、`compiler_drafts`、`module_kv`、`snapshots`、`player_profile` 严禁对任一回滚表建 `FOREIGN KEY`，`PRAGMA foreign_keys = ON` 也不得阻断恢复；历史角色/地点/事件引用由应用层解释或校验。以下逐表核对读档与索引。
 
 | 表名 | 读档策略与索引 |
 |---|---|
-| `world_state` | 回滚 `world_time_iso/clock_mode/speed_multiplier/tick_count/prologue_completed/global_weather/player_location_id`；保留 `schema_version/model_routes/debug_mode/log_level/dry_run_mode/quiet_hours_*/max_*/proactive_cooldown_minutes/tick_interval_minutes/chat_idle_summary_minutes/low_power_enabled/low_power_idle_hours/low_power_multiplier/last_player_activity_at_iso/enabled_modules/module_settings`；`ext` 按下文归类 |
+| `world_state` | 回滚 `world_time_iso/clock_mode/speed_multiplier/tick_count/prologue_completed/global_weather/player_location_id`；保留 `schema_version/model_routes/llm_timeout_seconds/debug_mode/log_level/dry_run_mode/quiet_hours_*/max_*/proactive_cooldown_minutes/tick_interval_minutes/chat_idle_summary_minutes/low_power_enabled/low_power_idle_hours/low_power_multiplier/last_player_activity_at_iso/enabled_modules/module_settings`；`ext` 按下文归类 |
 | `player_profile` | 保留最新档案，仅修复读档后悬空的 `home_location_id` |
-| `regions` | 恢复大区数据；对快照仍存在的大区保留当前本地 `asset://` 底图 `background_image_url` |
+| `regions` | 恢复分区数据，对快照仍存在的自定义分区保留当前本地 `asset://` 底图 |
 | `locations` | 完整回滚；`idx_loc_region` |
 | `characters` | 回滚位置、心情、精力、稳定度、活动、心声、认知词、穿搭及 `short_term_goal`、`aftermath_hook`；仍存在角色保留最新 `channel_bindings` 及本地 `asset://` `visual.avatar_url`，快照未包含的新角色移除；`idx_char_loc`、`idx_char_tier` |
 | `relations` | 完整回滚；`idx_rel_target` |
@@ -55,12 +55,14 @@
 | `daily_summaries` | 完整回滚，仅公开/世界层面纪要 |
 | `story_arcs` | 完整回滚；`idx_arc_status` |
 | `secret_diaries` | 完整回滚；`idx_diary_char_date` |
-| `todos` | 完整回滚；`idx_todo_active` |
+| `todos` | 完整回滚，`idx_todo_active` |
+| `journeys` | 完整回滚玩家与 NPC 行程，索引 `idx_journey_actor_time`、`idx_journey_status_eta` |
+| `npc_movement_intents` | 聊天移动意图表，保留当前数据 |
 | `snapshots` | 保留历史；`idx_snap_time`，`is_auto INTEGER NOT NULL DEFAULT 0` |
 | `compiler_drafts` | 保留待审草案；`idx_draft_status` |
 | `proactive_logs` | 保留已送达记录及现实配额；`idx_proactive_char_wall(character_id, wall_date, sent_at_iso)`、`idx_proactive_kind_wall(kind, wall_date, status)` |
 | `module_kv` | 保留运行数据、日用量和闲置反哺水位线；`namespace TEXT, key TEXT, value_json TEXT, updated_at TEXT, PRIMARY KEY(namespace, key)` |
-| `schema_migrations` | 保留基础设施迁移版本，不计入 16 张核心/扩展表 |
+| `schema_migrations` | 保留基础设施迁移版本，不计入 18 张核心/扩展表 |
 
 `world_state.ext["<模组名>"]["story"]` 回滚、`["runtime"]` 保留，未分类旧键保留当前值；其他实体的 `ext` 跟随实体或所属子结构（如绑定的 `ext` 随绑定保留）。需独立保留的数据放 `module_kv`，不混入剧情扩展。
 
@@ -70,13 +72,13 @@
 
 - 独立增量写入 `apply_relation_delta(source_id,target_id,affection_delta,trust_delta,source_module,...)` 用 `BEGIN IMMEDIATE` 原子读改写；玩家边只允许 `source_id=角色, target_id=PLAYER_ID("player")`，角色间互评保留方向。按来源钳制导演 ±12、聊天闲置反哺 ±8，最终 `[0,100]`，保留 `tags/latest_impression/ext`；依据 `acquaintance(25/25)`、`trusted(50/50)`、`close(72/70)`、`bonded(90/88)` 阈值，单次最多升/降一档、不跳档。业务卡带禁直接更新关系，模型路由不得限幅；角色动态数值统一经数据库原子入口。
 - 独立的手动赋值原子入口（如 `save_relation_manual`）按绝对值覆盖传入字段，未传字段保留，沿用相同的关系方向约束；不走 `[-8, +8]` 等增量限幅，不按数值自动变档。成功提交且关系确有变更才由数据库广播一次 `relation.changed`。
-- 导演只调用 `commit_event_with_moves(...)`：在同一 `BEGIN IMMEDIATE` 事务写事件、按 `event_id` 删除旧 `event_participants` 并重建索引、同步 `characters.current_location_id` 列和 `data_json.current_location_id`、更新角色动态态（含 `short_term_goal`、`aftermath_hook`）并应用关系变更。复用关系增量写入的事务内限幅与阶段逻辑，不另起关系事务；任一步失败整体回滚。序幕结算时同事务写 `WorldState.prologue_completed=True`，与实际送达无关。`scene_mode="remote"` 且 `moves` 非空硬拒绝（`ValueError`）；`in_person` 须同大区可达，跨区经 `beacon` 显式列于 `planned_moves`。不得替玩家移动。
+- `commit_event_with_moves(...)` 按当前信标路由复核实际 NPC 移动，并将事件、索引、角色位置、行程、动态态、关系和序幕标记按需在同一事务提交。玩家移动由 `move_player_with_journey(...)` 更新位置、世界钟和 `journeys`。
 - `WorldDatabase` 可选注入 `EventBus`。只在成功提交后由数据库为实际关系变化或角色移动各广播一次 `relation.changed` / `character.moved`，回滚不发，上层不重发；导演随后另发 `world.event.committed`。闲置反哺也复用同一套事务内关系逻辑，将反哺结果和消费水位线同事务写入；失败不推进水位线。
 - 绑定保存/启用时，在同一写事务按 `(channel_type, 非空 bound_session_umo)` 先查同角色数组重复（包含停用条目），再查启用绑定是否与其他角色启用项冲突（停用不占跨角色名额）。任一步冲突返回 `409 SESSION_BINDING_CONFLICT`，拒绝整笔写入并保留旧值，不静默丢弃条目。每角色最多一个启用的 `is_primary=True`，否则 `400 INVALID_CHANNEL_BINDING`。
 
 **压缩快照与安全读档。**
 
-- 将待恢复的业务状态序列化为 UTF-8 JSON，去除冗余调试 Trace（`events.trace` 不入快照，恢复默认 `{}`），再用 `zlib` 压缩写入 `payload_blob BLOB`；同时保存 `payload_codec TEXT`（首版 `"zlib"`）和 `payload_format_version INTEGER`（首版 `1`），读档按记录的格式解压校验。验收记录原始 JSON 字节数及 `payload_blob` 压缩后字节数，不新增存储列或公开 DTO 字段。
+- 快照使用 `payload_codec="zlib"` 和 `payload_format_version=2`，保存地图体系、版本、投影摘要与业务数据。加载时校验地图兼容性，摘要不匹配返回 `400 SNAPSHOT_MAP_INCOMPATIBLE`。
 - 新增 `is_auto=1` 自动快照时同事务滚删超额最旧项，只留最近 14 份；手动和保护性备份 `is_auto=0`，永久保留，可用 `delete_snapshot(snapshot_id)` 按需删除。自动快照禁止手动删除（`400 AUTO_SNAPSHOT_PROTECTED`），不存在为 `404 SNAPSHOT_NOT_FOUND`。
 - 后台心跳、手动推演、闲置反哺、读档共用同一调度互斥，与连接锁分开。`rollback_snapshot(snapshot_id)` 先确认目标存在（缺失 `404 SNAPSHOT_NOT_FOUND`）并校验格式；未取得推演互斥直接 `409 TICK_IN_PROGRESS`，不排队。两种拒绝均不建备份。取得互斥后先创建并提交保护性备份，再原子恢复；若恢复失败，备份仍保留。读档不反转已送达日志、不删除素材文件。
 - 恢复剧情后、提交前检查 `player_profile.home_location_id`；若悬空，优先回退首个有效 `safehouse`，其次 `hub`，同类按地点 ID 稳定排序；无有效锚点则拒绝恢复、不提交悬空引用。恢复返回 `restored_id`、`backup_id`，有警告才返回 `warnings`。保留 `module_kv` 的 `namespace="mod_chat_bridge"` / `key="idle_watermark:{character_id}:{session_umo}"` 消费边界，默认不重放已消费聊天。
@@ -87,7 +89,7 @@
 
 ## 5. 完成定义与验收标准（DoD）
 
-- [ ] 检查 WAL/NORMAL、17 张应用表和索引；测试含引号、注释或语句内部的分号，迁移故障整份回滚且不登记版本，重启不重跑。模拟调用取消、在途操作及重复/部分初始化的 `close()`，确认无线程抢用已关闭连接。
+- [ ] 检查 WAL/NORMAL、19 张应用表和索引；测试含引号、注释或语句内部的分号，迁移故障整份回滚且不登记版本，重启不重跑。模拟调用取消、在途操作及重复/部分初始化的 `close()`，确认无线程抢用已关闭连接。
 - [ ] 实测五张保留表无指向回滚表的外键，启用外键检查仍可恢复；核对 UTF-8 JSON / `zlib` 版本字段、解压回读、默认空 Trace，并记录压缩前后大小。超过 14 份自动存档时只滚删自动项；删除自动项报 `400 AUTO_SNAPSHOT_PROTECTED`。
 - [ ] 逐表比对恢复与保留：`schema_version`、低功耗字段、`ext.story` / `ext.runtime` / 旧键、角色短期目标和余波、绑定与素材；验证 `404 SNAPSHOT_NOT_FOUND` / `409 TICK_IN_PROGRESS` 不建备份，恢复失败保留先前提交的保护备份。模拟悬空家园按稳定顺序回退、无安全锚点拒绝恢复；并发读档与闲置反哺/推演互斥，不重放已消费聊天。
 - [ ] 故障注入覆盖事件、参与者、位置、动态态和关系，确保 `commit_event_with_moves(...)` 整体提交或整体回滚；验证列与 JSON 同步、`remote` 非空移动拒绝、覆写无陈旧索引、序幕标记同事务。关系方向、增量按来源限幅、单档变化及提交后一次广播须正确，回滚不发。

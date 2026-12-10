@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 from collections.abc import Awaitable, Callable, Iterator
+from contextlib import suppress
 from datetime import datetime
 from sqlite3 import Connection
 from typing import Annotated, Literal, Self, cast
@@ -19,7 +20,7 @@ from .base import WorldModule
 if "." in __package__:
     from ..kernel.clock import WorldClock
     from ..kernel.contracts import (
-        PLAYER_ID, ChatIdleSummaryPayload, EventNames, JsonObject, LlmPurposeSpec,
+        PLAYER_ID, ChatIdleSummaryPayload, EventNames, JsonObject, LlmPurposeSpec, LoggerProtocol,
         PromptInterceptContext, RouteSpec,
     )
     from ..kernel.database import DatabaseError, RelationDelta, WorldDatabase, _object, _objects
@@ -33,7 +34,7 @@ if "." in __package__:
 else:
     from kernel.clock import WorldClock
     from kernel.contracts import (
-        PLAYER_ID, ChatIdleSummaryPayload, EventNames, JsonObject, LlmPurposeSpec,
+        PLAYER_ID, ChatIdleSummaryPayload, EventNames, JsonObject, LlmPurposeSpec, LoggerProtocol,
         PromptInterceptContext, RouteSpec,
     )
     from kernel.database import DatabaseError, RelationDelta, WorldDatabase, _object, _objects
@@ -116,37 +117,114 @@ _QUOTED_TEXT = re.compile(
 _SENTENCE = re.compile(r"[^。！？!?；;\n]+[。！？!?；;]?")
 _HYPOTHETICAL_QUESTION = re.compile(rf"^\s*(?:{_HYPOTHETICAL})(?!.*(?:怎么|如何|什么|能否|是否|吗|么)).*[？?]$")
 _REPORTED_ATTRIBUTION = re.compile(r"[—–-]+\s*[^，,：:。！？]{1,20}(?:说|表示|答应|承诺)[。！!]?$")
-_NPC_CLAUSE = re.compile(r"[^。！!？?；;\n.]+[？?]?")
+_NPC_CLAUSE = re.compile(r"[^。！!？?；;…\r\n.]+[？?]?")
 _NPC_REPORTED_PREFIX = re.compile(
-    rf"{_REPORTED_PREFIX.pattern}|(?<!请)问(?:过|道|了|我|你|他|她)?|"
+    rf"{_REPORTED_PREFIX.pattern}|(?<!请)问(?:过|道|了|我|你|他|她)?|写着|记载|读到|听到|引用|"
     r"\b(?:said|says|asked|wrote|replied|quoted|for example)\b", re.IGNORECASE,
 )
-_NPC_UNCERTAIN = re.compile(
-    rf"{_HYPOTHETICAL}|的话|也许|或许|可能|恐怕|估计|好像|似乎|说不准|不一定|再看看|考虑|不能保证|看情况|再说|尽量|试着|"
-    r"(?:只是|不过是)(?:在)?(?:开玩笑|举例|演戏)|\b(?:just kidding|hypothetically)\b|"
-    r"明[天早晚]|后天|下(?:周|星期|个月|次)|今晚|有空|改[天日]|稍后|(?:一|待|过|等)会儿?|"
-    r"等到|到时(?:候)?|等.{1,20}再|"
+_NPC_CONDITION = re.compile(rf"{_HYPOTHETICAL}|若是|的话|\b(?:if|unless|hypothetically)\b", re.IGNORECASE)
+_NPC_DIRECTION = r"(?:往|向|朝)(?:东[南北]?|西[南北]?|南|北)(?:边|面|侧)?"
+_NPC_MOVE_TO = r"(?:(?:出发|动身)(?:去往|前往|去|来)|去往|前往|赶往|过去|过来|来|去|到)"
+_NPC_MOVE = rf"(?:(?:出发|动身|启程|上路)(?:{_NPC_DIRECTION}[去走]|去往|前往|去|来)?|{_NPC_DIRECTION}[去走]|{_NPC_MOVE_TO})"
+_NPC_IMMEDIATE = r"(?:现在(?:就)?|这就|马上(?:就)?|立刻(?:就)?|即刻(?:就)?|随后(?:就)?|随即(?:就)?|[待一过]会(?:儿)?就)"
+_NPC_PREPARE = r"(?:先)?(?:收拾|整理)(?:完|好|一下)?[^，,、：:]{0,16}?"
+
+_NPC_HESITATION = (
+    r"也许|或许|可能|恐怕|估计|好像|似乎|说不准|不一定|不确定|拿不准|犹豫|"
+    r"再看看|考虑|不能保证|(?:再)?看看?情况|再说|尽量|试着|\b(?:maybe|perhaps|might)\b"
+)
+_NPC_DELAY = (
+    r"明[天日早晚]|后天|过几[天日]|下(?:周|星期|个月|次)|今晚|有空|改[天日]|稍后|晚点|"
+    r"[一待过等]会(?:儿)?(?!儿|\s*就)|等(?:到|有空|忙完)|到时(?:候)?|等.{1,20}再|"
+    rf"(?:之后|以后|随后|{_NPC_PREPARE}|忙完[^，,、]{{0,16}}?)\s*再\s*(?={_NPC_MOVE})|"
     r"(?:[一二三四五六七八九十两\d]{1,3}点(?:钟|半)?|\d{1,2}[:：]\d{2})(?:之前|以后|之后)?\s*(?:再|去|到|来|出发)|"
-    r"\b(?:if|maybe|perhaps|might|later|tomorrow|someday|unless|next\s+week)\b", re.IGNORECASE,
+    r"\b(?:later|tomorrow|someday|next\s+week)\b"
+)
+_NPC_JOKE = re.compile(r"(?:只是|不过是)(?:在)?(?:开玩笑|举例|演戏)|\bjust kidding\b", re.IGNORECASE)
+_NPC_UNCERTAIN = re.compile(
+    rf"{_NPC_CONDITION.pattern}|{_NPC_HESITATION}|{_NPC_DELAY}|{_NPC_JOKE.pattern}", re.IGNORECASE,
+)
+
+# 也识别不单独构成承诺的行程变化，例如「我再过去」「就不去了」。
+_NPC_TRIP_PREDICATE = re.compile(
+    r"(?:^|[，,、：:]|我(?:们)?|你(?:们)?|咱们|但(?:是)?|不过|或者|就|再|才)\s*"
+    rf"(?:(?:{_NPC_IMMEDIATE}|就|再|才|还|仍|先|也|会|要|想|愿意|能|可以|打算|准备|保证|承诺|顺路|"
+    r"不(?:再|会|能|愿意|想|打算|准备)?|只能|只好|别|无法|也许|可能|明[天早晚]|稍后|晚点)\s*){0,6}"
+    rf"(?:出发|动身|启程|上路|前往|赶往|赴约|过来|过去|{_NPC_DIRECTION}[去走]|去(?!掉|除)|来(?![看记做说])|"
+    r"抵达|到(?!了|时|底|处|期|[一二三四五六七八九十两\d]+点)|"
+    r"改[天日]|取消|推迟|延期|改道|走不开|留下|留在)|"
+    r"\b(?:go|come|head|meet|leave|depart|cancel|postpone|reschedule)\b", re.IGNORECASE,
+)
+_NPC_TRIP_FRAGMENT = re.compile(
+    rf"(?:^|[，,、])\s*(?:不过|但(?:是)?)?\s*(?:我|你)?\s*(?:还|也|还是|得|就)?\s*"
+    rf"(?:等[^，,、]+|之后|以后|随后)?\s*(?:{_NPC_HESITATION}|{_NPC_DELAY}|再看|再决定)"
+    rf"(?:一下|看看?|再说|再定|吧|了|呢)?\s*[？?]?$",
+    re.IGNORECASE,
+)
+_NPC_CONDITION_RESULT = re.compile(r"[，,、：:]|就(?!是|在)|则|那么|顺便|\bthen\b", re.IGNORECASE)
+_NPC_COURTESY_CONDITION = r"(?:(?:如果|要是|若是)\s*)?(?:你\s*)?(?:愿意(?:去)?|方便)"
+_NPC_COURTESY_ASIDE = r"(?:也)?(?:没关系|不用勉强|不必勉强)|(?:行|可以|好)吗"
+_NPC_INVITATION_COURTESY = re.compile(
+    r"(?:^|(?<=[，,、]))\s*(?:"
+    rf"{_NPC_COURTESY_CONDITION}(?:的话)?[，,]?\s*(?:(?:那)?就)?"
+    r"(?:说一声|说一下|告诉我(?:一声)?|(?:回复|回)我(?:一下|一声)?)|"
+    r"(?:(?:如果|要是|若是)\s*)?(?:你\s*)?不方便(?:的话)?[，,]?\s*(?:也)?(?:没关系|不用勉强|不必勉强)|"
+    rf"{_NPC_COURTESY_ASIDE}|"
+    # 省略回应动作时只识别独立句尾，保留「如果方便的话，你就去」的条件。
+    rf"(?P<elliptical>{_NPC_COURTESY_CONDITION}的话)(?=\s*(?:[,，]\s*(?:{_NPC_COURTESY_ASIDE}))?\s*[？?]?$)"
+    r")\s*(?=[，,、]|[？?]?$)"
 )
 _NPC_INVITATION = re.compile(
-    r"(?:请(?:你)?|邀请你|你(?:还|现在)?(?:能|可|愿|想|要|方便)|要不要|能否|能不能|"
-    r"(?:愿意|愿不愿意|想不想)(?:和|跟)我)[^，,。！？?]{0,16}?(?:前往|赶往|来|去|到)|"
-    r"(?:^|(?<=[，,、]))\s*(?:(?:我们|咱们)(?:就|现在)?)?(?:陪我|跟我|和我)?(?:一起)?"
-    r"(?:前往|赶往|来|去|到)|"
+    r"(?:接下来\s*)?(?:请(?:你)?|麻烦(?:你)?|劳烦(?:你)?|邀请你|你(?:还|现在)?(?:能|可|愿|想|要|方便)|"
+    r"要不要|能否|能不能|方不方便|方便|(?:愿意|愿不愿意|想不想)(?:和|跟)我)"
+    rf"[^，,。！？?]{{0,16}}?{_NPC_MOVE_TO}|"
+    r"(?:^|(?<=[，,、]))\s*(?:那(?:么)?\s*)?(?:你|我们|咱们)?\s*(?:接下来|现在)?\s*(?:就)?\s*"
+    rf"(?:陪我|跟我|和我)?(?:一起|顺路)?{_NPC_MOVE_TO}|"
     r"\b(?:can you|will you|would you|could you|please|let['’]s)\b.{0,24}?\b(?:go|come|meet|head)\b|"
     r"^\s*(?:go|come|meet|head)\b", re.IGNORECASE,
 )
-_NPC_ALTERNATIVE = re.compile(r"或者|还是|要么|怎么走|如何去|哪条路|\bor\b", re.IGNORECASE)
+_NPC_ALTERNATIVE = re.compile(r"或者|还是|要么|\bor\b", re.IGNORECASE)
+_NPC_ROUTE_QUESTION = re.compile(r"怎么走|如何去|哪条路")
 _NPC_ASSENT = re.compile(
-    r"\s*(?:好的|好啊|好呀|好|行|可以|没问题|说定了|一言为定|(?:好[啊呀]?[，,]\s*)?一起去(?:吧)?|"
+    r"\s*(?:好的|好啊|好呀|好|行|可以|愿意|我愿意|没问题|收到|嗯|明白|说定了|一言为定|(?:好[啊呀]?[，,]\s*)?一起去(?:吧)?|"
     r"我(?:答应|同意)(?:你)?|yes|sure|agreed|okay|ok)\s*",
     re.IGNORECASE,
 )
 _NPC_TRAVEL = re.compile(
-    r"(?:^|(?<=[，,、]))\s*(?:我们|咱们|我)(?:现在|这就|就|马上|立刻|会|一定|答应|愿意|决定|也|一起){0,3}"
-    r"(?:(?:陪|跟|和)你(?:一起)?)?(?:出发去|动身去|前往|赶往|出发|动身|过去|去|来|到)|"
-    r"(?:^|(?<=[,]))\s*(?:i|we)(?:['’]ll|\s+will)\s+(?:go|come|meet|head)\b", re.IGNORECASE,
+    r"(?:^|(?<=[，,、：:]))\s*(?:(?:但(?:是)?|不过|没关系)\s*)?(?:"
+    rf"(?:(?:我(?:们)?|咱们)(?:这边)?(?:{_NPC_IMMEDIATE}|就|会|一定|答应|保证|承诺|愿意|决定|也|一起){{0,3}}|"
+    rf"(?:(?:我(?:们)?(?:这边)?|咱们)?{_NPC_PREPARE}\s*(?:{_NPC_IMMEDIATE}|就))|"
+    rf"{_NPC_IMMEDIATE}|就)\s*(?:(?:陪|跟|和)你(?:一起)?)?{_NPC_MOVE}|"
+    rf"(?:我(?:们)?|咱们)?{_NPC_IMMEDIATE}\s*走)|"
+    r"(?:^|(?<=[,:]))\s*(?:i|we)(?:['’]ll|\s+will)\s+(?:go|come|meet|head)\b", re.IGNORECASE,
+)
+_NPC_FOLLOW_UP_ACTION = r"(?:把|发|告诉|记录|记下|看|观察|检查|测量|留意)"
+_NPC_FOLLOW_UP_CUE = r"(?:我)?(?:会|再|就(?!在)|先|顺便)"
+_NPC_AFTER_ARRIVAL = rf"(?:之后|以后|后(?=$|[，,、]|{_NPC_FOLLOW_UP_CUE}|{_NPC_FOLLOW_UP_ACTION}))"
+_NPC_ARRIVAL_ADJUNCT = (
+    rf"(?:(?:到了|等我?(?:到了|到达|抵达))[^，,、了啦]{{0,36}}?(?:{_NPC_AFTER_ARRIVAL}|"
+    rf"(?:[，,、]\s*)?(?={_NPC_FOLLOW_UP_CUE}))|(?:到达|抵达){_NPC_AFTER_ARRIVAL})"
+)
+_NPC_UPON_ARRIVAL = re.compile(rf"(?:^|(?<=[，,、：:]))\s*{_NPC_ARRIVAL_ADJUNCT}")
+_NPC_ARRIVAL_FOLLOW_UP = re.compile(
+    rf"{_NPC_UPON_ARRIVAL.pattern}(?=\s*(?:[，,、]\s*)?(?:{_NPC_FOLLOW_UP_CUE})?{_NPC_FOLLOW_UP_ACTION})"
+)
+_NPC_ARRIVAL_NOUN = re.compile(r"(?:到达|抵达)(?:的?时刻|时间)")
+_NPC_UNNAMED_TRAVEL_TAIL = re.compile(
+    r"\s*(?:的|那里|那儿|那边|过去|there|now|right away)?(?:看看|一趟)?\s*"
+    r"(?:[，,、]\s*(?:(?:并且|而且|并|还|也|顺便)(?:会)?(?:顺便)?|"
+    rf"路上(?:我)?(?:就|再|顺便|会|先)?|{_NPC_ARRIVAL_ADJUNCT}\s*(?:[，,、]\s*)?(?:{_NPC_FOLLOW_UP_CUE})?)"
+    rf"{_NPC_FOLLOW_UP_ACTION}[^。！？?]*)?",
+    re.IGNORECASE,
+)
+_NPC_DETOUR = re.compile(
+    r"(?:^|[，,、：:。；;！？?\n]|(?=但(?:是)?|不过|可是|却))\s*(?:但(?:是)?|不过|可是|可|却)?\s*"
+    rf"(?:我(?:们)?|咱们)?(?:会|要|想|打算|{_NPC_IMMEDIATE})?"
+    rf"(?:(?P<on_way>顺路(?={_NPC_MOVE_TO}))|"
+    rf"(?:先|再|还(?:要|会)?|也(?:要|会)?|顺便|绕道|转而){_NPC_MOVE_TO}|"
+    rf"(?:随后|随即)?{_NPC_MOVE_TO}(?:另(?:一个|一处|外)|别的|其他)(?:地方|地点|信标|据点)|"
+    r"(?:改道(?:去|前往|往)|改去|转去|绕道去))|"
+    rf"(?:然后|接着|并且|而且)\s*(?:我(?:们)?|咱们)?(?:会|要|想|打算)?{_NPC_MOVE_TO}"
 )
 _NPC_WITHDRAW = re.compile(
     r"(?:^|(?<=[，,、]))\s*(?:但(?:是)?|不过|抱歉)?\s*"
@@ -158,18 +236,25 @@ _NPC_WITHDRAW = re.compile(
     r"^\s*(?:let['’]s\s+)?cancel\s+the\s+trip\b", re.IGNORECASE,
 )
 _NPC_REFUSAL = re.compile(
-    r"我拒绝|我没答应|我不答应|算了|别等我|还是不|你(?:先|自己)去|"
+    r"我拒绝|我没答应|我不答应|算了|别等我|还是不|你(?:先|自己)去|走不开|"
     r"(?:没|未)(?:决定|想好)|再决定|只是(?:听听|了解)|"
     r"我(?:会)?在这[里儿]等你|我(?:会|要)?留在|"
     r"\b(?:i decline|never mind|go without me|i['’]ll stay|you go (?:ahead|first)|(?:haven't|not yet) decided)\b", re.IGNORECASE,
 )
 _NPC_EXECUTED = re.compile(
-    r"(?:已经|已然|已)(?:在路上|上路|出发|动身|到了|到达|到|抵达|过去|走了)|"
+    r"(?:已经|已然|已)(?:在(?:半)?路上|上路|出发|动身|到了|到达|到|抵达|过去|走了)|"
+    r"(?:正在|正|已经在|已在)(?:前往|赶往|去|赶路|半路上|路上)|"
+    rf"(?:^|[，,、：:])\s*(?:我(?:们)?|咱们)?(?:还|现在|已经)?在"
+    rf"(?:(?:半)?路上|{_NPC_MOVE_TO}[^，,、]{{1,36}}的路上)(?:了|啦|呢)?\s*(?=$|[，,、])|"
+    r"(?:^|[，,、：:])\s*(?:我(?:们)?|咱们)?刚刚?(?:到达|抵达|到(?!底|处|时|期))|"
     r"(?<![没未])(?:出发|动身|上路|走|到|抵达)(?:了|啦)|"
     r"(?<![没未])(?:到达|到了|到|抵达)[^，,。！？?]{1,18}(?:了|啦)|"
     r"\b(?:i (?:left|arrived)|already\s+(?:left|arrived)|(?:am|i['’]m) on my way)\b", re.IGNORECASE,
 )
-_NPC_TAIL = r"(?=$|\s*[,，、？?]|\s*(?:吧|好吗|可以吗|吗|么|呢|见面|会合|汇合|看看|找你|一趟|那边|一起)[？?]?$)"
+_NPC_TAIL = (
+    r"(?=$|\s*[,，、？?]|\s*(?:吧|好吗|可以吗|吗|么|呢|见面|会合|汇合|看看|找[我你]|一趟|"
+    r"那(?:边|里|儿)(?:看看)?|一起)\s*(?:$|[,，、？?]))"
+)
 _LOCATION_QUESTION = re.compile(
     r"(?:(?:请问|顺便问(?:一句|一下)?|我想知道|告诉我)[，,\s]*)?"
     r"(?:现在|此刻|目前|这会儿)?\s*(?:你(?:人|的(?:位置|所在地))?)?"
@@ -301,6 +386,7 @@ class _Watermark(_StrictDTO):
     last_message_count: int = Field(ge=0)
     last_message_hash: str
     last_summarized_at_iso: _AwareIso
+    conversation_id: str | None = None
 
 
 class _ExtractedTodo(_StrictDTO):
@@ -407,10 +493,18 @@ def _location_mentions(text: str, token: str) -> Iterator[tuple[int, int]]:
         yield match.span()
 
 
+def _location_aliases(node: LocationNode) -> set[str]:
+    aliases = node.ext.get("aliases")
+    names = {node.id, node.name}
+    if isinstance(aliases, list):
+        names.update(alias.strip() for alias in aliases if isinstance(alias, str) and alias.strip())
+    return names
+
+
 def _mentioned_locations(text: str, nodes: list[LocationNode]) -> set[str]:
     mentions: dict[tuple[int, int], set[str]] = {}
     for node in nodes:
-        for alias in {node.id, node.name}:
+        for alias in _location_aliases(node):
             for span in _location_mentions(text, alias):
                 mentions.setdefault(span, set()).add(node.id)
     # 同一处「东门广场」不额外计为「东门」，但保留其他位置的独立提及与重名歧义。
@@ -441,7 +535,7 @@ def _leading_locations(text: str, nodes: list[LocationNode]) -> set[str]:
     """定位紧跟谓语的地名，优先使用完整名称。"""
     text = text.lstrip(_LOCATION_BRACKETS + " ")
     aliases = [
-        (end, node.id) for node in nodes for alias in {node.name, node.id}
+        (end, node.id) for node in nodes for alias in _location_aliases(node)
         for start, end in _location_mentions(text, alias) if start == 0
     ]
     longest = max((end for end, _ in aliases), default=0)
@@ -503,7 +597,7 @@ def _unsupported_location_claim(
 
 def _ground_location_reply(
     player: str, reply: str, current_id: str, nodes: list[LocationNode], pending_id: str | None,
-    *, final: bool,
+    *, final: bool, map_ready: bool = True,
 ) -> str:
     current = next((node for node in nodes if node.id == current_id), None)
     destination = next((node for node in nodes if node.id == pending_id), None)
@@ -515,12 +609,14 @@ def _ground_location_reply(
             status += "我还没为这趟行程出发。"
     else:
         status += "目前没有待结算的行程。"
+    if not map_ready:
+        status = "地图暂不可用，我现在无法确认所在位置和行程。"
     status = redact_secrets(status)
     if final and _location_question(player, nodes):
         return status
 
     # 引语里的标点和第一人称不进入识别，同时保留原文偏移。纯地名引号仍可用于位置声明。
-    names = {alias.casefold() for node in nodes for alias in (node.name, node.id)}
+    names = {alias.casefold() for node in nodes for alias in _location_aliases(node)}
     unquoted = _QUOTED_TEXT.sub(
         lambda match: f" {match[0][1:-1]} " if match[0][1:-1].casefold() in names else " " * len(match[0]),
         reply,
@@ -563,16 +659,17 @@ def _ground_location_reply(
     return "".join(parts).strip()
 
 
-def _npc_unquoted(text: str, token: str) -> str:
-    # 允许引号标记地名，不拿转述、剧本示例中的邀请或第一人称承诺当原话。
+def _npc_unquoted(text: str, location_names: set[str]) -> str:
+    # 保留所有纯地名引号，以便区分同一信标的别名和不同的备选地点。
+    # 转述、剧本示例等整段引语不参与动作判定。
     return _QUOTED_TEXT.sub(
-        lambda match: match[0][1:-1] if match[0][1:-1].casefold() == token.casefold() else "〔引语〕",
+        lambda match: match[0][1:-1] if match[0][1:-1].casefold() in location_names else "〔引语〕",
         text,
     )
 
 
 def _travel_destination(suffix: str, token: str) -> bool:
-    # 地名须紧跟行动动词，不能把背景里的地名或「断鸣涧外的未建地点」当成终点。
+    # 地名须紧跟行动动词，不能把背景里的地名或「信标外的未建地点」当成终点。
     return bool(re.match(r"\s*(?:(?:to|at|for)\s+)?" + re.escape(token) + _NPC_TAIL, suffix, re.IGNORECASE))
 
 
@@ -588,15 +685,20 @@ def _npc_clauses(text: str) -> Iterator[str]:
             yield clause
 
 
-def _named_invitation(player: str, token: str) -> bool:
+def _named_invitation(player: str, aliases: set[str]) -> bool:
     for clause in _npc_clauses(player):
         for invite in _NPC_INVITATION.finditer(clause):
             prefix = clause[:invite.start()]
-            if (
-                # Do not treat embedded third-person invitations as addressing this NPC.
-                (not prefix or prefix[-1] in "，,、：: \t") and not _NPC_REPORTED_PREFIX.search(prefix)
-                and _travel_destination(clause[invite.end():], token)
-            ):
+            # 嵌在转述或第三人称叙述里的邀请不算玩家直接提出的行程。
+            if (prefix and prefix[-1] not in "，,、：: \t") or _NPC_REPORTED_PREFIX.search(prefix):
+                continue
+            suffix = clause[invite.end():]
+            if any(_travel_destination(suffix, alias) for alias in aliases):
+                return True
+            # 地名可以独立作话题：「松风峡，麻烦你过去一趟」。
+            if (invite[0].endswith(("过去", "过来"))
+                    and re.fullmatch(r"\s*(?:一趟|看看)?(?:吧|吗|好吗)?[？?]?", suffix)
+                    and prefix.rstrip(" ，,、").casefold() in {alias.casefold() for alias in aliases}):
                 return True
     return False
 
@@ -621,21 +723,73 @@ def _unnamed_withdrawal(text: str) -> bool:
 
 def _unnamed_trip_cancellation(player: str, reply: str, nodes: list[LocationNode]) -> bool:
     return not any(_mentioned_locations(text, nodes) for text in (player, reply)) and any(
-        _unnamed_withdrawal(_QUOTED_TEXT.sub("〔引语〕", text)) for text in (player, reply)
+        _unnamed_withdrawal(text) for text in (player, reply)
     )
 
 
-def _cancelled_trip(player: str, reply: str, destination: str, token: str, nodes: list[LocationNode]) -> bool:
-    if any(
-        _travel_destination(suffix, token)
-        or _travel_destination(re.sub(r"(?:的?(?:行程|见面|约定))?(?:了|啦)?\s*$", "", suffix), token)
-        for text in (player, reply) for suffix in _withdrawals(text)
-    ):
+def _trip_is_uncertain(text: str, *, invitation: bool = False) -> bool:
+    later_invitation = False
+    for sentence in reversed(_NPC_CLAUSE.findall(text)):
+        if invitation:
+            # 省略回应动作的客套只能跟在邀请后，避免吞掉下一句的行动条件。
+            sentence = _NPC_INVITATION_COURTESY.sub(
+                lambda match: match[0] if later_invitation and match["elliptical"] else "", sentence,
+            )
+            later_invitation |= bool(_NPC_INVITATION.search(sentence))
+        else:
+            # 「等我到达那边再看读数」说明何时读数，出发条件仍用原有规则判定。
+            sentence = _NPC_ARRIVAL_FOLLOW_UP.sub("", sentence)
+        if _NPC_TRIP_FRAGMENT.search(sentence):
+            return True
+        if not _NPC_UNCERTAIN.search(sentence):
+            continue
+        if (_NPC_JOKE.search(sentence) or _NPC_TRIP_PREDICATE.search(sentence)
+                or (_NPC_INVITATION if invitation else _NPC_TRAVEL).search(sentence)):
+            return True
+        # 无结果分句的条件可以省略行程谓语，例如「如果今晚不巡逻的话」。
+        for condition in _NPC_CONDITION.finditer(sentence):
+            tail = sentence[condition.end():].rstrip(" ，,、：:?？")
+            if not _NPC_CONDITION_RESULT.search(tail):
+                return True
+    return False
+
+
+def _trip_has_alternative(text: str, aliases: set[str]) -> bool:
+    for sentence in _NPC_CLAUSE.findall(text):
+        if _NPC_ROUTE_QUESTION.search(sentence):
+            return True
+        for choice in _NPC_ALTERNATIVE.finditer(sentence):
+            if _NPC_TRIP_PREDICATE.search(sentence) or any(
+                _travel_destination(sentence[choice.end():], alias) for alias in aliases
+            ):
+                return True
+    return False
+
+
+def _trip_has_detour(text: str, aliases: set[str], *, invitation: bool = False) -> bool:
+    for detour in _NPC_DETOUR.finditer(text):
+        if invitation and detour["on_way"]:
+            start = detour.start("on_way")
+            clause = _NPC_CLAUSE.match(text, start)
+            if clause is not None and not _named_invitation(text[:start], aliases):
+                invite = _NPC_INVITATION.match(clause[0])
+                if invite and any(_travel_destination(clause[0][invite.end():], alias) for alias in aliases):
+                    continue
         return True
+    return False
+
+
+def _cancelled_trip(player: str, reply: str, location: LocationNode, nodes: list[LocationNode]) -> bool:
+    aliases = _location_aliases(location)
+    for text in (player, reply):
+        for suffix in _withdrawals(text):
+            bare = re.sub(r"(?:的?(?:行程|见面|约定))?(?:了|啦)?\s*$", "", suffix)
+            if any(_travel_destination(suffix, alias) or _travel_destination(bare, alias) for alias in aliases):
+                return True
     # 玩家在同轮点名询问，角色可以用「我不去了」撤回，不必再复述地名。
     return (
-        _mentioned_locations(player, nodes) == {destination} and _named_invitation(player, token)
-        and not _NPC_ALTERNATIVE.search(player) and not _NPC_UNCERTAIN.search(player)
+        _mentioned_locations(player, nodes) == {location.id} and _named_invitation(player, aliases)
+        and not _trip_has_alternative(player, aliases) and not _trip_is_uncertain(player, invitation=True)
         and not _mentioned_locations(reply, nodes)
         and any(
             not _NPC_UNCERTAIN.search(clause) and not clause.endswith(("？", "?"))
@@ -645,17 +799,30 @@ def _cancelled_trip(player: str, reply: str, destination: str, token: str, nodes
     )
 
 
-def _accepted_trip(player: str, reply: str, location: LocationNode, token: str, nodes: list[LocationNode]) -> bool:
-    if (
-        _NPC_UNCERTAIN.search(player) or _NPC_UNCERTAIN.search(reply) or _NPC_EXECUTED.search(reply)
-        or _NPC_ALTERNATIVE.search(player) or _NPC_ALTERNATIVE.search(reply)
-        or _NPC_REFUSAL.search(reply) or _withdraws_trip(player) or _withdraws_trip(reply)
-        or _mentioned_locations(player, nodes) != {location.id} or not _named_invitation(player, token)
-    ):
-        return False
+def _acceptance_rejection(player: str, reply: str, location: LocationNode, nodes: list[LocationNode]) -> str | None:
+    if _trip_is_uncertain(player, invitation=True):
+        return "conditional_or_deferred_invitation"
+    if _trip_is_uncertain(reply):
+        return "conditional_or_deferred_reply"
+    for sentence in _NPC_CLAUSE.findall(reply):
+        # 保留同句里的完成态陈述，只略过未来抵达状语和时间名词。
+        claims = _NPC_ARRIVAL_NOUN.sub(" ", _NPC_UPON_ARRIVAL.sub("", sentence))
+        if _NPC_EXECUTED.search(claims):
+            return "movement_already_claimed"
+
+    aliases = _location_aliases(location)
+    if (any(_trip_has_alternative(text, aliases) for text in (player, reply))
+            or _trip_has_detour(player, aliases, invitation=True) or _trip_has_detour(reply, aliases)):
+        return "alternative_trip"
+    if _NPC_REFUSAL.search(reply) or _withdraws_trip(player) or _withdraws_trip(reply):
+        return "trip_refused_or_withdrawn"
+
+    if _mentioned_locations(player, nodes) != {location.id} or not _named_invitation(player, aliases):
+        return "invitation_destination_mismatch"
+
     # 简短应答必须独立成立；「好」也可能只是后续解释或拒绝前的礼貌回应。
     if _NPC_ASSENT.fullmatch(reply.rstrip("。！!；;. \t\r\n")):
-        return True
+        return None
     accepted = False
     for clause in _npc_clauses(reply):
         if clause.endswith(("？", "?")):
@@ -664,12 +831,11 @@ def _accepted_trip(player: str, reply: str, location: LocationNode, token: str, 
             if _NPC_REPORTED_PREFIX.search(clause[:travel.start()]):
                 continue
             suffix = clause[travel.end():]
-            if not any(_travel_destination(suffix, alias) for alias in (location.id, location.name)):
-                # 不复述地名时，只允许无地点的明确承接语，例如「我这就出发」。
-                if not re.fullmatch(r"\s*(?:的|那里|那儿|那边|过去|there|now|right away)?\s*", suffix, re.IGNORECASE):
-                    return False
+            if not (_NPC_UNNAMED_TRAVEL_TAIL.fullmatch(suffix)
+                    or any(_travel_destination(suffix, alias) for alias in aliases)):
+                return "reply_destination_mismatch"
             accepted = True
-    return accepted
+    return None if accepted else "no_clear_acceptance"
 
 
 def _source_message_id(message: JsonObject) -> str | int | None:
@@ -683,10 +849,10 @@ def _source_message_id(message: JsonObject) -> str | int | None:
 def _feedback_npc_movement(
     item: _ExtractedNpcMovement | None, pairs: list[tuple[str, str]], reply_indices: list[int],
     payload: ChatIdleSummaryPayload, nodes: list[LocationNode], pending_destination: str | None,
-) -> NpcMovementFeedback | None:
-    """只接受可对照本轮原文和真实地图的动作提议。"""
+) -> tuple[NpcMovementFeedback | None, str | None]:
+    """返回原文和地图支持的动作，以及模型候选被过滤时的原因码。"""
     if not pairs:
-        return None
+        return None, "ineligible_pair" if item is not None else None
     seen_ids: set[str | int] = set()
     duplicates: set[int] = set()
     for index, message in enumerate(payload.messages[:reply_indices[-1] + 1]):
@@ -694,20 +860,27 @@ def _feedback_npc_movement(
             if source_id in seen_ids:
                 duplicates.add(index)
             seen_ids.add(source_id)
-    eligible = [i for i, pair in enumerate(pairs)
-                if reply_indices[i] not in duplicates and max(map(len, pair)) <= 1600]
+    location_names = {alias.casefold() for node in nodes for alias in _location_aliases(node)}
+    eligible = {
+        i: (_npc_unquoted(player, location_names), _npc_unquoted(reply, location_names))
+        for i, (player, reply) in enumerate(pairs)
+        if reply_indices[i] not in duplicates and max(len(player), len(reply)) <= 1600
+    }
 
-    grounded_decision = False
+    rejection = "ineligible_pair" if item is not None else None
     if item is not None and item.pair_index in eligible:
         token = item.destination.strip()
-        destinations = [node for node in nodes if token.casefold() in (node.id.casefold(), node.name.casefold())]
+        destinations = [
+            node for node in nodes if token.casefold() in {alias.casefold() for alias in _location_aliases(node)}
+        ]
+        rejection = "unresolved_destination"
         if len(destinations) == 1 and len(destinations[0].id) <= 200:
             target, = destinations
-            player, reply = (_npc_unquoted(text, token) for text in pairs[item.pair_index])
-            grounded_decision = (
-                _accepted_trip(player, reply, target, token, nodes) if item.kind == "accept"
-                else _cancelled_trip(player, reply, target.id, token, nodes)
-            )
+            player, reply = eligible[item.pair_index]
+            if item.kind == "accept":
+                rejection = _acceptance_rejection(player, reply, target, nodes)
+            else:
+                rejection = None if _cancelled_trip(player, reply, target, nodes) else "ungrounded_withdrawal"
 
     # 用有效模型候选启用本批接受判定，再按原话顺序处理；取消 A 不等于取消 B。
     location = next((node for node in nodes if node.id == pending_destination), None)
@@ -715,42 +888,33 @@ def _feedback_npc_movement(
     kind: Literal["accept", "withdraw"] = "withdraw"
     destination = None
     pair_index = -1
-    for index in eligible:
-        player, reply = pairs[index]
-        if grounded_decision:
+    for index, (player, reply) in eligible.items():
+        if item is not None and rejection is None:
             mentioned = _mentioned_locations(player, nodes)
-            for target in nodes:
-                if target.id not in mentioned or len(target.id) > 200:
-                    continue
-                if any(
-                    _accepted_trip(_npc_unquoted(player, alias), _npc_unquoted(reply, alias), target, alias, nodes)
-                    for alias in (target.id, target.name)
-                ):
-                    location, accepted_this_batch = target, True
-                    kind, destination, pair_index = "accept", target.id, index
-                    break
-            if pair_index == index:
+            target = next((node for node in nodes if mentioned == {node.id} and len(node.id) <= 200), None)
+            if target is not None and _acceptance_rejection(player, reply, target, nodes) is None:
+                location, accepted_this_batch = target, True
+                kind, destination, pair_index = "accept", target.id, index
                 continue
         if location is not None and (
-            _unnamed_trip_cancellation(player, reply, nodes) or any(
-                _cancelled_trip(_npc_unquoted(player, alias), _npc_unquoted(reply, alias), location.id, alias, nodes)
-                for alias in (location.id, location.name)
-            )
+            _unnamed_trip_cancellation(player, reply, nodes) or _cancelled_trip(player, reply, location, nodes)
         ):
             # 本批新行程已取代该私聊的旧行程，撤回新行程也不能使旧行程复活。
             kind, destination, pair_index = "withdraw", None if accepted_this_batch else location.id, index
             location = None
     if pair_index < 0:
-        return None
+        return None, rejection
 
     reply_index = reply_indices[pair_index]
     message = payload.messages[reply_index]
     source_id = _source_message_id(message)
     identity = {"id": source_id} if source_id is not None else {"index": reply_index, "hash": _message_hash(message)}
+    source = {"session": payload.session_umo, "reply": identity}
+    if payload.conversation_id is not None:
+        source["conversation_id"] = payload.conversation_id
     return NpcMovementFeedback(
-        kind=kind, destination_location_id=destination,
-        source_message_hash=_message_hash({"session": payload.session_umo, "reply": identity}),
-    )
+        kind=kind, destination_location_id=destination, source_message_hash=_message_hash(source),
+    ), rejection
 
 
 def _player_committed(quote: str, player: str) -> bool:
@@ -810,16 +974,19 @@ class ChatBridgeModule(WorldModule):
 
     def __init__(
         self, db: WorldDatabase, bus: EventBus, registry: Registry, llm_router: LlmRouter,
-        *, clock: WorldClock | None = None,
+        *, clock: WorldClock | None = None, logger: LoggerProtocol | None = None,
         get_current_conversation_id: Callable[[str], Awaitable[str | None]] | None = None,
+        get_conversation_history: Callable[[str, str], Awaitable[list[JsonObject]]] | None = None,
     ) -> None:
         super().__init__()
         self._db = db
         self._bus = bus
         self._registry = registry
         self._llm_router = llm_router
+        self._logger = logger
         self._clock = clock if clock is not None else WorldClock()
         self._get_current_conversation_id = get_current_conversation_id
+        self._get_conversation_history = get_conversation_history
         self._idle_lock = asyncio.Lock()
         self._idle_tasks: set[asyncio.Task[None]] = set()
         self._idle_subscribed = False
@@ -872,6 +1039,48 @@ class ChatBridgeModule(WorldModule):
         ]
         return matches[0] if len(matches) == 1 else None
 
+    def _catalog_locations(self, locations: list[LocationNode]) -> list[LocationNode]:
+        catalog = self._db.map_catalog
+        if catalog is None:
+            return locations
+        grounded = []
+        for location in locations:
+            beacon = catalog.get_node(location.id)
+            if beacon is not None:
+                aliases = sorted(_location_aliases(location) | set(catalog.beacon_aliases(beacon)))
+                location = location.model_copy(update={"ext": {**location.ext, "aliases": aliases}})
+            grounded.append(location)
+        return grounded
+
+    async def lookup_places(self, query: str) -> JsonObject:
+        """查询地名目录及可解析为旅行端点的信标，保留别名歧义。"""
+        self._db.check_map_ready()
+        catalog = self._db.map_catalog
+        if catalog is None:
+            raise DatabaseError(503, "MAP_UNAVAILABLE", "地图目录未装配")
+        view = await self._db.read_console_state()
+        needle = query.strip().casefold()
+        source_matches = {beacon.kuro_id for beacon in catalog.resolve_beacons(query)}
+        matches = [
+            {"kuro_id": node.id, "display_name": node.name, "region_id": node.region_id}
+            for node in view["locations"]
+            if node.id in source_matches or (
+                catalog.get_node(node.id) is not None
+                and needle
+                and needle in {alias.casefold() for alias in _location_aliases(node)}
+            )
+        ]
+        exact = [node for node in matches if node["kuro_id"].casefold() == needle]
+        return {
+            "beacons": exact or matches,
+            "places": [item.model_dump(mode="json") for item in catalog.find_places_by_text(query)],
+        }
+
+    async def travel_minutes(self, origin_id: str, destination_id: str) -> float:
+        """查询当前解锁状态下两个信标之间的预计世界分钟。"""
+        state = await self._db.get_world_state()
+        return self._db.find_map_route(origin_id, destination_id, state).total_minutes
+
     async def ground_location_reply(
         self, character_id: str, binding: ChannelBinding, player: str, reply: str, *, final: bool,
     ) -> str:
@@ -883,7 +1092,9 @@ class ChatBridgeModule(WorldModule):
             return reply
         current_id, nodes, pending = snapshot
         return _ground_location_reply(
-            player, reply, current_id, nodes, pending.destination_location_id if pending else None, final=final,
+            player, reply, current_id, self._catalog_locations(nodes),
+            pending.destination_location_id if pending else None, final=final,
+            map_ready=self._db.map_status is None or self._db.map_status.ready,
         )
 
     async def intercept_system_prompt(self, ctx: PromptInterceptContext, system_prompt: str) -> str:
@@ -899,7 +1110,10 @@ class ChatBridgeModule(WorldModule):
         locations = {location.id: location for location in view["locations"]}
         location = locations.get(character.current_location_id)
         location_name = location.name if location else character.current_location_id
-        if state.player_location_id == character.current_location_id:
+        map_ready = self._db.map_status is None or self._db.map_status.ready
+        if not map_ready:
+            scene = "地图暂不可用，无法核实当前位置或旅行时间。"
+        elif state.player_location_id == character.current_location_id:
             scene = f"此刻正面对面待在【{location_name}】。"
         else:
             scene = f"此刻通过索拉里斯加密终端远程联络，角色位于【{location_name}】。"
@@ -923,11 +1137,18 @@ class ChatBridgeModule(WorldModule):
                 for todo in open_todos
             ) or "暂无"),
         ))
-        if _is_private_session(ctx.session_umo):
+        if map_ready and _is_private_session(ctx.session_umo):
             pending = await self._db.get_pending_npc_movement(character.id, ctx.session_umo)
             destination = locations.get(pending.destination_location_id) if pending else None
             if destination is not None:
                 card += f"\n行程意图：前往【{destination.name}】，尚未结算，须由世界推演验证路线并提交。"
+                if self._db.route_service is not None:
+                    try:
+                        route = self._db.find_map_route(character.current_location_id, destination.id, state)
+                    except DatabaseError as error:
+                        card += f" {error.message}。"
+                    else:
+                        card += f" 预计耗时 {route.total_minutes:g} 世界分钟。"
             card += "\n仅以正式世界位置为准；对话中的行动承诺不是出发或抵达记录，也不能替玩家移动。"
         if binding.persona_mode == "append":
             return f"{system_prompt}\n\n{redact_secrets(card)}" if system_prompt else redact_secrets(card)
@@ -1007,12 +1228,22 @@ class ChatBridgeModule(WorldModule):
             matched = self._binding(view, payload.session_umo)
             if matched is None or matched[0].id != payload.character_id or not await self._current_conversation(payload):
                 return
-            await self._consume_history(payload, matched[1], view["locations"])
+            nodes = self._catalog_locations(view["locations"])
+            if self._db.map_catalog is not None:
+                nodes = [node for node in nodes if self._db.map_catalog.get_node(node.id) is not None]
+            await self._consume_history(payload, matched[1], nodes)
 
-    async def _current_conversation(self, payload: ChatIdleSummaryPayload) -> bool:
-        return payload.conversation_id is None or (
+    async def _current_conversation(self, payload: ChatIdleSummaryPayload, *, verify_history: bool = False) -> bool:
+        cid = payload.conversation_id
+        if cid is None:
+            return True
+        if verify_history and self._get_conversation_history is not None:
+            # 重置时复核宿主当前内容，防止迟到的同 CID 通知再次被当成重建历史。
+            history = await self._get_conversation_history(payload.session_umo, cid)
+            return history[:len(payload.messages)] == payload.messages
+        return (
             self._get_current_conversation_id is not None
-            and await self._get_current_conversation_id(payload.session_umo) == payload.conversation_id
+            and await self._get_current_conversation_id(payload.session_umo) == cid
         )
 
     async def _consume_history(
@@ -1022,10 +1253,18 @@ class ChatBridgeModule(WorldModule):
         key = f"{_WATERMARK_PREFIX}{character_id}:{session_umo}"
         raw = await self._db.get_module_value(self.id, key)
         previous = _Watermark.model_validate(raw, strict=True) if raw is not None else None
+        cid = payload.conversation_id
+        previous_cid = previous.conversation_id if previous else None
         start = previous.last_message_count if previous else 0
-        if start and (len(messages) < start or _message_hash(messages[start - 1]) != previous.last_message_hash):
-            # 缩短或切换了宿主历史，无法确认边界。保留水位，避免旧通知恢复时重播。
-            return
+        changed_cid = cid is not None and previous_cid not in (None, cid)
+        lost_anchor = previous is not None and start > 0 and (
+            len(messages) < start or _message_hash(messages[start - 1]) != previous.last_message_hash
+        )
+        resetting = changed_cid or lost_anchor
+        if resetting:
+            if cid is None or not await self._current_conversation(payload, verify_history=True):
+                return
+            start = 0
 
         boundary, pairs, reply_indices = _complete_pairs(messages, start)
         if boundary == start:
@@ -1034,9 +1273,12 @@ class ChatBridgeModule(WorldModule):
         next_watermark = _Watermark(
             last_message_count=boundary, last_message_hash=_message_hash(messages[boundary - 1]),
             last_summarized_at_iso=stamp,
+            conversation_id=cid or previous_cid,
         )
         feedback = _IdleFeedback()
-        private = _is_private_session(session_umo)
+        private = _is_private_session(session_umo) and (
+            self._db.map_status is None or self._db.map_status.ready
+        )
         pending = await self._db.get_pending_npc_movement(character_id, session_umo) if private and pairs else None
         pending_destination = pending.destination_location_id if pending else None
         # 相同 UMO 转绑后，第一次只建立新角色的边界，避免把上一角色的对话发送给模型。
@@ -1052,10 +1294,10 @@ class ChatBridgeModule(WorldModule):
                 feedback = _IdleFeedback.model_validate(result.value.model_dump(), strict=True)
             except LlmRouterError:
                 # 明确撤回不依赖模型可用性；其余反馈和水位仍可随下一次通知重试。
-                if pending is not None and await self._current_conversation(payload) and _feedback_npc_movement(
-                    None, pairs, reply_indices, payload, nodes, pending_destination,
-                ) is not None:
-                    await self._db.withdraw_pending_npc_movement(session_umo, pending)
+                if pending is not None and await self._current_conversation(payload, verify_history=resetting):
+                    withdrawal, _ = _feedback_npc_movement(None, pairs, reply_indices, payload, nodes, pending_destination)
+                    if withdrawal is not None:
+                        await self._db.withdraw_pending_npc_movement(session_umo, pending)
                 raise
 
         todos = self._feedback_todos(feedback, pairs, character_id, stamp)
@@ -1067,16 +1309,24 @@ class ChatBridgeModule(WorldModule):
                 "affection_delta": feedback.affection_delta, "trust_delta": feedback.trust_delta,
             })
         npc_movement = None
+        candidate = feedback.npc_movement
+        rejection = "ineligible_context" if candidate is not None else None
         if private and pairs and not reassigned:
-            npc_movement = _feedback_npc_movement(
-                feedback.npc_movement, pairs, reply_indices, payload, nodes, pending_destination,
+            npc_movement, rejection = _feedback_npc_movement(
+                candidate, pairs, reply_indices, payload, nodes, pending_destination,
             )
+        if rejection is not None and candidate is not None and self._logger is not None:
+            with suppress(Exception):
+                self._logger.log(
+                    "DEBUG", self.id, "npc_movement.filtered", "移动意图候选未通过本地校验",
+                    detail={"character_id": character_id, "kind": candidate.kind, "reason": rejection},
+                )
         current = self._binding(await self._db.read_console_state(), session_umo)
         if (current is None or current[0].id != character_id or current[1] != binding
-                or not await self._current_conversation(payload)):
+                or not await self._current_conversation(payload, verify_history=resetting)):
             return
         await self._db.commit_idle_feedback(
-            character_id, session_umo, next_watermark.model_dump(), expected_watermark=raw,
+            character_id, session_umo, next_watermark.model_dump(exclude_none=True), expected_watermark=raw,
             character_updates={"mood": redact_secrets(feedback.mood)} if feedback.mood else None,
             relation_deltas=relations, todos=todos, npc_movement=npc_movement, trace_id=payload.trace_id,
         )

@@ -774,6 +774,48 @@ async def test_failed_tick_cancels_provider_unlocks_and_leaves_no_tasks(world, m
     assert (await world.director.run_tick()).tick_count == 1
 
 
+@pytest.mark.parametrize("entry", ["tick", "prologue"])
+async def test_director_uses_hot_llm_timeout_from_console_settings(world, monkeypatch, entry):
+    # 模拟尚未保存该字段的世界状态。
+    await world.db._run(lambda conn: conn.execute(
+        "UPDATE world_state SET data_json=json_remove(data_json, '$.llm_timeout_seconds')",
+    ))
+    status, response = await world.console.dispatch("GET", "console/settings")
+    assert (status, response["world_state"]["llm_timeout_seconds"]) == (200, 120)
+
+    loop = asyncio.get_running_loop()
+    monotonic = loop.time
+    elapsed = 0
+
+    async def slow_frame(_context):
+        nonlocal elapsed
+        elapsed = 130
+        return frame()
+
+    world.provider.replies["frame"] = slow_frame
+    with monkeypatch.context() as patch:
+        patch.setattr(loop, "time", lambda: monotonic() + elapsed)
+        assert_error(await route(world, entry), 504, "LLM_TIMEOUT")
+    assert not world.db.tick_running
+
+    for invalid in (0, -1, 9999, 120.5, "180", True):
+        status, response = await world.console.dispatch("POST", "console/settings/save", body={
+            "world_settings": {"llm_timeout_seconds": invalid},
+        })
+        assert (status, response["code"]) == (400, "INVALID_SETTINGS")
+    assert (await world.db.get_world_state()).llm_timeout_seconds == 120
+
+    status, response = await world.console.dispatch("POST", "console/settings/save", body={
+        "world_settings": {"llm_timeout_seconds": 180},
+    })
+    assert (status, response["world_state"]["llm_timeout_seconds"]) == (200, 180)
+    elapsed = 0
+    with monkeypatch.context() as patch:
+        patch.setattr(loop, "time", lambda: monotonic() + elapsed)
+        result = await route_ok(world, entry)
+    assert result["event"]["title"]
+
+
 @pytest.mark.parametrize("scenario", ["explicit", "global", "prologue", "god-drop", "cross-day-heartbeat"])
 async def test_dry_run_executes_three_steps_without_persisting_or_publishing(world, monkeypatch, scenario):
     await world.db.update_world_state({
