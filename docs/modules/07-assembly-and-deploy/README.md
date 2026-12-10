@@ -15,7 +15,7 @@
 
 ## 3. 子模块树与分派策略
 
-1. [M7.1 插件薄壳与 Web API](./01-plugin-shell-and-api/README.md)：完成元数据、启动项、相对路径推导、微内核和卡带装配、版本地图装配、首包导入、`ConsoleService` / `RouteSpec` 自动挂载、HTTP 脱敏兜底及优雅卸载。
+1. [M7.1 插件薄壳与 Web API](./01-plugin-shell-and-api/README.md)：完成元数据、启动项、相对路径推导、微内核和卡带装配、首包导入、`ConsoleService` / `RouteSpec` 自动挂载、HTTP 脱敏兜底及优雅卸载。
 2. [M7.2 宿主钩子、集成验收与部署](./02-host-hooks-and-deploy/README.md)：接入心跳、会话列表、Registry Prompt 拦截链与六字段纯通知、闲置防重复消费、`add_message_pair` 成对回写及生图回调；汇合验证后按审批门禁推进主机 A 实测。
 
 **`01 → 02` 串行。** 二者共同修改 `main.py`；可拆成按顺序交付的两个 PR，或在同一 PR 内按序实施，禁止并发修改同一文件。发现上游问题时把证据和受影响的契约报给主线程，由对应模块修复并复验。
@@ -28,7 +28,7 @@
 | 交付物 | 从本页出发 | 仓库根路径 | 归属 |
 |---|---|---|---|
 | 插件名片 | `../../../metadata.yaml` | `metadata.yaml` | 01 |
-| 六项中文启动配置 | `../../../_conf_schema.json` | `_conf_schema.json` | 01 |
+| 四项中文启动配置 | `../../../_conf_schema.json` | `_conf_schema.json` | 01 |
 | AstrBot 薄壳 | `../../../main.py` | `main.py` | 01 建立装配及 HTTP 接线，02 追加宿主钩子 |
 | 脱敏三步接入指南 | [根 README](../../../README.md) | `README.md` | 01 |
 | 集成验收覆盖标识 | `../../../tests/test_m7_integration.py` | `tests/test_m7_integration.py` | 02；不是默认新增测试文件的授权 |
@@ -41,7 +41,7 @@
 
 ## 6. 汇总验收标准与建议 PR 合并顺序
 
-- [ ] 六项中文配置、插件视图对象列表、脱敏三步接入正确；从不同工作目录启动时数据目录和只读缓存推导一致。
+- [ ] 四项中文配置、插件视图对象列表、脱敏三步接入正确；从不同工作目录启动时数据目录和只读缓存推导一致。
 - [ ] 首次导入成功，六张卡带全部启用时无路由遗漏；接口返回真实 HTTP 200 / 400 / 403 / 404 / 409 / 500；未捕获异常返回固定中文 `INTERNAL_ERROR`，详情只入脱敏结构化日志。
 - [ ] 心跳及巡航、Registry 拦截链与异常隔离、六字段纯通知和未回复清零、闲置增量防重、序幕和实际送达图文的 `add_message_pair` 成对回写、NAI 降级均闭环；完整覆盖见 [M7.2](./02-host-hooks-and-deploy/README.md)。
 - [ ] 停机顺序为置标志 → 取消心跳与挂起闲置任务并限时等待 → 逆序 `await mod.teardown()` → 关闭所有通道及自有外部 `aiohttp.ClientSession` → 关闭 SQLite 并刷新/关闭日志句柄；本地验证半启动失败、重复卸载、单项清理失败后续仍执行，获确认后在主机 A 验证热重载/停用无泄漏。

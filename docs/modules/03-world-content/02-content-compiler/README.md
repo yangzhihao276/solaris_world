@@ -52,7 +52,7 @@
 |---|---|---|---|
 | `POST compile` | `{draft_type: DraftType, source_type: string, query_or_url_or_text: string, extra_notes?: string}`；来源须在清单中已启用，输入非空，`extra_notes=""` | `{draft: CompilerDraft, diff: DiffItem[]}` | `400 INVALID_COMPILER_INPUT`、`400 SOURCE_URL_REJECTED`、`400 SOURCE_FETCH_FAILED`、`400 COMPILATION_FAILED` |
 | `GET drafts` | Query `{status?: DraftStatus, page?: int, page_size?: int}`；状态省略不筛选，`page=1, page_size=20` | `Page<CompilerDraft>`（`items/total/page/page_size`，按 `created_at_iso`、`id` 降序） | `400 INVALID_REQUEST` |
-| `POST commit` | `{draft_id: string, patched_payload?: DraftPatch}` | `{draft_id: string, committed_type: DraftType, target_id: string}` | `400 INVALID_DRAFT_PAYLOAD`、`400 COMPILER_FIELD_FORBIDDEN`、`404 DRAFT_NOT_FOUND`、`409 DRAFT_NOT_PENDING`、`409 LOCKED_FIELD_CONFLICT`、`409 MAP_SOURCE_READ_ONLY` |
+| `POST commit` | `{draft_id: string, patched_payload?: DraftPatch}`；不传补丁则用原草案 | `{draft_id: string, committed_type: DraftType, target_id: string}` | `400 INVALID_DRAFT_PAYLOAD`、`400 COMPILER_FIELD_FORBIDDEN`、`404 DRAFT_NOT_FOUND`、`409 DRAFT_NOT_PENDING`、`409 LOCKED_FIELD_CONFLICT` |
 | `POST discard` | `{draft_id: string}` | `{discarded_id: string}`；只置 `discarded`，重复丢弃幂等 | `400 INVALID_REQUEST`、`404 DRAFT_NOT_FOUND`、`409 DRAFT_NOT_PENDING`（已审批） |
 
 ## 5. DoD 验收清单
@@ -60,7 +60,7 @@
 - [ ] 离线 Mock 覆盖三种采集、三个强类型草案、Diff、审批和丢弃。核对发送给模型的正文标签及系统提示词禁令；审批前正式数据不变，过期或伪造草案/补丁触及 `channel_bindings` 或 `active_tier`（含扩展字段试图覆盖）即使未锁也拒绝，新增角色保持默认层级和空绑定。
 - [ ] 验证审批前后新增锁、未改锁字段、拒绝人为覆盖、丢弃幂等及审批事务失败回滚；四条路由按契约验证 DTO、专用错误（含缺草案 `404 DRAFT_NOT_FOUND`）、中文提示与递归脱敏。
 - [ ] 用 Mock DNS 和 HTTP 传输覆盖上表、映射地址解包、禁止自动重定向、每跳重解析/校验/直连、3 跳上限、协议拒绝、≤15s 与 ≤2MB 边界。部分 `setup()` 后及重复 `teardown()` 都无注册、订阅或会话泄漏；验证不访问真实内网、云元数据或外部服务。
-- [ ] 联验 9 份世界包导入、初始关系落库和绑定冲突。验证修改地图源信标的坐标、邻接或分区会触发只读保护。 [M3 汇总 DoD](../README.md)
+- [ ] 联验 [M3 汇总 DoD](../README.md)：首发 11 份 JSON 强校验和初始关系落库、默认地点回退、单/批地点保存、绑定冲突由对应子任务提供。
 - [ ] 按 CPU 和可用内存动态调整验证并发，保持峰值内存 **<90%**。当前用已有测试和离线命令/脚本逐项留证，是否将 `tests/test_m3_packs_compiler.py` 入库由用户明确确认。
 
 ## 6. GitHub 分派与 PR 规范

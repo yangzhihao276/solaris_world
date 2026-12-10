@@ -16,7 +16,7 @@
   2. **卡带（`modules/`）**：每一个业务功能都是独立卡带（例如“世界导演”“主动发消息”“NAI 生图”“Wiki 内容编译器”）。卡带之间**互不认识、互不直接调用**，只通过主机的「事件总线」发广播、接广播！
      - 哪怕某张新卡带出错，主机也会自动隔离异常，**绝不拖垮整个世界运转**；
      - 以后你要加 **「角色朋友圈」「多角色群聊」「送礼背包」「TTS 语音消息」**，只需新写 1 张卡带放进 `modules/`，**旧代码一行不用改**！
-  3. **世界内容与地图**。`world_packs/` 提供 9 份首发 JSON，含六名角色、玩家、序幕暗线与初始关系。`maps/` 提供版本信标目录、路线与通行时间、地名、投影、瓦片及叠加层。
+  3. **世界包（`world_packs/`）**：《鸣潮》的地图（首发今州 + 黑海岸）、角色（首发调月莉音 + 今州五女：今汐、长离、散华、秧秧、吟霖）、初始关系、暗线和玩家身份共 **11 份首发 JSON 数据包**，随《鸣潮》版本更新无限扩充，零改代码。
   4. **前端控制台壳（`views/world_console/`）**：《鸣潮》盘古终端风格外壳 + 动态面板注册机制。每张卡带只要在后端声明“我带一个菜单页 + 几个中文设置项”，前端控制台**自动长出对应标签页和设置项**，无需硬改前端框架！
 
 ---
@@ -59,8 +59,7 @@
 │  ├─ kernel/event_bus.py       异步事件总线(强校验/优先级/单卡带异常隔离)     │
 │  ├─ kernel/registry.py        六类注册插槽（含 PromptInterceptor，见第三节） │
 │  ├─ kernel/logger.py          结构化滚动日志(5MB×5)+内存环+全链路脱敏+排障包 │
-│  ├─ kernel/assets.py          本地素材托管（大小配置、文件头和路径校验）   │
-│  ├─ kernel/map/               目录加载、路由、旅行策略和世界库投影       │
+│  ├─ kernel/assets.py          安全本地素材托管(Base64解码5MB+文件头防穿越)   │
 │  ├─ kernel/console_service.py 控制台主干/调试接口聚合与统一 403 调试门禁     │
 │  ├─ kernel/database.py        SQLite WAL + 原子迁移 + 唯一原子写入 + 快照    │
 │  ├─ kernel/clock.py           双时钟(现实墙钟/游戏日) + 防重启风暴 + 天气    │
@@ -118,7 +117,7 @@
 ```text
 astrbot_plugin_solaris_world/
 ├── metadata.yaml                  # AstrBot v4 插件名片（含 display_name / desc / views 对象列表，见第六节）
-├── _conf_schema.json              # 六项启动配置，含地图版本和上传上限
+├── _conf_schema.json              # 极简中文启动配置（仅 4 项：启用总开关、VoceChat本机地址、Danbooru缓存路径、自动启动心跳）
 ├── main.py                        # [M7] 薄壳：装配内核和卡带、对接 AstrBot、顺序拦截 Prompt、优雅停机
 │
 ├── kernel/                        # [M1+M2] 极简微内核（稳定底座）
@@ -128,15 +127,11 @@ astrbot_plugin_solaris_world/
 │   ├── event_bus.py               # 异步事件总线（Pydantic 强校验 + 优先级 + 异常隔离 + Trace）
 │   ├── registry.py                # 六类插槽（含 PromptInterceptContext / PromptInterceptor、设置与 Manifest）
 │   ├── logger.py                  # 结构化滚动日志（JSONL 5MB×5 + 内存环 + 全链路脱敏 + 排障导出）
-│   ├── assets.py                  # 本地素材托管（解码后默认 50 MiB、文件头和路径校验）
-│   ├── console_service.py         # 控制台聚合及调试门禁
-│   ├── map/                       # 地图目录、路由、旅行策略与世界库投影
-│   ├── map_web.py                 # 只读瓦片与叠加层清单、图片定位
+│   ├── assets.py                  # 安全本地素材托管（Base64 解码≤5MB、png/jpg/jpeg/webp 文件头校验、防路径穿越）
+│   ├── console_service.py         # 控制台主干与调试接口业务聚合 + 统一 403 debug_mode 门禁
 │   ├── migrations/
-│   │   ├── 001_init.sql           # SQLite 初始表和索引
-│   │   ├── 002_npc_movement_intents.sql
-│   │   └── 003_journeys.sql       # 玩家与 NPC 行程
-│   ├── database.py                # SQLite 原子写入、自动迁移与压缩快照
+│   │   └── 001_init.sql           # SQLite WAL 建表 + 复合索引 + module_kv 通用扩展表
+│   ├── database.py                # sqlite3 方案 A + 手动事务 + 精准读档：16 张核心／扩展表 + 1 张迁移表（schema_migrations 只保留、不回滚） / zlib 压缩快照
 │   ├── clock.py                   # 双时钟引擎（现实墙钟/游戏世界日）+ 停机防追赶风暴 + 天气/无音区状态机
 │   ├── llm_router.py              # 动态模型路由 + </thinking>剥离 + JSON 校验重试 + 超时与用量统计
 │   └── channels/
@@ -152,11 +147,12 @@ astrbot_plugin_solaris_world/
 │   ├── mod_proactive.py           # 主动聊天限频、未回复清零、拟真分段发送、写回上下文、按需触发配图与记录查询
 │   └── mod_visual_nai.py          # 只读查 Danbooru 322 条库 + NAI 5 生图介质适配器与生图记录查询
 │
-├── maps/                          # manifest.json、版本化目录、shared/ 地名、投影与图片
-├── tools/export_map.py            # 校验地图源并生成交付资源
-├── world_packs/                   # 首发 9 份纯 JSON 世界内容包
-│   ├── player.json                # 玩家自定义身份与家园
+├── world_packs/                   # [首发 11 份纯 JSON 世界内容包，零代码随游戏更新]
+│   ├── player.json                # 玩家自定义身份（待定，占位模板）
 │   ├── relations.json             # 初始角色对玩家关系与 NPC 有向互评
+│   ├── regions/
+│   │   ├── jinzhou.json           # 瑝珑 · 今州（精品大区 1）
+│   │   └── black_shores.json      # 黑海岸（精品大区 2）
 │   ├── characters/
 │   │   ├── rio.json               # 首位主角色：调月莉音（蔚蓝档案·异界来客·初识·若隐若现光环A）
 │   │   ├── jinhsi.json            # 今汐（今州常驻）
@@ -172,14 +168,12 @@ astrbot_plugin_solaris_world/
 │       ├── index.html             # 极简外壳（动态加载 manifest 声明的全部 Tab）
 │       ├── styles/
 │       │   ├── tokens.css         # 《鸣潮》双主题令牌（自动跟随 AstrBot dark/light）
-│       │   ├── app.css            # 通用面板、声波及响应式布局
-│       │   └── map.css            # 地图画布、工具栏和信标详情
+│       │   └── app.css            # 亚克力质感、声波频谱动画、60fps 动效曲线、响应式防溢出
 │       └── js/
 │           ├── api.js             # AstrBot Bridge SDK 封装 + 统一中文错误提示 + Mock 预览
 │           ├── store.js           # 响应式单向状态管理
 │           ├── shell.js           # 顶栏态势、声波波形、动态导航与面板挂载器
-│           ├── map_model.js       # 瓦片投影、视口筛选和路线分段
-│           ├── map_view.js        # 信标地图、楼层与独立面板、路线预览与移动
+│           ├── map_view.js        # 60fps 交互式拓扑地图（大区切换/节点拖拽/空投/玩家移动/一键排版）
 │           └── panels/            # 各卡带对应的独立前端视图组件（动态挂载，随时可扩）
 │               ├── chronicle.js   # 编年史 + 暗线折叠栏 + 微型剧场回放 + 主动/生图记录副页签
 │               ├── characters.js  # 角色卡（数据驱动光环）+ 关系网 + 玩家待办 + 信纸私密日记
@@ -194,10 +188,10 @@ astrbot_plugin_solaris_world/
 ## 五、已定型的核心业务与运行边界规则
 
 1. **首发阵容与开局**：
-   - 信标地图两版各有 12 分区、321 信标、411 条显式边。路由另生成 1,166 对跨分区中枢互传连接，并按目录中的同区换层边计算耗时。
+   - 地图：**瑝珑·今州** + **黑海岸**（经中枢信标联通，后续版本新大区零代码导入）；
    - 首位主角色：**调月莉音**（《蔚蓝档案》异界来客，因空间/频率异常穿越到今州；光环为 **A 若隐若现型**；初始关系 **初识**；性格贴合原作高冷克制 + 笨拙温柔，随 5 档关系阶段逐步解锁更亲密/专属互动风格）；
    - 首发今州常驻配角：**今汐、长离、散华、秧秧、吟霖**；
-   - **9 份首发世界包**：1 份玩家、6 名角色、1 份序幕暗线、1 份初始关系。`world_packs/relations.json` 采用 `{"schema_version": "2.0", "items": [RelationEdge, ...]}`，至少包含 `rio → player`、`jinhsi ↔ changli`、`jinhsi ↔ sanhua`、`yangyang ↔ jinhsi/sanhua/changli`、`sanhua → rio`（察觉异界微弱异常频率）及 `yinlin → jinhsi/changli`。双向互评拆成两条有向边；首次导入在事务中写入，重导对 `(source_id, target_id)` 用 `INSERT OR IGNORE`，不覆盖动态关系；
+   - **11 份首发世界包**：1 份玩家、2 个大区、6 名角色、1 份序幕暗线、1 份初始关系。`world_packs/relations.json` 采用 `{"schema_version": "2.0", "items": [RelationEdge, ...]}`，至少包含 `rio → player`、`jinhsi ↔ changli`、`jinhsi ↔ sanhua`、`yangyang ↔ jinhsi/sanhua/changli`、`sanhua → rio`（察觉异界微弱异常频率）及 `yinlin → jinhsi/changli`。双向互评拆成两条有向边；首次导入在事务中写入，重导对 `(source_id, target_id)` 用 `INSERT OR IGNORE`，不覆盖动态关系；
    - 序幕（Chapter 0）：莉音通过「终端加密频段」发出第一条试探讯息。`WorldState.prologue_completed` 表示**序幕事件已在数据库原子结算**，与通道送达无关；结算与标记同事务，提交后才尝试发送。发送失败仍保留标记并写日志，不重复衍生事件；只有调试模式允许重置重演。
 2. **与现有插件安全隔离与互补**：
    - 为调月莉音在 VoceChat 后台建立独立 Bot 账号（支持用户自行创建，或经确认部署主机 A 时由开发助手代建；拥有独立头像与私聊会话），与原有 Bot 及 QQ **零串扰**；
@@ -210,12 +204,12 @@ astrbot_plugin_solaris_world/
      - **L2 中期记忆**：**近 7 天公开日结**（严禁混入任何角色私密日记）+ **仅该角色本人近 3 篇私密日记**；
      - **L3 长期记忆**：永久里程碑按角色亲历或 `is_public=True` 过滤；私聊按时间与相关性选取，默认至多 15 条、约 1500 字符，先达到哪个软预算就停止追加，不删除已落盘的里程碑。
    - **双时钟与停机防风暴**：勿扰、每日配额、角色冷却、心跳唤醒按**现实墙钟**；日结、私密日记和自动快照按**游戏世界日**，跨多天也只合并生成一轮。重启平滑对齐当前时间，最多补跑 1 次推演。
-   - **成本阀与低功耗巡航**：默认连续 48 现实小时无玩家活动，心跳间隔扩大为原来的 3 倍（有效间隔封顶 1440 分钟）；任意角色私聊（`chat.before_llm`）或显式控制台玩家操作立即刷新 `last_player_activity_at_iso`、恢复原心跳频率（不覆盖暂停模式）。`llm_router` 单步调用默认 120 秒，可在控制台热修改，`mod_director` 一轮推演 180 秒总超时；超时记 `ERROR` 并在 `finally` 释放全局调度锁。`llm_usage_today` 按现实自然日落盘，记录调用次数、输入/输出/总 Token 与用途分项。
-   - **闲置对话反哺**：默认 10 分钟防抖（新消息重置倒计时）；`mod_chat_bridge` 在 `module_kv` 的 `namespace="mod_chat_bridge"`、`key="idle_watermark:{character_id}:{session_umo}"` 持久化 条数、末条哈希、总结时间及可核验的宿主 `conversation_id`。同一会话抽取水位后的完整问答，同一绑定下 `/new` 换 CID 或重建历史后从新历史开头抽取。过滤 `[系统情境：...]` 锚点及对应的角色消息。没有有效玩家新增（如只有寒暄、有效玩家字符不足 8 且无明确约定关键词）时直接推进水位线，不调 LLM；有有效新增则在提取并落盘成功后才推进，失败不推进。读档保留 `module_kv`，默认不重放已消费聊天。
-   - **Step 1 · 定场**：注入最近 5 次事件地点与主题避重，读取角色当前 `short_term_goal`、`aftermath_hook`，感知未完成 `PlayerTodo` 中未来 24 世界小时内临期及已经逾期的约定。现场参与者经所选版本的信标路线验证可达性，跨区须显式安排移动。终端联络用 `scene_mode="remote"`。
+   - **成本阀与低功耗巡航**：默认连续 48 现实小时无玩家活动，心跳间隔扩大为原来的 3 倍（有效间隔封顶 1440 分钟）；任意角色私聊（`chat.before_llm`）或显式控制台玩家操作立即刷新 `last_player_activity_at_iso`、恢复原心跳频率（不覆盖暂停模式）。`llm_router` 单步调用默认 60 秒，`mod_director` 一轮推演 180 秒总超时；超时记 `ERROR` 并在 `finally` 释放全局调度锁。`llm_usage_today` 按现实自然日落盘，记录调用次数、输入/输出/总 Token 与用途分项。
+   - **闲置对话反哺**：默认 10 分钟防抖（新消息重置倒计时）；`mod_chat_bridge` 在 `module_kv` 的 `namespace="mod_chat_bridge"`、`key="idle_watermark:{character_id}:{session_umo}"` 持久化 `{"last_message_count": int, "last_message_hash": str, "last_summarized_at_iso": str}`。只抽取其后的完整问答，过滤 `[系统情境：...]` 锚点及对应的角色消息。没有有效玩家新增（如只有寒暄、有效玩家字符不足 8 且无明确约定关键词）时直接推进水位线，不调 LLM；有有效新增则在提取并落盘成功后才推进，失败不推进。读档保留 `module_kv`，默认不重放已消费聊天。
+   - **Step 1 · 定场**：注入最近 5 次事件地点与主题避重，读取角色当前 `short_term_goal`、`aftermath_hook`，感知未完成 `PlayerTodo` 中未来 24 世界小时内临期及已经逾期的约定。参与者须同大区可达（跨区经 `beacon` 显式移动，或用 `scene_mode="remote"` 终端远程连线）。
    - **Step 2 · 微型剧场**：为每个出场角色单独传入 `character_knowledge_scope`，由该角色 `world_knowledge` 与自身可见 L1/L2/L3 派生；导演全局视角不得变成角色知情权，严禁跨角色泄露秘密与私密日记。角色按自己的立场行动，后台和模型不得替玩家说话、移动或代签承诺；私聊比较玩家与角色位置，区分面对面与终端联络。
-   - **Step 3 · 原子结算**：通过 `kernel/database.py` 的复合入口 `commit_event_with_moves(...)` 一次写入事件、参与者索引、位置、NPC 行程及角色状态（含 `short_term_goal`、`aftermath_hook`）和关系变更。列与 JSON 同步，关系限幅与阶段判断集中在数据库；任何一步失败则整笔回滚，提交后才通知。
-   - **精准安全读档**：按 18 张核心／扩展表 + 1 张迁移表（`schema_migrations` 只保留、不回滚）划分读档归属，只回滚剧情，保留 `world_state.schema_version`、运行配置、通道密钥、本地素材路径、已送达记录与已消费聊天水位线；`world_state.ext` 按模组下的 `story`（回滚）与 `runtime`（保留）归类，未分类的旧键保留。读档先验目标（缺失 `404`）、建保护性备份，恢复后若 `player_profile.home_location_id` 悬空则回退至首个有效安全锚点；读档、心跳推演和闲置反哺共用调度互斥，推演中读档返回 `409 TICK_IN_PROGRESS`。字段归属详见 [02_DATA_CONTRACT.md](./02_DATA_CONTRACT.md) 第四节。
+   - **Step 3 · 原子结算**：通过 `kernel/database.py` 的复合入口 `commit_event_with_moves(...)` 一次写入事件、参与者索引、位置、角色状态（含 `short_term_goal`、`aftermath_hook`）和关系变更。列与 JSON 同步，关系限幅与阶段判断集中在数据库；任何一步失败则整笔回滚，提交后才通知。
+   - **精准安全读档**：按 16 张核心／扩展表 + 1 张迁移表（`schema_migrations` 只保留、不回滚）划分读档归属，只回滚剧情，保留 `world_state.schema_version`、运行配置、通道密钥、本地素材路径、已送达记录与已消费聊天水位线；`world_state.ext` 按模组下的 `story`（回滚）与 `runtime`（保留）归类，未分类的旧键保留。读档先验目标（缺失 `404`）、建保护性备份，恢复后若 `player_profile.home_location_id` 悬空则回退至首个有效安全锚点；读档、心跳推演和闲置反哺共用调度互斥，推演中读档返回 `409 TICK_IN_PROGRESS`。字段归属详见 [02_DATA_CONTRACT.md](./02_DATA_CONTRACT.md) 第四节。
 4. **日常纯净模式 vs 开发者调试模式（`debug_mode`）+ 结构化日志排障**：
    - **默认关闭调试模式**：日常控制台纯净沉浸，隐藏测试工具与底层 Trace；若有报错仅在设置中心显示轻微角标提示；
    - **开启调试模式后**：解锁「开发者调试工具箱」与「实时运行日志台」（筛选、复制报错、导出**全自动密钥脱敏**的排障诊断包）；`dry_run` 是纯只读预览，不写库、不自增 `tick_count`、不改 `prologue_completed`、不落快照、不外发消息或图片。
@@ -226,12 +220,6 @@ astrbot_plugin_solaris_world/
    - **`main.py` 的 `async def terminate(self) -> None`**：先置停机标志、阻止新任务，再取消心跳与挂起的闲置任务并限时等待（如 5 秒）；随后按装配逆序 `await mod.teardown()`，等待所有已注册通道适配器与卡带自有 HTTP 客户端完成 `close()`，并关闭本插件持有的其他外部连接；共享 `aiohttp.ClientSession` 仅由拥有方关闭，禁止多方重复关闭，不关闭借用的宿主插件；完成后关闭 SQLite 连接，再刷新并关闭日志句柄。启动半途失败也走同一清理路径；各阶段通过 `try/finally` 保证后续清理，已释放资源幂等跳过，单项失败记录脱敏 `ERROR`。
 
 ---
-
-### 信标地图的启动与业务依赖
-
-`main.py` 按 `map_version` 装配 `MapCatalog`、`RouteService` 和 `TravelService`。加载器校验清单、内容哈希、模型和交叉引用。`map_status` 供控制台显示所选版本及加载结果。地图未就绪时，目录、路线预览和玩家移动返回 `503 MAP_UNAVAILABLE`。
-
-`MapSeedAdapter` 投影分区和地点，`sync_map_catalog_to_db` 在事务中完成播种及同步。旧拓扑存档触发世界线重启。同体系 `beacon_v3` 存档升级时保留剧情与历史行程。玩家移动方案 B 在同一事务推进世界钟、更新位置并写入 `journeys`。`TravelPolicy` 和 `Journey` 为方案 C 预留分时到达能力。导演、结算和闲置反哺使用统一的信标路由。
 
 ## 六、目标主机（主机 A）真机接口适配速查表（已实查验证）
 
@@ -265,7 +253,7 @@ views:
   - name: world_console
     target: plugin_page
     title: 索拉里斯世界控制台
-    description: 信标地图、世界编年史、角色档案、内容编译器与运行设置中心
+    description: 交互拓扑地图、世界编年史、角色档案、内容编译器与运行设置中心
 ```
 
 ### 2. AstrBot v4 内置网页、Web API 与 Bridge SDK 实查规范
@@ -274,7 +262,7 @@ views:
   - `await window.AstrBotPluginPage.ready()`（调用前必须等待就绪）；
   - `window.AstrBotPluginPage.apiGet(endpoint, params)`（原生支持第 2 个查询参数字典 `params`）；
   - `window.AstrBotPluginPage.apiPost(endpoint, body)`（原生支持 JSON `body`）；
-- 本地素材上传与读取走 `POST console/assets/upload` 和 `GET console/assets/get`。默认 50 MiB 图片连同 Base64 及 JSON 封装约需 66.73 MiB 请求体空间，反向代理按部署配置预留。 [API 契约](./03_API_CONTRACT.md)
+- 本地素材上传/读取统一走 **Base64 JSON / `data_url`**（`POST console/assets/upload` + `GET console/assets/get` 传 `{name}`），完整前后端接线代码示例见 [03_API_CONTRACT.md](./03_API_CONTRACT.md) 第一节；目标主机反代已实查配置 `client_max_body_size 100m`，足以覆盖 5MB 图片（Base64 编码后约 6.7MB）上传。
 
 ### 3. 主动消息写回 AstrBot 上下文的正确姿势（防角色错位大坑）
 - **序幕、主动文字、主动配图一律用 `add_message_pair`**。用本次锁定绑定的 `bound_session_umo` 查询 `cid = await conversation_mgr.get_curr_conversation_id(umo)`；没有会话先 `cid = await conversation_mgr.new_conversation(umo)`。严禁 `conversation_mgr.append_message()`（会误写为 `user`），也不单写 `assistant`；

@@ -259,7 +259,6 @@ class VisualNaiModule(WorldModule):
         self, state: WorldState, character: CharacterProfile, request: WorldMediaRequestedPayload,
     ) -> tuple[str, str]:
         """用档案、地点与本次事件提示组成正向词及不含标签的情境简述。"""
-        self._db.check_map_ready()
         raw_path = state.module_settings.get(self.id, {}).get(_CACHE_KEY)
         override = Path(raw_path.strip()) if isinstance(raw_path, str) and raw_path.strip() else self._startup_cache_path
         cache_path = self._default_cache_path
@@ -268,20 +267,10 @@ class VisualNaiModule(WorldModule):
         visual = character.visual
         tag = await asyncio.to_thread(_read_character_tag, cache_path, visual)
 
-        # 地图提供地理事实，剧情可独立补充氛围和局部天气。
+        # 内核目前从只读视图公开地点。地点的局部天气优先于全局天气。
         locations = (await self._db.read_console_state())["locations"]
         location = next((node for node in locations if node.id == character.current_location_id), None)
-        catalog = self._db.map_catalog
-        beacon = catalog.get_node(character.current_location_id) if catalog is not None else None
-        place = location.name if location else beacon.display_name if beacon else character.current_location_id
-        geography = ()
-        if beacon is not None:
-            geography = (
-                beacon.unit, beacon.region, beacon.area_l2, beacon.area_l3, beacon.layer,
-                f"楼层 {beacon.floor_id or beacon.level}",
-                f"{'反重力' if beacon.is_antigravity else '普通重力'}（类型 {beacon.gravity_type}）",
-                beacon.location_description,
-            )
+        place = location.name if location else character.current_location_id
         weather = (location.current_weather if location else None) or state.global_weather
         weather_prompt = _WEATHER_PROMPTS.get(weather, weather)
         outfit = visual.current_outfit.strip() or visual.default_outfit.strip()
@@ -297,7 +286,7 @@ class VisualNaiModule(WorldModule):
         brief = " ".join(hint.split()) or f"{place}的现场"
         prompt = ", ".join(part for part in (
             tag or character.name, visual.signature_traits.strip(), outfit, halo, place,
-            *dict.fromkeys((*geography, location.atmosphere if location else "")), weather_prompt, hint,
+            location.atmosphere if location else "", weather_prompt, hint,
         ) if part)
         return prompt, brief
 
@@ -364,8 +353,6 @@ class VisualNaiModule(WorldModule):
             character = await self._db.get_character(request.character_id)
             prompt, _ = await self._scene(state, character, request)
             media, reason = await self._generate(prompt)
-        except DatabaseError as error:
-            media, reason = None, error.message
         except Exception:
             media, reason = None, "配图场景准备失败"
         if reason:
@@ -505,11 +492,7 @@ class VisualNaiModule(WorldModule):
             await self._record(request, "skipped", "今日现实自然日图片配额已用尽")
             return
 
-        try:
-            prompt, brief = await self._scene(state, character, request)
-        except DatabaseError as error:
-            await self._record(request, "skipped", error.message)
-            return
+        prompt, brief = await self._scene(state, character, request)
         if not self._can_deliver():
             return
         media, reason = await self._generate(prompt)

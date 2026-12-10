@@ -806,8 +806,6 @@ class ContentCompilerModule(WorldModule):
             raise _error("INVALID_DRAFT_PAYLOAD")
         before = _read_entity(db, draft_type, target)
         proposed = {**original, **patch}
-        if draft_type == "region":
-            self._protect_map_source(db, target, before, proposed, original, patch)
         if before is not None:
             baseline = before.model_dump(mode="json")
             _apply_locks(baseline, proposed, patch)
@@ -826,41 +824,6 @@ class ContentCompilerModule(WorldModule):
             (self.db._stamp(), request.draft_id),
         )
         return {"draft_id": request.draft_id, "committed_type": draft_type, "target_id": target}
-
-    def _protect_map_source(
-        self, db: sqlite3.Connection, target: str, before: BaseModel | None,
-        proposed: JsonObject, original: JsonObject, patch: JsonObject,
-    ) -> None:
-        region = before if isinstance(before, RegionPack) else None
-        if self.db.is_map_source(db, target, region=True):
-            self.db.protect_map_fields(region, proposed, region=True)
-            if "locations" in patch and region is not None and region.locations:
-                source_ids = {node.id for node in region.locations if self.db.is_map_source(db, node.id)}
-                previous = original.get("locations")
-                before_ids = {
-                    raw["id"] for raw in previous if isinstance(raw, dict) and isinstance(raw.get("id"), str)
-                } if isinstance(previous, list) else set()
-                patched = patch["locations"]
-                if isinstance(patched, list):
-                    after_ids = {raw["id"] for raw in patched
-                                 if isinstance(raw, dict) and isinstance(raw.get("id"), str)}
-                    if (source_ids and not patched) or (source_ids & before_ids) - after_ids:
-                        raise DatabaseError(409, "MAP_SOURCE_READ_ONLY", "地图源信标不能删除或替换标识")
-
-        locations = proposed.get("locations")
-        if not isinstance(locations, list):
-            return
-        checked = []
-        for raw in locations:
-            key = raw.get("id") if isinstance(raw, dict) else None
-            if isinstance(key, str) and self.db.is_map_source(db, key):
-                current = self.db._require_location(db, key)
-                if current.region_id != target:
-                    raise DatabaseError(409, "MAP_SOURCE_READ_ONLY", "地图源信标的所属分区为只读")
-                self.db.protect_map_fields(current, raw)
-                raw = current.model_dump() | raw
-            checked.append(raw)
-        proposed["locations"] = checked
 
     def _store_entity(self, db: sqlite3.Connection, entity: BaseModel, draft_type: _DraftType) -> None:
         """按实体类型复用正式库规则，大区及地点和草案状态同成同败。"""
@@ -882,9 +845,7 @@ class ContentCompilerModule(WorldModule):
                 if isinstance(entity, CharacterProfile):
                     self.db._require_location(db, entity.current_location_id)
                 _put_model(db, _TABLES[draft_type], entity)
-        except DatabaseError as error:
-            if error.code == "MAP_SOURCE_READ_ONLY":
-                raise
+        except DatabaseError:
             raise _error("INVALID_DRAFT_PAYLOAD") from None
 
     async def _discard(self, query: JsonObject, body: JsonObject) -> _Response:

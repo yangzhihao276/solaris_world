@@ -461,7 +461,7 @@ export async function mount(container, { api, store, toast, utils }) {
     const chooser = input("avatar", "", "file");
     chooser.hidden = true;
     chooser.accept = Object.keys(IMAGE_EXTENSIONS).join(",");
-    upload.title = "可拖入 PNG、JPEG 或 WebP" + (state.max_upload_bytes ? `，最大 ${state.max_upload_bytes / 1048576} MiB` : "");
+    upload.title = "可拖入 PNG、JPEG 或 WebP，最大 5 MB";
     upload.addEventListener("click", () => chooser.click());
     chooser.addEventListener("change", () => {
       const file = chooser.files[0];
@@ -483,8 +483,8 @@ export async function mount(container, { api, store, toast, utils }) {
   async function uploadAvatar(id, file, control) {
     if (!live() || id !== selectedId) return;
     const extension = IMAGE_EXTENSIONS[file.type];
-    if (!extension || !file.size || (state.max_upload_bytes && file.size > state.max_upload_bytes)) {
-      toast.error("请选择 PNG、JPEG 或 WebP 图片" + (state.max_upload_bytes ? `，最大 ${state.max_upload_bytes / 1048576} MiB` : ""));
+    if (!extension || !file.size || file.size > 5 * 1024 * 1024) {
+      toast.error("请选择不超过 5 MB 的 PNG、JPEG 或 WebP 图片");
       return;
     }
     if (savingCharacters.has(id)) {

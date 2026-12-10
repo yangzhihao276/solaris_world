@@ -4,7 +4,7 @@
 
 **从哪里开始：** [仓库首页](../../README.md) · [协作规则 AGENTS.md](../../AGENTS.md) · [四阶段总调度](../arch/05_SESSION_PLAYBOOK.md)。**`docs/arch/` 是唯一权威设计事实源，`docs/modules/` 始终与其同步。** 实现以 [总架构](../arch/01_ARCHITECTURE.md)、[数据契约](../arch/02_DATA_CONTRACT.md)、[API 契约](../arch/03_API_CONTRACT.md)、[界面规范](../arch/04_UI_SPEC.md) 为准；部署只在确认后进行，[公开交接模板](../SERVER_HANDOFF.example.md) 仅供脱敏参照。
 
-M6 按界面参考图校准视觉，地图的实际投影和瓦片使用当前版本目录。 [界面参考](../images/界面参考.webp)
+**M6 设计与编码前按任务必看参考图（`docs/images/`）：** [界面参考](../images/界面参考.webp)；地图氛围：[今州](../images/今州.webp)、[黑海岸](../images/黑海岸.webp)（首发），[黎那汐塔](../images/黎那汐塔.webp)、[拉海洛](../images/拉海洛地图.webp)（仅扩展参考）。
 
 ## 完整任务树
 
@@ -23,7 +23,7 @@ M6 按界面参考图校准视觉，地图的实际投影和瓦片使用当前�
 - [M3 世界内容包与编译器](./03-world-content/README.md) · 阶段 3
   - [M3.1 世界内容包卡带](./03-world-content/01-world-packs-module/README.md) · 导入校验、字段锁、保存与导出
   - [M3.2 内容自动编译器](./03-world-content/02-content-compiler/README.md) · 三种采集源、草案 Diff 与审批
-  - [M3.3 首发世界数据包](./03-world-content/03-starter-packs-data/README.md) · 9 份 JSON，涵盖角色、玩家、序幕与初始关系
+  - [M3.3 首发世界数据包](./03-world-content/03-starter-packs-data/README.md) · 首发 11 份 JSON，含初始关系 `relations.json`
 - [M4 世界导演](./04-world-director/README.md) · 阶段 3
   - [M4.1 推演流水线](./04-world-director/01-simulation-pipeline/README.md) · 定场、微型剧场与原子结算
   - [M4.2 生命周期与路由](./04-world-director/02-lifecycle-and-routes/README.md) · 序幕、日结、暗线、日记及控制台接口
@@ -33,7 +33,7 @@ M6 按界面参考图校准视觉，地图的实际投影和瓦片使用当前�
   - [M5.3 NAI 视觉](./05-interaction-and-media/03-visual-nai/README.md) · 只读标签库、生图发送与降级
 - [M6 世界控制台](./06-world-console-ui/README.md) · 阶段 2
   - [M6.1 主题与可插拔外壳](./06-world-console-ui/01-theme-and-shell/README.md) · 双主题、Bridge、Manifest 与 Mock
-  - [M6.2 地图视图](./06-world-console-ui/02-map-view/README.md) · 瓦片投影、楼层、搜索、路线与移动
+  - [M6.2 地图视图](./06-world-console-ui/02-map-view/README.md) · 地图交互、本地底图与批量排版
   - [M6.3 编年史面板](./06-world-console-ui/03-panel-chronicle/README.md) · 暗线、剧场回放与主动／生图记录
   - [M6.4 角色档案面板](./06-world-console-ui/04-panel-characters/README.md) · 档案、关系、待办和日记
   - [M6.5 编译器面板](./06-world-console-ui/05-panel-compiler/README.md) · 采集、预览与差异审批
@@ -89,8 +89,8 @@ M6 按界面参考图校准视觉，地图的实际投影和瓦片使用当前�
 
 | 口径 | 实施与验收 |
 |---|---|
-| M1 · SQLite 方案 A | 标准库 `sqlite3`、`asyncio.Lock` 与 `asyncio.to_thread`，共 18 张核心／扩展表和 1 张 `schema_migrations` 迁移表。当前快照包含地图标识和行程。 |
-| M3 · 首发 9 份 JSON | 6 份角色、玩家、序幕暗线和初始关系。结合版本目录验证信标引用，通过真实入口验证首播与增量同步。 |
+| M1 · SQLite 方案 A／16 + 1 表 | 用 Python 标准库 `sqlite3` + `asyncio.Lock` + `asyncio.to_thread`，不引入 `aiosqlite`，保留异步接口和显式事务。共 **16 张核心/扩展表 + 1 张 `schema_migrations` 迁移表**；读档按数据契约逐表、逐字段处理，迁移记录独立保留，不参与剧情回滚。 |
+| M3 · 首发 11 份 JSON | 2 份大区、6 份角色、`player.json`、`arcs/prologue_arrival.json` 与 `world_packs/relations.json`。关系文件保存角色对玩家的初始关系与 NPC 有向互评；用实际加载入口验证跨文件引用。 |
 | M5 → M7 · `chat.before_llm` | `mod_chat_bridge` 注册 `PromptInterceptor`；`main.py` 在 `on_llm_request` 命中启用绑定后先走拦截链写入 `system_prompt`（`takeover` 保留 `livingmemory` 等追加区块），再发布一次纯通知。事件不携带 Prompt 或记忆摘要，不由订阅者回填或重复注入；`mod_proactive` 清零该角色的未回复计数并刷新玩家活跃时间。 |
 | M5 → M7 · 主动消息回写 | 按本次锁定绑定的 `bound_session_umo` 找到当前会话，缺少则先创建；序幕、主动文字与主动配图一律用 `add_message_pair` 写入 `user` 情境锚点和 `assistant` 角色文本，只回写实际送达内容，禁止 `append_message()` 和单写 `assistant`。 |
 | M5 → M7 · 闲置水位线 | 默认按现实墙钟防抖 10 分钟，新玩家消息重置。`mod_chat_bridge` 在 `module_kv` 持久化每角色／会话水位，处理其后的完整问答并过滤主动写回锚点及对应回复。无有效玩家增量时不调用模型但推进水位，有有效新增时成功落盘后才推进；失败不推进，读档保留水位。 |

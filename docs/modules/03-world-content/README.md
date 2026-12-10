@@ -12,7 +12,7 @@
 
 ## 2. 模块定位与红线
 
-M3 负责世界内容导入、编辑、采集编译与审批。首发 `world_packs/` 有 9 份 JSON，涵盖六名角色、玩家、序幕暗线和初始关系。所选版本的分区和地点来自 `maps/`；初始关系随首发事务写入，重导按 `(source_id, target_id)` 使用 `INSERT OR IGNORE`。
+M3 负责内容的加载、编辑、采集编译与审批。首发 **11 份 JSON**：2 份大区、6 份角色、`player.json`、`arcs/prologue_arrival.json` 与 `world_packs/relations.json`；初始有向关系随首发包在同一事务导入，重导按 `(source_id, target_id)` 使用 `INSERT OR IGNORE`，绝不覆盖已演化关系。导演如何推演、互动模块如何推送，不属于 M3。
 
 - **只向下依赖微内核。** 通过契约、注入服务、`EventBus` 和 `Registry` 协作；严禁导入其他业务卡带，尤其是 `mod_proactive`、`mod_visual_nai`，也不能让编译器去调用内容包卡带的内部方法。
 - **角色就是数据。** 莉音、散华等角色差异写入 JSON 和 `ext`，不写具体角色 ID 分支；玩家关系统一是 `角色 → player`，NPC 可互评。`character/save` 使用内核事务拒绝同角色非空会话键重复及跨角色启用冲突，均报 `409 SESSION_BINDING_CONFLICT`，支持 `is_primary`。`export` 按接口契约包含 `relations` 并清空实际绑定，不复制内核校验、限幅或广播逻辑。
@@ -23,9 +23,9 @@ M3 负责世界内容导入、编辑、采集编译与审批。首发 `world_pac
 
 | 子模块 | 负责范围 | 分派与验收依赖 |
 |---|---|---|
-| [M3.1 世界内容包卡带](./01-world-packs-module/README.md) | 首发导入、地图目录同步、地理字段保护、角色编辑、关系微调和脱敏导出 | M1、M2 验收后联调 |
+| [M3.1 世界内容包卡带](./01-world-packs-module/README.md) | 热加载、实体和初始关系导入、字段锁、地图与角色编辑、关系微调、脱敏导出 | M1、M2 验收后可单独派发；用合成数据先验收导入规则 |
 | [M3.2 内容自动编译器](./02-content-compiler/README.md) | 三类采集源、Wiki 逐跳安全抓取、外部正文隔离、草案与 Diff 审批 | 可与 M3.1、M3.3 并行；集成时验证 `locked_fields` 和独立字段禁写 |
-| [M3.3 首发世界数据包](./03-starter-packs-data/README.md) | 六名首发角色、玩家档案、序幕暗线和初始关系 | 用 M3.1 真实入口验证信标引用和关系落库 |
+| [M3.3 首发世界数据包](./03-starter-packs-data/README.md) | 今州、黑海岸、首发角色、玩家占位档案、序幕暗线、必需初始关系 | 可按数据模型并行编写；最终用 M3.1 的真实入口离线验证整包和关系落库 |
 
 | 用途 | 相对本文件目标路径 | 仓库根路径 |
 |---|---|---|
@@ -53,8 +53,8 @@ M3 负责世界内容导入、编辑、采集编译与审批。首发 `world_pac
 
 ## 6. 汇总验收标准（DoD）与建议 PR 合并顺序
 
-- [ ] 首发 9 份 JSON 强校验、离线导入，确认旧拓扑原子重建、信标增量同步、退役地点回退及初始关系幂等。
-- [ ] 验证地图源保护与自定义内容保存。角色保存拒绝会话重复和跨角色启用冲突，对应 `409 SESSION_BINDING_CONFLICT`。每角色至多一个启用的主绑定。
+- [ ] 首发 **11 份 JSON** 逐文件强校验、真实离线导入且初始关系齐全；导入失败整包回滚，已演化关系重导不覆盖、不重复。首发地图连通、角色及暗线引用有效；缺默认地点时回退到首个可用安全屋/枢纽，并记录中文警告。
+- [ ] `location/save` 单条与批量原子保存通过；`character/save` 拒绝同角色数组内重复非空会话键（含停用项）及跨角色启用冲突，均返回 `409 SESSION_BINDING_CONFLICT` 并保留原绑定。停用不占跨角色名额，重新启用重查，每角色至多一个启用的 `is_primary=True`。
 - [ ] Mock 覆盖三类采集、草案/Diff、最新 `locked_fields` 及角色 `channel_bindings`、`active_tier` 独立禁写；抓取正文以 `<untrusted_source>` 隔离并明确禁止执行其指令。Wiki 请求禁用自动跳转、最多 3 跳且逐跳重新解析/验址/直连，验证禁用地址、超时和体积，不访问真实内网或外部服务。
 - [ ] 内容包 6 条、编译器 4 条路由按 [API 契约第三节](../../arch/03_API_CONTRACT.md#1-世界内容包world_packs)逐一核对请求、成功 DTO 及错误；`GET console/mod/world_packs/export` 返回 `relations`，`channel_bindings: []`，响应、导出与日志脱敏。两张卡带各自实现幂等 `WorldModule.teardown()`，撤销注册和订阅、释放自有资源；编译器关闭抓取用 HTTP 会话。无同层卡带导入、角色硬编码或绝对主机路径。
 - [ ] 按 CPU 和可用内存动态调整验证并发，保持峰值内存 **<90%**。当前用已有测试和离线命令/脚本逐项留证，是否将 `tests/test_m3_packs_compiler.py` 入库由用户明确确认。

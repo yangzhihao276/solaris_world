@@ -25,20 +25,14 @@
 
 | 服务 | 典型监听地址（示例） | 用途说明 |
 |---|---|---|
-| **反向代理（nginx）** | `[IP]:80` / `[IP]:443` | 对外 HTTPS 入口。按控制台图片上传上限设置 `client_max_body_size`，默认可用 `70m` |
+| **反向代理（nginx）** | `0.0.0.0:80` / `0.0.0.0:443` | 唯一对外 HTTPS 入口；确认 `client_max_body_size` ≥ `10m`（支持 5MB 图片 Base64 上传） |
 | **VoceChat 服务**（`0.5.41`） | `127.0.0.1:3000` | **发消息 API 出口**：本插件无状态通道适配器共享此连接池，按角色 `ChannelBinding` 传参发消息与三步传图 |
 | **AstrBot 主程序**（`4.30.0-beta.2`） | WebUI `127.0.0.1:6185` | AstrBot 后台管理页与内置插件控制台（`PluginPageService`） |
 | **VoceChat 聊天适配器**（`astrbot_plugin_vocechat_v2 v1.0.1`） | 主 Bot `<DOCKER_BRIDGE_IP>:8080`<br>独立角色 Bot `<DOCKER_BRIDGE_IP>:8081` | **收消息 Webhook 入口**：每个 VoceChat Bot 对应 AstrBot 中一个独立平台实例与监听端口，互不串号 |
 
 ---
 
-## 三、地图与上传部署核验
-
-- 随插件部署完整的 `maps/`，包括 `manifest.json`、各版本目录和 `shared/`。在 AstrBot 插件配置页修改 `map_version` 后保存并重载，默认 `V1.0`，还可选择 `V2.0`。在地图面板核对版本、瓦片加载与路线预览。
-- `max_upload_size_mb` 默认 `50`，单位 MiB，`0` 表示插件端不限大小。正数配置时，设解码后字节上限为 `N = max_upload_size_mb × 1024²`，插件 HTTP 请求体上限为 `4 × ceil(N / 3) + 64 × 1024` 字节。默认约需 66.73 MiB 的请求体空间。调整后核对反向代理的独立限制。
-- 升级旧拓扑时会清空旧存档与快照并重建。部署前备份现有插件数据目录，启动配置清单见仓库首页。 [根 README](../README.md#启动配置)
-
-## 四、协同插件与真机对接检查清单
+## 三、协同插件与真机对接检查清单
 
 上线前逐项核对：
 

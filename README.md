@@ -14,48 +14,23 @@
 
 将插件安装到 AstrBot v4，插件目录名使用 `astrbot_plugin_solaris_world`。手动部署时，将项目放进 `<ASTRBOT_DATA_DIR>/plugins/`，并在 AstrBot 使用的 Python 环境中安装 `requirements.txt`。随后在 AstrBot 后台启用或重载插件，打开插件的「索拉里斯世界控制台」。
 
-### 启动配置
-
-在 AstrBot 的插件配置页修改以下六项。世界规则、卡带开关和模型路由可在控制台「设置中心」热修改。
-
-| 配置项 | 类型与默认值 | 用途 |
-|---|---|---|
-| `enabled` | 布尔值，`true` | 启用世界引擎 |
-| `vocechat_base_url` | 字符串，`http://[IP]:3000` | 各角色共用的 VoceChat 发信接口地址 |
-| `danbooru_cache_path` | 字符串，`""` | Danbooru 只读缓存路径。留空读取 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_danbooru_lookup/cache.json`，相对路径以 AstrBot 数据根为基准 |
-| `auto_start_heartbeat` | 布尔值，`true` | 启动后自动开启世界心跳 |
-| `max_upload_size_mb` | 非负整数，`50` | 控制台上传图片的解码后上限，单位 MiB，`0` 表示插件端不限大小 |
-| `map_version` | 字符串，`V1.0` | 可选 `V1.0` 或 `V2.0`。切换时只需修改这一项，保存并重载插件 |
-
-在控制台「设置中心 → 模型用途路由 → 模型单步超时（秒）」可调整 `llm_timeout_seconds`。默认 120 秒，接受 15～600 的整数，含格式修复重试。保存后下一次模型调用采用新值。导演推演与序幕另有 180 秒的整轮时限。
-
-容器部署时，确认 VoceChat 可访问 AstrBot 收信 Webhook，AstrBot 可访问 VoceChat 发信 API。反向代理需为图片上传的 Base64 和 JSON 封装预留空间。 [脱敏部署交接模板](./docs/SERVER_HANDOFF.example.md)
-
-## 信标地图、旅行与版本更新
-
-- **随插件交付的版本地图**。当前两版各有 12 个分区、321 个信标和 411 条显式边。路由还生成 1,166 对跨分区中枢双向互传连接，并支持数据中声明的同分区换层。待核边默认按双向通行，可用 `RouteOptions(include_unverified=False)` 排除。地图资源随插件源码和 wheel 交付，`maps/manifest.json` 索引各版本目录，共享瓦片、地名和投影数据位于 `maps/shared/`。控制台提供主地图、独立面板、楼层与反重力图层、信标搜索和路线预览。
-- **玩家移动采用方案 B**。确认后按最短可通行路线一次抵达，按路线耗时推进世界时钟，并在同一事务写入位置和 `journeys` 行程。再次选择当前位置时耗时为零，无新行程。`TravelPolicy` 和带出发、预计到达、实际到达及状态的 `Journey` 为方案 C 的分时到达预留接口。
-- **世界线重启和增量同步**。首次启动在 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_solaris_world/` 初始化 SQLite，播种所选地图并导入 9 份首发包。首次升级遇到旧拓扑存档时，启动事务会清空旧世界数据及快照并按信标地图重建。后续同体系 `beacon_v3` 版本通过 `MapSeedAdapter` 投影并由 `sync_map_catalog_to_db` 增量同步，保留剧情及历史行程，为失效的玩家位置、家园和角色位置选择安全锚点。
-- **新增版本**。把新版本目录（如 `V3.0`）放在地图源根目录，与需要继续提供的版本及共享「拼接定稿」目录一同导出。以下命令会重建整个 `maps/` 输出目录。
-
-  ```sh
-  python tools/export_map.py --source <map_dir> --output maps
-  ```
-
-  按需将新版本加入 `_conf_schema.json` 的 `map_version.options`，随插件交付新的 `maps/`。选定该版本后保存并重载插件。
+- 插件配置页提供启用开关、VoceChat 发信地址、Danbooru 只读缓存覆盖路径和自动心跳开关。启用自动心跳后，插件按现实时间推进世界。角色绑定仅匹配已选 AstrBot 会话。世界规则、卡带开关和模型路由在控制台设置中心配置。
+- 首次启动会在 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_solaris_world/` 初始化 SQLite 并导入 11 份首发包。保留该目录即可在重启或升级后继续使用已有世界。
+- Danbooru 缓存默认读取 `<ASTRBOT_DATA_DIR>/plugin_data/astrbot_plugin_danbooru_lookup/cache.json`。若缓存放在其他位置，可配置 `danbooru_cache_path`。相对路径以 AstrBot 数据根为基准，插件只读该缓存。
+- 在容器部署中，分别确认 VoceChat 可以访问 AstrBot 的收信 Webhook，AstrBot 可以访问 VoceChat 的发信 API。为控制台反向代理留足请求体空间，支持 5 MB 素材经 Base64 编码上传。 [脱敏部署交接模板](./docs/SERVER_HANDOFF.example.md)
 
 ## 核心特点
 
 - **微内核 + 可插拔卡带架构**：`kernel/` 提供开放数据模型、六类注册插槽（模组、Prompt 拦截器、通道、媒体、采集源、前端面板）和独立的异步事件总线（12 个强类型事件）、脱敏滚动日志、安全本地素材托管与控制台服务层。Prompt 改写走拦截链，`chat.before_llm` 只发通知，不广播私密记忆；卡带互不导入，坚持「角色 = 数据」。
-- **首发 9 份纯 JSON 世界包**：1 份玩家、6 名角色（调月莉音与今州五女）、1 份序幕暗线、1 份初始关系。`world_packs/relations.json` 采用 `{"schema_version": "2.0", "items": [RelationEdge, ...]}`，包含 `rio → player`、`jinhsi ↔ changli/sanhua`、`yangyang ↔ jinhsi/sanhua/changli`、`sanhua → rio`（察觉异界微弱异常频率）、`yinlin → jinhsi/changli`。首次导入在事务中写入，重导用 `INSERT OR IGNORE`，不覆盖已有动态关系；内容支持字段级人工锁与自动编译。
+- **首发 11 份纯 JSON 世界包**：1 份玩家、2 个大区（瑝珑·今州、黑海岸）、6 名角色（调月莉音与今州五女）、1 份序幕暗线、1 份初始关系。`world_packs/relations.json` 采用 `{"schema_version": "2.0", "items": [RelationEdge, ...]}`，包含 `rio → player`、`jinhsi ↔ changli/sanhua`、`yangyang ↔ jinhsi/sanhua/changli`、`sanhua → rio`（察觉异界微弱异常频率）、`yinlin → jinhsi/changli`。首次导入在事务中写入，重导用 `INSERT OR IGNORE`，不覆盖已有动态关系；内容支持字段级人工锁与自动编译。
 - **SQLite 方案 A 与安全读档**：标准库 `sqlite3` + `asyncio.Lock` + `asyncio.to_thread`，零外部数据库驱动；`isolation_level=None` 下显式执行 `BEGIN IMMEDIATE / COMMIT / ROLLBACK`，迁移用 `sqlite3.complete_statement` 拆句，禁用 `executescript()`。快照以 `zlib` 压缩业务状态到 `payload_blob`，记录格式版本，不带冗余调试 Trace；目标缺失返回 `404`，有效目标先建保护性备份再恢复。`proactive_logs`、`compiler_drafts`、`module_kv`、`snapshots`、`player_profile` 保留，严禁对回滚表建立 `FOREIGN KEY`。
 - **多角色运行边界**：推演在单事务内落盘事件、角色和关系；私聊仅注入该角色可见的记忆。会话绑定同时校验同角色数组内重复与跨角色启用绑定占用（`409 SESSION_BINDING_CONFLICT`，停用不占跨角色名额），同次主动图文锁定同一目标。现实墙钟与游戏世界日分工，支持低功耗巡航、推演超时熔断及幂等停机；演练只读，不落盘、不外发。
-- **《鸣潮》盘古终端风格可插拔控制台**：内置 AstrBot 原生 WebUI 面板，支持浅色/深色双主题自动同步、大区动态氛围色、多级瓦片信标地图（支持楼层、独立面板、路线预览和世界时间结算）、暗线进度与待办管理、日常纯净模式与开发者调试模式（含实时日志与一键脱敏排障包）。
+- **《鸣潮》盘古终端风格可插拔控制台**：内置 AstrBot 原生 WebUI 面板，支持浅色/深色双主题自动同步、大区动态氛围色、60fps 交互式拓扑地图（支持一键自动舒展排版与本地底图上传）、暗线进度与待办管理、日常纯净模式与开发者调试模式（含实时日志与一键脱敏排障包）。
 
 ## 架构蓝图与模板（`docs/`）
 
 - [01_ARCHITECTURE.md](./docs/arch/01_ARCHITECTURE.md) — 微内核与可插拔卡带总架构（含 VoceChat 收/发双地址图解与真机对接速查）
-- [02_DATA_CONTRACT.md](./docs/arch/02_DATA_CONTRACT.md) — 开放式数据模型、12 事件强类型载荷、关系方向铁律、双时钟口径与安全读档规范（18 张核心／扩展表 + 1 张迁移表（`schema_migrations` 只保留、不回滚））
+- [02_DATA_CONTRACT.md](./docs/arch/02_DATA_CONTRACT.md) — 开放式数据模型、12 事件强类型载荷、关系方向铁律、双时钟口径与安全读档规范（16 张核心／扩展表 + 1 张迁移表（`schema_migrations` 只保留、不回滚））
 - [03_API_CONTRACT.md](./docs/arch/03_API_CONTRACT.md) — AstrBot v4 前后端真实接线规范、Bridge SDK 自包含示例与 6 张卡带接口协议
 - [04_UI_SPEC.md](./docs/arch/04_UI_SPEC.md) — 《鸣潮》盘古终端风格前端设计规范（含防 XSS 安全红线与纯净/调试双态）
 - [05_SESSION_PLAYBOOK.md](./docs/arch/05_SESSION_PLAYBOOK.md) — 四阶段开发顺序、全局协作准则与模块树总调度入口

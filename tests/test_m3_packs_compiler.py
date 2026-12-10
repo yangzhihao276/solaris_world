@@ -7,7 +7,6 @@ import asyncio
 import json
 import re
 import socket
-from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
@@ -26,7 +25,6 @@ from kernel.database import DatabaseError, DatabaseStorageError, WorldDatabase
 from kernel.event_bus import EventBus
 from kernel.llm_router import LlmProviderResponse, LlmRouter
 from kernel.logger import REDACTED, StructuredLogger
-from kernel.map import load_map_catalog
 from kernel.models import CharacterProfile, PlayerProfile, RegionPack, RelationEdge, StoryArc
 from kernel.registry import Registry
 from modules import mod_content_compiler
@@ -36,7 +34,7 @@ from modules.mod_world_packs import WorldPacksModule
 
 PACK_DIR = Path(__file__).resolve().parents[1] / "world_packs"
 WALL_TIME = datetime(2026, 1, 15, 15, 59, 30, tzinfo=timezone.utc)
-SAFEHOUSE = "1253813533678555136"
+SAFEHOUSE = "jinzhou_safehouse"
 WORLD_TABLES = (
     "regions", "locations", "characters", "player_profile", "story_arcs", "relations", "world_state",
 )
@@ -149,18 +147,26 @@ def binding(session, **changes):
     return {"bound_session_umo": session, **changes}
 
 
+def region_file(region):
+    return Path("regions") / f"{region}.json"
+
+
 def character_file(character):
     return Path("characters") / f"{character}.json"
 
 
 @pytest.mark.asyncio
-async def test_imports_starter_beacons_and_content(world, starter, pack_data):
-    assert len(pack_data) == 9
+async def test_imports_all_eleven_starter_files(world, starter, pack_data):
+    assert len(pack_data) == 11
     exported = await route_ok(world, starter, "export")
     assert exported["schema_version"] == "2.0"
-    catalog = load_map_catalog("V1.0")
-    assert {region["id"] for region in exported["regions"]} == {region.unit for region in catalog.list_regions()}
-    assert {node["id"] for node in exported["locations"]} == {node.kuro_id for node in catalog.list_nodes()}
+    regions = [data for path, data in pack_data.items() if path.parent == Path("regions")]
+    assert [region.id for region in map(RegionPack.model_validate, exported["regions"])] == [
+        "black_shores", "jinzhou",
+    ]
+    expected_nodes = {node["id"] for region in regions for node in region["locations"]}
+    assert len(exported["locations"]) == len(expected_nodes) == 12
+    assert {node["id"] for node in exported["locations"]} == expected_nodes
 
     expected_roles = {data["id"]: data for path, data in pack_data.items() if path.parent == Path("characters")}
     assert len(expected_roles) == len(exported["characters"]) == 6
@@ -200,8 +206,8 @@ async def test_reload_preserves_evolved_edges_manual_locks_and_binding(world, st
         original.source_id, original.target_id, 5, 4, "mod_director",
     )
     assert (evolved.affection, evolved.trust) != (original.affection, original.trust)
-    await route_ok(world, starter, "region/save", body={"id": "瑝珑-今州", "name": "人工大区"})
-    await route_ok(world, starter, "location/save", body={"id": SAFEHOUSE, "atmosphere": "人工氛围"})
+    await route_ok(world, starter, "region/save", body={"id": "jinzhou", "name": "人工大区"})
+    await route_ok(world, starter, "location/save", body={"id": SAFEHOUSE, "x": 19, "y": 28})
     await route_ok(world, starter, "character/save", body={
         "id": original.source_id, "title": "人工称号",
         "channel_bindings": [binding("fixture-hot-reload", api_key=FIRST_MARKER)],
@@ -209,6 +215,8 @@ async def test_reload_preserves_evolved_edges_manual_locks_and_binding(world, st
     old_role = await world.db.get_character(original.source_id)
     initial_map = await route_ok(world, starter, "export")
 
+    pack_data[region_file("jinzhou")]["name"] = "来源大区"
+    pack_data[region_file("jinzhou")]["description"] = "重新加载的描述"
     pack_data[character_file(original.source_id)]["title"] = "来源称号"
     raw_edges[0].update(affection=0, trust=0, latest_impression="来源关系")
     root = write_pack(tmp_path / "reload", pack_data)
@@ -221,13 +229,12 @@ async def test_reload_preserves_evolved_edges_manual_locks_and_binding(world, st
     assert evolved in [RelationEdge.model_validate(data) for data in updated["relations"]]
     notice.assert_not_awaited()
 
-    region = next(data for data in updated["regions"] if data["id"] == "瑝珑-今州")
-    assert (region["name"], region["locked_fields"]) == ("人工大区", ["name"])
-    assert "今州城" in region["description"]
+    region = next(data for data in updated["regions"] if data["id"] == "jinzhou")
+    assert (region["name"], region["description"], region["locked_fields"]) == (
+        "人工大区", "重新加载的描述", ["name"],
+    )
     location = next(data for data in updated["locations"] if data["id"] == SAFEHOUSE)
-    assert (location["atmosphere"], location["locked_fields"]) == ("人工氛围", ["atmosphere"])
-    source = load_map_catalog().get_node(SAFEHOUSE)
-    assert (location["x"], location["y"]) == (source.pct_x, source.pct_y)
+    assert (location["x"], location["y"], location["locked_fields"]) == (19, 28, ["x", "y"])
     current_role = await world.db.get_character(original.source_id)
     assert current_role.title == old_role.title == "人工称号"
     assert current_role.locked_fields == old_role.locked_fields == ["title", "channel_bindings"]
@@ -251,25 +258,33 @@ async def test_import_rolls_back_after_first_relation_was_written(world, pack_mo
     assert await pack_module.load_world_packs() == {"warnings": []}
 
 
-@pytest.mark.parametrize("mode", ["safehouse", "hub", "missing_fallback", "valid_positions"])
+@pytest.mark.parametrize(("mode", "fallback"), [
+    ("safehouse", "black_shores_greenhouse"),
+    ("hub", "black_shores_relay"),
+    ("missing_fallback", None),
+    ("valid_positions", None),
+])
 @pytest.mark.asyncio
-async def test_import_location_fallback_order(world, pack_module, pack_data, tmp_path, monkeypatch, mode):
+async def test_import_location_fallback_order(world, pack_module, pack_data, tmp_path, mode, fallback):
     missing_home, missing_role = "fixture_missing_home", "fixture_missing_role"
     role_data = next(data for path, data in pack_data.items() if path.parent == Path("characters"))
-    fallback = None
+    for path, data in pack_data.items():
+        if path.parent != Path("regions"):
+            continue
+        for node in data["locations"]:
+            if mode != "safehouse" and node["node_type"] == "safehouse":
+                node["node_type"] = "landmark"
+            if mode in {"missing_fallback", "valid_positions"} and node["node_type"] == "hub":
+                node["node_type"] = "landmark"
+            if mode == "safehouse" and node["id"] == "black_shores_greenhouse":
+                node["node_type"] = "safehouse"
+            if mode != "valid_positions":
+                if node["id"] == SAFEHOUSE:
+                    node["id"] = "fixture_replacement_safehouse"
+                node["neighbors"] = [
+                    "fixture_replacement_safehouse" if key == SAFEHOUSE else key for key in node["neighbors"]
+                ]
     if mode != "valid_positions":
-        projection = pack_module.map_seed_adapter.project(load_map_catalog("V1.0"))
-        nodes = dict(projection.locations)
-        if mode == "safehouse":
-            fallback = "1289957292963979264"
-            nodes[fallback] = nodes[fallback].model_copy(update={"node_type": "safehouse"})
-        elif mode == "hub":
-            fallback = min(node.id for node in nodes.values() if node.node_type == "hub")
-        else:
-            nodes = {key: node.model_copy(update={"node_type": "beacon"}) for key, node in nodes.items()}
-        nodes[SAFEHOUSE] = nodes[SAFEHOUSE].model_copy(update={"node_type": "beacon"})
-        monkeypatch.setattr(pack_module.map_seed_adapter, "project", lambda _: replace(projection, locations=nodes))
-        await world.db.update_world_state({"player_location_id": "fixture_missing_position"})
         pack_data[Path("player.json")]["home_location_id"] = missing_home
         role_data["current_location_id"] = missing_role
 
@@ -295,7 +310,7 @@ async def test_import_location_fallback_order(world, pack_module, pack_data, tmp
 
     assert player.home_location_id == state.player_location_id == actor.current_location_id == fallback
     assert len(warnings) == 3
-    for context, original in (("玩家家园", missing_home), ("玩家当前位置", "fixture_missing_position"), ("角色", missing_role)):
+    for context, original in (("玩家家园", missing_home), ("玩家当前位置", SAFEHOUSE), ("角色", missing_role)):
         warning, = [message for message in warnings if context in message]
         assert original in warning and fallback in warning and "已改用地点" in warning
 
@@ -344,7 +359,7 @@ async def test_world_pack_panels_routes_and_partial_setup(world, monkeypatch):
 
 def location_patch(key, *neighbors):
     return {
-        "id": key, "region_id": "瑝珑-今州", "name": key, "x": 12, "y": 34,
+        "id": key, "region_id": "jinzhou", "name": key, "x": 12, "y": 34,
         "atmosphere": "测试地点", "neighbors": list(neighbors),
     }
 
@@ -352,21 +367,21 @@ def location_patch(key, *neighbors):
 @pytest.mark.asyncio
 async def test_region_and_location_save_routes(world, starter):
     region = (await route_ok(world, starter, "region/save", body={
-        "id": "瑝珑-今州", "description": "控制台人工编辑",
+        "id": "jinzhou", "description": "控制台人工编辑",
     }))["region"]
     assert region["description"] == "控制台人工编辑"
     assert region["locked_fields"] == ["description"]
-    assert len(region["locations"]) == 99
+    assert len(region["locations"]) == 7
     route_error(await dispatch(world, starter, "region/save", body={
         "id": "fixture_missing_name",
     }), 400, "INVALID_REGION")
 
     single = (await route_ok(world, starter, "location/save", body={
-        "id": SAFEHOUSE, "danger_level": 2, "current_weather": "rain",
+        "id": SAFEHOUSE, "x": 9, "y": 23,
     }))["locations"]
     assert len(single) == 1
-    assert (single[0]["id"], single[0]["danger_level"], single[0]["current_weather"], single[0]["locked_fields"]) == (
-        SAFEHOUSE, 2, "rain", ["danger_level", "current_weather"],
+    assert (single[0]["id"], single[0]["x"], single[0]["y"], single[0]["locked_fields"]) == (
+        SAFEHOUSE, 9, 23, ["x", "y"],
     )
 
     a, b = "fixture_map_a", "fixture_map_b"
@@ -385,11 +400,11 @@ async def test_region_and_location_save_routes(world, starter):
 @pytest.mark.asyncio
 async def test_location_delete_refuses_each_active_reference(world, starter, pack_data, reference):
     if reference == "state":
-        target = "1289957292963979264"
+        target = "black_shores_silent_reef"
         await world.db.update_world_state({"player_location_id": target})
     elif reference == "home":
         target = SAFEHOUSE
-        await world.db.update_world_state({"player_location_id": "1289957292963979264"})
+        await world.db.update_world_state({"player_location_id": "black_shores_silent_reef"})
     else:
         role = next(data for path, data in pack_data.items() if path.parent == Path("characters"))
         target = role["current_location_id"]

@@ -6,7 +6,6 @@ import base64
 import json
 import re
 from datetime import datetime, timedelta, timezone
-from hashlib import sha256
 from ipaddress import IPv4Address
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,8 +32,7 @@ MODULE_IDS = {
 # 独立于 Registry 声明路由，避免漏挂接口时测试跟随生产列表一起减少。
 ROUTES = {
     "console": {
-        "GET": "manifest bootstrap status snapshots assets/get debug/logs debug/logs/export clock settings map/catalog map/route map/image "
-               "map/tiles/<path:path> map/overlays/<path:path>",
+        "GET": "manifest bootstrap status snapshots assets/get debug/logs debug/logs/export clock settings",
         "POST": "clock player/move settings/save snapshots/create snapshots/restore snapshots/delete "
                 "assets/upload debug/channel/test debug/llm/test debug/logs/clear",
     },
@@ -207,11 +205,8 @@ def test_plugin_metadata_boot_schema_and_cartridge_discovery():
         "enabled": ("bool", True), "auto_start_heartbeat": ("bool", True),
         "vocechat_base_url": ("string", f"http://{IPv4Address(0x7F000001)}:3000"),
         "danbooru_cache_path": ("string", ""),
-        "map_version": ("string", "V1.0"),
-        "max_upload_size_mb": ("int", 50),
     }
     assert set(schema) == set(expected)
-    assert schema["map_version"]["options"] == ["V1.0", "V2.0"]
     for field, spec in schema.items():
         assert (spec["type"], spec["default"]) == expected[field]
         assert spec["description"] and spec["secret"] is False
@@ -262,7 +257,7 @@ async def test_registered_web_routes_and_http_contract(plugin, monkeypatch):
         for short in paths.split()
     }
     registered = plugin.context.registered_web_apis
-    assert len(registered) == len(expected) == 44
+    assert len(registered) == len(expected) == 39
     assert {(path, method) for path, _, (method,), _ in registered} == expected
     assert all(description and "/console/console/" not in path and "/mod_" not in path
                for path, _, _, description in registered)
@@ -310,7 +305,7 @@ async def test_http_internal_error_is_fixed_and_trace_matches_log(plugin, monkey
 
 
 @pytest.mark.asyncio
-async def test_boot_reads_nine_files_once_and_reopens_persisted_state(make_plugin, monkeypatch):
+async def test_boot_reads_eleven_files_once_and_reopens_persisted_state(make_plugin, monkeypatch):
     # 统计真实装载器读取的包内相对名，避免用角色行数推断启动时的文件读取数。
     loader_cls = next(cls for cls in assembly._cartridge_types() if cls.id == "mod_world_packs")
     loader_module = __import__(loader_cls.__module__, fromlist=["_read_json"])
@@ -325,7 +320,7 @@ async def test_boot_reads_nine_files_once_and_reopens_persisted_state(make_plugi
     first = make_plugin()
     try:
         await asyncio.gather(first.initialize(), first.initialize())
-        assert len(read_files) == len(set(read_files)) == 9
+        assert len(read_files) == len(set(read_files)) == 11
         view = await first.db.read_console_state()
         assert len(view["characters"]) == 6 and view["player_profile"] is not None
         role = view["characters"][0]
@@ -845,82 +840,19 @@ async def test_idle_notification_commits_feedback_and_watermark_once(plugin, mon
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("reset", [
-    "new-cid", "new-cid-matching-anchor", "same-cid-shorter", "same-cid-replaced", "legacy-watermark",
-])
-async def test_idle_summarizes_rebuilt_host_history_once(plugin, monkeypatch, reset):
-    role = await plugin.db.get_character("rio")
-    await plugin.db.save_channel_bindings(role.id, [target(SESSION_A)])
-    await plugin.db.update_world_state({"chat_idle_summary_minutes": 1})
-    clock = SchedulerTime(monkeypatch)
-    host = plugin.context.conversation_manager
-    old_cid = await host.new_conversation(SESSION_A)
-    player = "莉音，愿意和我一起去今州城·东北水岸平台吗？"
-    reply = "好，我会去今州城·东北水岸平台。"
-    old_reply = reply if reset == "new-cid-matching-anchor" else "系统说明"
-    old_history = messages("[系统情境：旧会话]", "系统说明") * 4 + messages("[系统情境：最终通知]", old_reply)
-    host.histories[old_cid] = old_history
-    notices = AsyncMock()
-    plugin.bus.on(EventNames.CHAT_IDLE_SUMMARY, notices)
-
-    async def feedback(purpose, prompt, schema, **options):
-        assert purpose == "actor"
-        assert json.loads(prompt) == [{"user": player, "assistant": reply}]
-        return SimpleNamespace(value=schema.model_validate({
-            "npc_movement": {"kind": "accept", "pair_index": 0, "destination": "今州城·东北水岸平台"},
-        }, strict=True))
-
-    actor = AsyncMock(side_effect=feedback)
-    monkeypatch.setattr(plugin.llm_router, "call_json", actor)
-
-    async def wait_for_idle():
-        await intercept(plugin, SESSION_A)
-        timer = plugin._idle_tasks[role.id, SESSION_A]
-        clock.value += 61
-        await web_ok(plugin, monkeypatch, "POST", "settings/save", body={"world_settings": {"chat_idle_summary_minutes": 1}})
-        await asyncio.wait_for(asyncio.shield(timer), 5)
-
-    await wait_for_idle()
-    old_notice = notices.await_args.args[0]
-    old = await read_watermark(plugin, role.id, SESSION_A)
-    assert old["last_message_count"] == 10 and old["conversation_id"] == old_cid
-    actor.assert_not_awaited()
-
-    cid = await host.new_conversation(SESSION_A) if reset.startswith("new-cid") else old_cid
-    if reset == "legacy-watermark":
-        del old["conversation_id"]
-        await plugin.db.set_module_value("mod_chat_bridge", f"idle_watermark:{role.id}:{SESSION_A}", old)
-    new_history = old_history[:8] if reset in ("new-cid-matching-anchor", "same-cid-replaced") else []
-    host.histories[cid] = new_history + messages(player, reply)
-    await wait_for_idle()
-    fresh = await read_watermark(plugin, role.id, SESSION_A)
-    encoded = json.dumps(host.histories[cid][-1], sort_keys=True, ensure_ascii=True, separators=(",", ":"))
-    assert fresh["conversation_id"] == cid
-    assert fresh["last_message_count"] == len(host.histories[cid])
-    assert fresh["last_message_hash"] == sha256(encoded.encode("ascii")).hexdigest()
-    pending, = await plugin.db.query_pending_npc_movements()
-    assert (pending.character_id, pending.destination_location_id) == (role.id, "1253813533603057664")
-
-    await plugin.bus.publish(EventNames.CHAT_IDLE_SUMMARY, notices.await_args.args[0])
-    await plugin.bus.publish(EventNames.CHAT_IDLE_SUMMARY, old_notice)
-    actor.assert_awaited_once()
-    assert await read_watermark(plugin, role.id, SESSION_A) == fresh
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize(("entry", "persona_mode"), [("manual", "takeover"), ("heartbeat", "append")])
 async def test_private_invitation_from_host_history_commits_on_next_tick(plugin, monkeypatch, entry, persona_mode):
     role = await plugin.db.get_character("rio")
-    origin = "1255665588491788288"
-    destination = "1253813533603057664"
+    origin = "jinzhou_beacon"
+    destination = "jinzhou_tacet_hollow"
     assert role.current_location_id == origin
     await plugin.db.save_channel_bindings(role.id, [target(SESSION_A, persona_mode=persona_mode)])
     await plugin.db.update_world_state({"chat_idle_summary_minutes": 1, "clock_mode": "realtime"})
     clock = SchedulerTime(monkeypatch)
     host = plugin.context.conversation_manager
     cid = await host.new_conversation(SESSION_A)
-    player = "莉音，愿意和我一起去今州城·东北水岸平台吗？"
-    reply = "好，我会去今州城·东北水岸平台。我现在还在今州城·城区主中枢，还没出发。"
+    player = "莉音，愿意和我一起去断鸣涧吗？"
+    reply = "好，我会去断鸣涧。我现在还在今州中枢信标，还没出发。"
     move = {"character_id": role.id, "from_location_id": origin, "to_location_id": destination}
     phases = []
 
@@ -930,17 +862,17 @@ async def test_private_invitation_from_host_history_commits_on_next_tick(plugin,
         if phase is None:
             assert purpose == "actor" and context == [{"user": player, "assistant": reply}]
             assert "npc_movement" in options["system_prompt"]
-            output = {"npc_movement": {"kind": "accept", "pair_index": 0, "destination": "今州城·东北水岸平台"}}
+            output = {"npc_movement": {"kind": "accept", "pair_index": 0, "destination": "断鸣涧"}}
         elif phase == "frame":
             assert context["pending_npc_moves"] == [move]
             assert reply not in prompt
-            output = {"region_id": "瑝珑-今州", "location_id": destination, "scene_mode": "in_person",
+            output = {"region_id": "jinzhou", "location_id": destination, "scene_mode": "in_person",
                       "participants": [role.id], "planned_moves": [move], "theme": "查看封线"}
         elif phase == "play":
             output = {"dialogue": "我会在封线外检查。"}
         else:
             assert phase == "settle"
-            output = {"title": "今州城·东北水岸平台巡查", "summary": "莉音查看封线。", "category": "daily",
+            output = {"title": "断鸣涧巡查", "summary": "莉音查看封线。", "category": "daily",
                       "execute_move_character_ids": [role.id]}
         return SimpleNamespace(value=schema.model_validate(output, strict=True),
                                trace={"latency_ms": 0, "attempts": []})
@@ -1330,12 +1262,12 @@ async def test_console_writes_wake_heartbeat_and_reset_only_clock_basis(make_plu
 
 @pytest.mark.asyncio
 async def test_assets_reject_size_magic_and_traversal_through_console(plugin, monkeypatch, tmp_path):
-    size_limit = plugin.max_upload_bytes
+    size_limit = 5 * 1024 * 1024
     at_limit = PNG + bytes(size_limit - len(PNG))
     previous = tmp_path / "outside.png"
     previous.write_bytes(PNG)
     for filename, image, message in (
-        ("too-large.png", at_limit + b"x", "50 MiB"),
+        ("too-large.png", at_limit + b"x", "5 MB"),
         ("wrong-magic.png", b"no-image-header", "文件头"),
         ("../outside.png", PNG, "文件名"),
     ):

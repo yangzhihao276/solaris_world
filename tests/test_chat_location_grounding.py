@@ -16,11 +16,11 @@ from main import SolarisWorldPlugin
 PRIVATE = "fixture:FriendMessage:player"
 GROUP = "fixture:GroupMessage:room"
 OTHER_PRIVATE = "fixture:FriendMessage:other"
-ORIGIN = "1255665588491788288"
-DESTINATION = "1253813533603057664"
-STATUS = "我现在在【今州城·城区主中枢】。前往【今州城·东北水岸平台】的行程还在等待结算。我还没为这趟行程出发。"
-ARRIVED = "我现在在【今州城·东北水岸平台】。目前没有待结算的行程。"
-LIE = "我已经到今州城·东北水岸平台了。看见警戒线。"
+ORIGIN = "jinzhou_beacon"
+DESTINATION = "jinzhou_tacet_hollow"
+STATUS = "我现在在【今州中枢信标】。前往【断鸣涧】的行程还在等待结算。我还没为这趟行程出发。"
+ARRIVED = "我现在在【断鸣涧】。目前没有待结算的行程。"
+LIE = "我已经到断鸣涧了。看见警戒线。"
 STAMP = "2026-12-04T00:00:00+00:00"
 
 
@@ -70,10 +70,6 @@ async def world(tmp_path):
     try:
         character = await plugin.db.get_character("rio")
         assert character.current_location_id == ORIGIN
-        node = next(node for node in (await plugin.db.read_console_state())["locations"] if node.id == DESTINATION)
-        await plugin.db.save_locations([
-            node.model_copy(update={"atmosphere": node.atmosphere + "值守区外侧有警戒线。"}),
-        ])
         await plugin.db.save_channel_bindings(character.id, [
             ChannelBinding(bound_session_umo=PRIVATE), ChannelBinding(bound_session_umo=GROUP),
         ])
@@ -91,7 +87,7 @@ async def commit_movement(plugin, character):
     pending = await plugin.db.get_pending_npc_movement(character.id, PRIVATE)
     await plugin.db.commit_event_with_moves(WorldEvent(
         id="fixture-move", category="daily", tick_id=1, world_time_iso=STAMP,
-        region_id="瑝珑-今州", location_id=DESTINATION, scene_mode="in_person",
+        region_id="jinzhou", location_id=DESTINATION, scene_mode="in_person",
         title="巡查", summary="角色前往封线。", participants=[character.id],
     ), [{"character_id": character.id, "from_location_id": ORIGIN, "to_location_id": DESTINATION}],
         expected_npc_movements={character.id: pending.source_message_hash})
@@ -143,7 +139,7 @@ async def drive_host(plugin, event, raw, *, during_generation=None):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("question", "streaming"), [
-    ("你现在在哪里？", False), ("莉音，已经出发了吗？", True), ("到今州城·东北水岸平台了吗？", True),
+    ("你现在在哪里？", False), ("莉音，已经出发了吗？", True), ("到断鸣涧了吗？", True),
     ("你走到哪了？", True), ("请问，你现在在什么地方？", False),
     ("你到了吗？", True), ("你在路上吗？", False), ("现在你人在哪儿？", False),
 ])
@@ -158,8 +154,8 @@ async def test_query_reports_committed_location_and_pending_intent(world, questi
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("claim", [
-    "我现在在今州城·东北水岸平台。", "我已经出发了。", "我正在赶往今州城·东北水岸平台。", "我在路上。",
-    "我已经到今州城·东北水岸平台了。", "我已经抵达了今州城·东北水岸平台。", "到了坡口。", "到坡口了。", "看见警戒线。", "我看见了警戒线。",
+    "我现在在断鸣涧。", "我已经出发了。", "我正在赶往断鸣涧。", "我在路上。",
+    "我已经到断鸣涧了。", "我已经抵达了断鸣涧。", "到了坡口。", "到坡口了。", "看见警戒线。", "我看见了警戒线。",
 ])
 async def test_spontaneous_unsafe_claim_is_replaced_before_history(world, claim):
     plugin, _ = world
@@ -170,12 +166,12 @@ async def test_spontaneous_unsafe_claim_is_replaced_before_history(world, claim)
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("prompt", "reply"), [
-    ("接着聊吧。", "引用一下：‘我已经到今州城·东北水岸平台了。看见警戒线。’"),
+    ("接着聊吧。", "引用一下：‘我已经到断鸣涧了。看见警戒线。’"),
     ("接着聊吧。", "队友说：\n到了坡口。看见警戒线。"),
     ("接着聊吧。", "队友到了坡口。她看见了警戒线。"),
     ("接着聊吧。", "如果下雨，到了坡口就先停一停。"),
-    ("接着聊吧。", "我明天会到今州城·东北水岸平台。看见警戒线的话就停一下。"),
-    ("接着聊吧。", "我在地图上标出了今州城·东北水岸平台。到了吃饭的时间了。"),
+    ("接着聊吧。", "我明天会到断鸣涧。看见警戒线的话就停一下。"),
+    ("接着聊吧。", "我在地图上标出了断鸣涧。到了吃饭的时间了。"),
     ("你在看书吗？", "是啊，我正在看书。"),
     ("你在书里看见了什么？", "看见警戒线。"),
     ("照片里有什么？", "我看见了警戒线。"),
@@ -183,7 +179,7 @@ async def test_spontaneous_unsafe_claim_is_replaced_before_history(world, claim)
     ("小队出发了吗？", "我还没有小队的消息。"),
     ("队友到哪了？", "到了坡口。看见警戒线了。"),
     ("听你安排。", "我现在就出发。"),
-    ("听你安排。", "我到今州城·东北水岸平台跟你会合。"),
+    ("听你安排。", "我到断鸣涧跟你会合。"),
 ])
 async def test_non_claims_and_ordinary_chat_keep_original_reply(world, prompt, reply):
     delivered, history = await drive_host(world[0], HostedEvent(prompt), reply)
@@ -193,7 +189,7 @@ async def test_non_claims_and_ordinary_chat_keep_original_reply(world, prompt, r
 
 @pytest.mark.asyncio
 async def test_earlier_reference_to_a_photo_does_not_hide_a_physical_sighting(world):
-    event = HostedEvent("照片里是今州城·东北水岸平台。你现在路上看见什么了？")
+    event = HostedEvent("照片里是断鸣涧。你现在路上看见什么了？")
     delivered, history = await drive_host(world[0], event, "看见警戒线。")
     assert delivered == [STATUS]
     assert history[-1]["content"] == STATUS
@@ -201,7 +197,7 @@ async def test_earlier_reference_to_a_photo_does_not_hide_a_physical_sighting(wo
 
 @pytest.mark.asyncio
 async def test_correction_keeps_other_statements_in_the_reply(world):
-    raw = "谢谢提醒！我已经到今州城·东北水岸平台了，明天会把地图带给你。队友说：‘看见警戒线了。’"
+    raw = "谢谢提醒！我已经到断鸣涧了，明天会把地图带给你。队友说：‘看见警戒线了。’"
     expected = "谢谢提醒！" + STATUS + "明天会把地图带给你。队友说：‘看见警戒线了。’"
     delivered, history = await drive_host(world[0], HostedEvent("记得带地图。"), raw)
     assert delivered == [expected]
@@ -223,11 +219,11 @@ async def test_reply_uses_commit_during_generation_and_keeps_supported_claim(wor
     async def commit():
         await commit_movement(plugin, character)
 
-    delivered, history = await drive_host(plugin, HostedEvent("你到哪里了？"), "我现在还在今州城·城区主中枢。",
+    delivered, history = await drive_host(plugin, HostedEvent("你到哪里了？"), "我现在还在今州中枢信标。",
                                          during_generation=commit)
     assert delivered == [ARRIVED]
     assert history[-1]["content"] == ARRIVED
-    supported = "我已经到今州城·东北水岸平台了。看见警戒线。"
+    supported = "我已经到断鸣涧了。看见警戒线。"
     delivered, history = await drive_host(plugin, HostedEvent("有动静吗？"), supported)
     assert delivered == [supported]
     assert history[-1]["content"] == supported
@@ -240,10 +236,10 @@ async def test_same_character_in_another_bound_private_chat_does_not_reveal_inte
     await plugin.db.save_channel_bindings(character.id, [
         *current.channel_bindings, ChannelBinding(bound_session_umo=OTHER_PRIVATE),
     ])
-    for prompt, raw in (("你现在在哪里？", LIE), ("今州城·东北水岸平台那边有什么动静？", "看见警戒线。")):
+    for prompt, raw in (("你现在在哪里？", LIE), ("断鸣涧那边有什么动静？", "看见警戒线。")):
         event = HostedEvent(prompt, session=OTHER_PRIVATE)
         delivered, history = await drive_host(plugin, event, raw)
-        assert delivered == ["我现在在【今州城·城区主中枢】。目前没有待结算的行程。"]
+        assert delivered == ["我现在在【今州中枢信标】。目前没有待结算的行程。"]
         assert history[-1]["content"] == delivered[0]
     assert await plugin.db.get_pending_npc_movement(character.id, PRIVATE) is not None
 

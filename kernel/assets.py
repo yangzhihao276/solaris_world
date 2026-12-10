@@ -1,4 +1,4 @@
-"""安全本地素材托管，供控制台上传和读取头像等图片。
+"""安全本地素材托管，供控制台上传和读取头像、地图底图。
 
 宿主注入独立的插件数据目录，本模块仅管理其下的 assets 目录。
 上层负责鉴权和 HTTP 响应包裹，业务数据仅保存 asset:// 引用。
@@ -18,14 +18,9 @@ import tempfile
 from pathlib import Path
 from typing import Literal, TypedDict
 
-MIB = 1024 * 1024
-DEFAULT_UPLOAD_MIB = 50
-
-
-def base64_length(size: int) -> int:
-    """Return the padded Base64 length for raw image bytes."""
-    return 4 * ((size + 2) // 3)
-
+_MAX_BYTES = 5 * 1024 * 1024
+# Base64 每 3 个字节对应 4 个字符，向上取整时包含尾部填充字符。
+_MAX_BASE64_LENGTH = 4 * ((_MAX_BYTES + 2) // 3)
 _IMAGE_TYPES = {
     "png": "image/png",
     "jpg": "image/jpeg",
@@ -92,9 +87,7 @@ def _image_mime_type(data: bytes) -> str | None:
     return None
 
 
-def _decode_upload(
-    filename: str, mime_type: str, data_base64: str, max_bytes: int | None,
-) -> tuple[bytes, str]:
+def _decode_upload(filename: str, mime_type: str, data_base64: str) -> tuple[bytes, str]:
     """检查原始文件名和图片声明，返回原始字节及归一化的扩展名。"""
     if (
         not isinstance(filename, str)
@@ -110,24 +103,19 @@ def _decode_upload(
     # 先检查字符串长度，避免 Base64 解码产生更多内存分配。
     if not isinstance(data_base64, str) or not data_base64:
         raise AssetError("INVALID_ASSET", "请提供不带 data: 前缀的 Base64 图片内容")
-    if max_bytes and len(data_base64) > base64_length(max_bytes):
-        raise _size_error(max_bytes)
+    if len(data_base64) > _MAX_BASE64_LENGTH:
+        raise AssetError("INVALID_ASSET", "图片大小不能超过 5 MB")
     try:
         data = base64.b64decode(data_base64, validate=True)
     except (binascii.Error, ValueError):
         raise AssetError("INVALID_ASSET", "图片的 Base64 编码无效") from None
 
     # 同一 Base64 字符数可对应不同的尾部字节数，因此仍以解码结果为准。
-    if max_bytes and len(data) > max_bytes:
-        raise _size_error(max_bytes)
+    if len(data) > _MAX_BYTES:
+        raise AssetError("INVALID_ASSET", "图片大小不能超过 5 MB")
     if _image_mime_type(data) != mime_type:
         raise AssetError("INVALID_ASSET", "图片文件头与声明类型不符")
     return data, "jpg" if extension == "jpeg" else extension
-
-
-def _size_error(max_bytes: int) -> AssetError:
-    limit = f"{max_bytes // MIB} MiB" if max_bytes % MIB == 0 else f"{max_bytes} 字节"
-    return AssetError("INVALID_ASSET", f"图片大小不能超过 {limit}")
 
 
 def _is_reparse_point(info: os.stat_result) -> bool:
@@ -142,11 +130,8 @@ class AssetStore:
     宿主控制，请求只能选用校验过的名称，不能创建目录或文件链接。
     """
 
-    def __init__(
-        self, data_dir: str | os.PathLike[str], *, max_upload_bytes: int | None = DEFAULT_UPLOAD_MIB * MIB,
-    ) -> None:
-        """首次保存时创建素材目录。非正数和 None 表示不限制上传。"""
-        self.max_upload_bytes = max_upload_bytes if max_upload_bytes and max_upload_bytes > 0 else None
+    def __init__(self, data_dir: str | os.PathLike[str]) -> None:
+        """接收插件自身的数据目录；首次保存时创建其下的素材目录。"""
         try:
             self._root = Path(data_dir).resolve() / "assets"
         except (OSError, RuntimeError, TypeError, ValueError):
@@ -177,7 +162,7 @@ class AssetStore:
         return target
 
     @staticmethod
-    def _read_bytes(path: Path, limit: int | None, invalid_code: AssetErrorCode) -> bytes:
+    def _read_bytes(path: Path, limit: int, invalid_code: AssetErrorCode) -> bytes:
         """限定读取字节数，仅从打开后身份与预检查一致的普通文件读取。"""
         info = path.lstat()
         if stat.S_ISLNK(info.st_mode) or _is_reparse_point(info):
@@ -195,7 +180,7 @@ class AssetStore:
                 opened = os.fstat(file.fileno())
                 if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(info, opened):
                     raise AssetError(invalid_code, "素材路径不合法")
-                return file.read() if limit is None else file.read(limit)
+                return file.read(limit)
         except OSError as error:
             if error.errno == errno.ELOOP:
                 raise AssetError(invalid_code, "素材路径不合法") from None
@@ -240,7 +225,7 @@ class AssetStore:
 
     def upload(self, filename: str, mime_type: str, data_base64: str) -> AssetUpload:
         """接收原始文件名、声明 MIME 和裸 Base64，返回已发布素材的四个字段。"""
-        data, extension = _decode_upload(filename, mime_type, data_base64, self.max_upload_bytes)
+        data, extension = _decode_upload(filename, mime_type, data_base64)
         content_hash = hashlib.sha256(data).hexdigest()
         asset_name = f"{content_hash[:16]}.{extension}"
         try:
@@ -265,7 +250,7 @@ class AssetStore:
             raise AssetError("INVALID_ASSET_NAME", "请提供不带路径或前缀的有效素材名")
         try:
             path = self._checked_path(name, "INVALID_ASSET_NAME")
-            data = self._read_bytes(path, None, "INVALID_ASSET_NAME")
+            data = self._read_bytes(path, _MAX_BYTES + 1, "INVALID_ASSET_NAME")
         except FileNotFoundError:
             raise AssetError("ASSET_NOT_FOUND", "未找到该素材") from None
         except OSError:
@@ -274,7 +259,7 @@ class AssetStore:
         mime_type = _IMAGE_TYPES[name.rpartition(".")[2]]
         content_hash = hashlib.sha256(data).hexdigest()
         # 只回传符合所请求名称的图片，避免误改文件污染前端的持久缓存。
-        if _image_mime_type(data) != mime_type or content_hash[:16] != name[:16]:
+        if len(data) > _MAX_BYTES or _image_mime_type(data) != mime_type or content_hash[:16] != name[:16]:
             raise RuntimeError("已保存的素材内容与名称不符")
         return AssetDownload(
             filename=name,

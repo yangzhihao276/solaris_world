@@ -7,7 +7,7 @@ const statuses = { pending: "待审批", committed: "已入库", discarded: "已
 const draftTypes = {
   region: { label: "大区", collection: "regions", fields: {
     name: "大区名称", description: "大区描述", theme_accent: "主题主色", theme_secondary: "主题辅色",
-    source_urls: "资料链接", ext: "扩展资料",
+    background_image_url: "底图地址", locations: "地点", source_urls: "资料链接", ext: "扩展资料",
   } },
   character: { label: "角色", collection: "characters", fields: {
     name: "角色姓名", title: "称号", personality: "性格与人设", origin_type: "出身类型", origin_world: "原生世界",

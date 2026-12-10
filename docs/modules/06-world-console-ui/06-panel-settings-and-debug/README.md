@@ -13,7 +13,7 @@
 
 必读 [协作规范](../../../../AGENTS.md)、[总架构](../../../arch/01_ARCHITECTURE.md)第六节的 VoceChat、[数据契约](../../../arch/02_DATA_CONTRACT.md)的双时钟、绑定、快照与日志、[API 契约](../../../arch/03_API_CONTRACT.md)的设置/快照/调试接口、[UI 规范](../../../arch/04_UI_SPEC.md)及 [会话手册](../../../arch/05_SESSION_PLAYBOOK.md)的全局调度与验收准则。
 
-设计和编码前查看界面参考图，联调时以浅深双主题及当前分区实际配色检查可读性。 [界面参考.webp](../../../images/界面参考.webp)
+设计和编码前必看 [界面参考.webp](../../../images/界面参考.webp)，重点观察控件描边、图标和主操作位置。联调设置及日志在不同大区色下的辨识度时，可对照首发的 [今州](../../../images/今州.webp)、[黑海岸](../../../images/黑海岸.webp) 与仅作扩展参考的 [黎那汐塔](../../../images/黎那汐塔.webp)、[拉海洛](../../../images/拉海洛地图.webp)；面板本身不加载大区底图。
 
 | 相对本文件目标路径 | 仓库根路径 | 用途 |
 |---|---|---|
@@ -33,7 +33,7 @@
    - **低功耗巡航**：从 `world_state` 读取 `low_power_enabled`、`low_power_idle_hours`、`low_power_multiplier`，经 `POST console/clock` 更新；用 `GET console/status` 的 `low_power_mode` 与 `effective_tick_interval_minutes` 显示是否降频及实际墙钟间隔，调试台复用。默认启用、48 现实小时无活动时按 3 倍间隔巡航（有效间隔封顶 1440 分钟）；以实际配置生成中文提示，私聊或显式控制台操作恢复，后台轮询不计活动。巡航既不改世界倍速，也不解除暂停。
    - **今日 LLM 调用次数与 Token 消耗**：首屏 `GET console/bootstrap`、之后 `GET console/status` 读 `llm_usage_today={date, call_count, prompt_tokens, completion_tokens, total_tokens, by_purpose}`；按 `+08:00` 现实自然日展示总量，用 `manifest.llm_purposes[].key/label` 映射用途明细。零调用或上游未上报 Token 用后端值（可为 0），不由 UI 估算或重复请求模型，调试台复用此统计。
 3. **VoceChat 三步绑定向导**：① 准备独立 Bot 与凭据；② AstrBot 建独立平台收信，解释 Docker 网桥示例 `<DOCKER_BRIDGE_IP>:8081` 与共享本机发信地址的区别；③ 从 `bootstrap.available_sessions` 下拉点选已有会话，设置目标及 `takeover`（默认全权接管人设、兼容长期记忆）或 `append`（只追加世界状态卡），经 `POST console/mod/world_packs/character/save` 保存。支持设置 `is_primary`，每角色最多一个启用主绑定。`bound_character_id` 只用于提示占用，以后端为准；同角色重复非空会话（含停用项）或跨角色启用冲突遇 `409 SESSION_BINDING_CONFLICT`，显示归一化中文 `message` 并保留已填内容。停用不占跨角色名额。不要显示/记录真实密钥，`"***已配置***"` 原样提交表示保留；说明如何配置，不自动创建账号。
-4. **时光机与导出**：`GET console/snapshots` 标明每日自动快照只保留最近 14 份，手动快照永久保留、可按需删除；`POST console/snapshots/create|restore|delete` 创建/读档/删除手动快照，允许读自动快照但不能手工删除。删除请求返回 `400 AUTO_SNAPSHOT_PROTECTED` 时不移除列表项并弹中文提示；推演中读档返回 `409 TICK_IN_PROGRESS` 时不视为成功，保留当前页面状态并弹中文提示。读档前明确只回滚剧情并创建安全备份，保留模型/演练等运行配置、通道密钥、已上传素材与已送达记录；`404` 中文提示。地图摘要不兼容时读档返回 `400 SNAPSHOT_MAP_INCOMPATIBLE`。内容包走 `GET console/mod/world_packs/export` 下载。
+4. **时光机与导出**：`GET console/snapshots` 标明每日自动快照只保留最近 14 份，手动快照永久保留、可按需删除；`POST console/snapshots/create|restore|delete` 创建/读档/删除手动快照，允许读自动快照但不能手工删除。删除请求返回 `400 AUTO_SNAPSHOT_PROTECTED` 时不移除列表项并弹中文提示；推演中读档返回 `409 TICK_IN_PROGRESS` 时不视为成功，保留当前页面状态并弹中文提示。读档前明确只回滚剧情并创建安全备份，保留模型/演练等运行配置、通道密钥、已上传素材与已送达记录；`404` 中文提示。内容包走 `GET console/mod/world_packs/export` 下载。
 5. **纯净与调试工具箱**：纯净保留普通「推进一次演化」，`POST console/mod/director/tick` 仅发 `{}`，不附高级参数；隐藏诊断、强制主动、演练预览、重置序幕、底层 Trace 与日志管理，近 24 小时错误只在设置标签显示红点及计数（首屏 `badges.recent_errors`，轮询 `recent_error_count`）。`debug_mode=true` 联动 `✦ DEBUG`，展开工具箱与日志台；普通推进请求不变，全局 `dry_run_mode` 打开时明确提示仅预览。
    - 工具箱专有操作：`POST console/mod/director/tick` 发 `{force_proactive:true}` 强制主动或 `{dry_run:true}` 演练；`POST console/mod/director/prologue` 确认后发 `{action:"reset"}`，只重置标记，不删历史或重发。演练 `preview_only=true` 不显示为提交新 Tick，并提示可能消耗上游额度，但不外发、不落盘。后端对这些操作与调试接口统一校验 `403 DEBUG_MODE_REQUIRED`，UI 隐藏不是权限措施。
    - 工具箱还提供演练模式和日志级别设置、`POST console/debug/channel/test` 连通/握手、`POST console/debug/llm/test` 模型/JSON 探测；正常 HTTP 200 的 `ok:false` 展示 `detail_zh` 与 `latency_ms`，不当成接口错误，模型可展开可选 `usage`。

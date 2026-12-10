@@ -22,8 +22,7 @@ ENV/
 env/
 
 # Local downloaded tools (never push binaries to GitHub)
-/tools/*
-!/tools/export_map.py
+/tools/
 
 # 本地数据库及其附属文件、运行数据和轮转日志
 *.db*

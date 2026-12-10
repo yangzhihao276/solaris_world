@@ -17,9 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 # 模型是依赖底层。这些共享值也由 kernel.contracts 对外提供。
 CONTRACT_VERSION: Final = "2.0"
 PLAYER_ID: Final = "player"
-DEFAULT_LOCATION_ID: Final = "1253813533678555136"
-MIN_LLM_TIMEOUT_SECONDS: Final = 15
-MAX_LLM_TIMEOUT_SECONDS: Final = 600
+DEFAULT_LOCATION_ID: Final = "jinzhou_safehouse"
 ASSET_URL_PREFIX: Final = "asset://"
 ASSET_NAME_HASH_LENGTH: Final = 16
 ASSET_NAME_PATTERN: Final = re.compile(
@@ -108,7 +106,6 @@ class WorldState(ExtensibleModel):
     max_unanswered_proactive: int = Field(2, ge=1, le=5)
     chat_idle_summary_minutes: int = Field(10, ge=1, le=120)
 
-    llm_timeout_seconds: int = Field(120, ge=MIN_LLM_TIMEOUT_SECONDS, le=MAX_LLM_TIMEOUT_SECONDS)
     # 空字符串表示沿用 AstrBot 所选模型；用途键可随卡带扩展。
     model_routes: dict[str, str] = Field(default_factory=lambda: {
         "director": "",

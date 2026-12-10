@@ -16,7 +16,7 @@
 - 私聊卡带提供隔离上下文与闲置反哺；主动卡带控制发送节奏；视觉卡带提供可失败降级的配图。三者只依赖内核契约，通过 `EventBus`、`Registry` 与注入回调协作，不能横向调用其他卡带。
 - `mod_chat_bridge` 在 `setup()` 向 `kernel/registry.py` 注册 `PromptInterceptor`（默认 `priority=100`），在 `teardown()` 注销。M7 命中启用绑定后先执行拦截链并写回 Prompt，再发布一次纯通知 `chat.before_llm`，只含 `character_id`、`session_umo`、`persona_mode`、`is_face_to_face`、`location_id`、`trace_id` 六项（后两项按数据契约可选）。事件不携带 Prompt 或私密记忆，也不接受订阅者回填。`mod_proactive` 据此清零该角色的未回复计数，并刷新 `last_player_activity_at_iso` 以立即退出低功耗巡航（不解除暂停）。
 - `takeover` 的前置注入块首尾均声明忽略宿主默认通用助手设定、严格扮演当前角色，并保留且参考下文长期记忆插件追加的历史事实；`append` 只追加世界状态卡。私聊 L3 仅选本人亲历或公开里程碑，优先近期且相关，默认至多 15 条、约 1500 字符，先到先停。
-- 闲置反哺在 `module_kv` 以 `namespace="mod_chat_bridge"`、`key="idle_watermark:{character_id}:{session_umo}"` 保存 `last_message_count`、`last_message_hash`、`last_summarized_at_iso` 及宿主提供的 `conversation_id`。同一宿主会话只消费水位之后的完整问答，同一绑定下 `/new` 换 CID 或重建历史后从头消费新历史，排除 `[系统情境：...]` 锚点对。无有效玩家新增（如仅寒暄、有效字符不足 8 且无明确约定关键词）只推进水位线，不调 LLM；有新增时反哺与水位线同事务提交，失败不推进，读档不重放已消费消息。
+- 闲置反哺在 `module_kv` 以 `namespace="mod_chat_bridge"`、`key="idle_watermark:{character_id}:{session_umo}"` 保存 `last_message_count`、`last_message_hash`、`last_summarized_at_iso`；只消费之后的完整增量问答，排除 `[系统情境：...]` 锚点对。无有效玩家新增（如仅寒暄、有效字符不足 8 且无明确约定关键词）只推进水位线，不调 LLM；有新增时反哺与水位线同事务提交，失败不推进，读档不重放已消费消息。
 - 角色差异由档案与配置驱动；不硬编码角色 ID、宿主路径或通道凭据。勿扰、日配额、冷却与闲置倒计时用现实墙钟（+08:00）；演练不向手机发送且不写入正式会话。关系用内核原子入口，通道无状态，日志与 API 必须脱敏。
 - 暴露给 M6 的文本一律视为不可信；联调按 M6 的 `textContent` / `escapeHtml()`、三视口、浅深双主题与 60fps 规范验收。实现用详细中文注释解释隔离、时钟、发送与数据库边界，不为凑行数牺牲可读性。
 

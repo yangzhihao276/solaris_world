@@ -8,7 +8,6 @@ import inspect
 import json
 import pkgutil
 import re
-import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass
@@ -48,7 +47,7 @@ except ImportError:
     filter = _OfflineFilter()
 
 try:
-    from astrbot.api.web import JSONResponse, file_response, request
+    from astrbot.api.web import JSONResponse, request
 except ImportError:
     request = None
 
@@ -62,23 +61,9 @@ except ImportError:
             self.headers = dict(headers or {})
             self.body = json.dumps(content, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
-    @dataclass(frozen=True)
-    class _OfflineFileResponse:
-        path: Path
-        headers: dict[str, str]
-        status_code: int = 200
-
-        @property
-        def body(self) -> bytes:
-            return self.path.read_bytes()
-
-    def file_response(path: Path, *, content_type: str, headers: dict[str, str]) -> _OfflineFileResponse:
-        return _OfflineFileResponse(path, {"Content-Type": content_type, **headers})
-
-
 # AstrBot 从数据目录的插件包加载 main，离线可从仓库根目录直接 import main。
 if __package__:
-    from .kernel.assets import DEFAULT_UPLOAD_MIB, MIB, AssetStore, base64_length
+    from .kernel.assets import AssetStore
     from .kernel.channels import VoceChatDMChannel
     from .kernel.clock import HeartbeatSchedule, WeatherEngine, WorldClock
     from .kernel.console_service import ConsoleService, ProviderView, SessionView
@@ -90,16 +75,11 @@ if __package__:
     from .kernel.event_bus import EventBus
     from .kernel.llm_router import LlmGateway, LlmProviderResponse, LlmRouter
     from .kernel.logger import StructuredLogger, sanitize_value
-    from .kernel.map import (
-        InstantAdvanceTimePolicy, MapCatalog, MapLoadError, MapLoadStatus, RouteService,
-        TravelService, list_map_versions, load_map_catalog, normalize_map_version,
-    )
-    from .kernel.map_web import MapImageError, MapImages
     from .kernel.models import ChannelBinding, CharacterProfile, UIPanelSpec
     from .kernel.registry import Registry
     from .modules import base as module_base
 else:
-    from kernel.assets import DEFAULT_UPLOAD_MIB, MIB, AssetStore, base64_length
+    from kernel.assets import AssetStore
     from kernel.channels import VoceChatDMChannel
     from kernel.clock import HeartbeatSchedule, WeatherEngine, WorldClock
     from kernel.console_service import ConsoleService, ProviderView, SessionView
@@ -111,11 +91,6 @@ else:
     from kernel.event_bus import EventBus
     from kernel.llm_router import LlmGateway, LlmProviderResponse, LlmRouter
     from kernel.logger import StructuredLogger, sanitize_value
-    from kernel.map import (
-        InstantAdvanceTimePolicy, MapCatalog, MapLoadError, MapLoadStatus, RouteService,
-        TravelService, list_map_versions, load_map_catalog, normalize_map_version,
-    )
-    from kernel.map_web import MapImageError, MapImages
     from kernel.models import ChannelBinding, CharacterProfile, UIPanelSpec
     from kernel.registry import Registry
     from modules import base as module_base
@@ -136,10 +111,10 @@ _HEARTBEAT_ROUTES = {
     "console/mod/director/tick",
     "console/mod/director/god_drop", "console/mod/director/prologue",
 }
-_UPLOAD_PATH = f"/{PLUGIN_NAME}/console/assets/upload"
-_UPLOAD_JSON_OVERHEAD = 64 * 1024
 _CLOCK_BASIS_FIELDS = {"clock_mode", "speed_multiplier"}
 _INTERNAL_MESSAGE = "服务内部异常，请查看调试日志"
+_SEED_NAMESPACE = "plugin_shell"
+_SEED_KEY = "starter_packs_initialized"
 _LOCATION_GUARD_EXTRA = "_solaris_location_guard"
 _LOCATION_UNAVAILABLE = "我现在无法确认所在位置和行程。"
 
@@ -363,7 +338,6 @@ class SolarisWorldPlugin(Star):
         list_sessions: Callable[[], Sequence[SessionView] | Awaitable[Sequence[SessionView]]] | None = None,
         conversation_mgr: Any = None, nai_generator: Any = None,
         reschedule_heartbeat: Callable[[HeartbeatSchedule], Awaitable[None]] | None = None,
-        maps_root: Path | None = None,
     ) -> None:
         super().__init__(context)
         config = config if config is not None else {}
@@ -371,23 +345,6 @@ class SolarisWorldPlugin(Star):
         auto_start = config.get("auto_start_heartbeat")
         self.enabled = True if enabled is None else enabled
         self.auto_start_heartbeat = True if auto_start is None else auto_start
-        upload_mib = config.get("max_upload_size_mb")
-        self._invalid_upload_limit = upload_mib is not None and (type(upload_mib) is not int or upload_mib < 0)
-        self.max_upload_size_mb = DEFAULT_UPLOAD_MIB if upload_mib is None or self._invalid_upload_limit else upload_mib
-        self.max_upload_bytes = self.max_upload_size_mb * MIB
-        # The transport receives Base64 plus a JSON envelope.
-        self.upload_body_limit = base64_length(self.max_upload_bytes) + _UPLOAD_JSON_OVERHEAD if self.max_upload_bytes else 0
-        self._dashboard_upload_limits: tuple = ()
-        self._maps_root = maps_root if maps_root is not None else _PLUGIN_ROOT / "maps"
-        self._map_images = MapImages(self._maps_root)
-        self._configured_map_version = config.get("map_version")
-        self.map_version = normalize_map_version(self._configured_map_version)
-        self.supported_versions: tuple[str, ...] = ()
-        requested_version = self.map_version if isinstance(self.map_version, str) else repr(self.map_version)
-        self.map_status = MapLoadStatus(ready=False, requested_version=requested_version)
-        self.map_catalog: MapCatalog | None = None
-        self.route_service: RouteService | None = None
-        self.travel_service: TravelService | None = None
         self._vocechat_base_url = (config.get("vocechat_base_url") or "").strip() or _DEFAULT_VOCECHAT_URL
         # 标准布局为 <AstrBot 数据根>/plugins/<本插件>。保留安装路径以兼容插件目录
         # 为符号链接的部署。离线仓库使用自身的 data/，相对覆盖值以数据根为基准。
@@ -426,7 +383,7 @@ class SolarisWorldPlugin(Star):
         self.registry: Registry | None = None
         self.channel: VoceChatDMChannel | None = None
         self._modules: list[module_base.WorldModule] = []
-        self._web_handlers: set[Callable[..., Awaitable[Any]]] = set()
+        self._web_handlers: set[Callable[[], Awaitable[JSONResponse]]] = set()
         self._background_tasks: set[asyncio.Task] = set()
         self._request_tasks: set[asyncio.Task] = set()
         self._startup_task: asyncio.Task[None] | None = None
@@ -453,18 +410,11 @@ class SolarisWorldPlugin(Star):
         logger = self.world_logger = StructuredLogger(self.data_dir, host_logger=getattr(self, "logger", None))
         self.bus = EventBus(logger)
         registry = self.registry = Registry(logger)
-        if self._invalid_upload_limit:
-            logger.warning(
-                "plugin_shell", "upload.limit.invalid",
-                f"max_upload_size_mb 必须为非负整数，已使用默认值 {DEFAULT_UPLOAD_MIB} MiB",
-            )
-        self.assets = AssetStore(self.data_dir, max_upload_bytes=self.max_upload_bytes)
-        await self._load_map(logger)
-        db = self.db = WorldDatabase(
-            self.data_dir, self.bus, map_catalog=self.map_catalog, route_service=self.route_service,
-            travel_service=self.travel_service, map_status=self.map_status,
-        )
+        self.assets = AssetStore(self.data_dir)
+        db = self.db = WorldDatabase(self.data_dir, self.bus)
         await db.initialize()
+        state = await db.get_world_state()
+        logger.set_level(state.log_level)
         self.clock = WorldClock()
         self.weather = WeatherEngine()
         self.llm_router = LlmRouter(db, self._gateway, logger=logger)
@@ -473,8 +423,7 @@ class SolarisWorldPlugin(Star):
         self.console = ConsoleService(
             db, registry, logger, self.assets, list_providers=getattr(self._gateway, "list_providers", None),
             list_sessions=self._list_sessions, llm_router=self.llm_router,
-            now=self.clock.wall_time, plugin_version=PLUGIN_VERSION, supported_versions=self.supported_versions,
-            map_images=self._map_images,
+            now=self.clock.wall_time, plugin_version=PLUGIN_VERSION,
         )
         registry.register_ui_panel(UIPanelSpec(
             id="settings", title="设置中心", icon="⚙", order=50,
@@ -488,8 +437,6 @@ class SolarisWorldPlugin(Star):
             "danbooru_cache_path": self.danbooru_cache_path, "conversation_mgr": self._conversation_mgr,
             "nai_generator": self._nai_generator, "reschedule_heartbeat": self._reschedule_heartbeat,
             "get_current_conversation_id": self._history.get_curr_conversation_id,
-            "get_conversation_history": lambda session, cid: self._history.history(session, expected_cid=cid),
-            "map_catalog": self.map_catalog,
         }
         for cartridge_type in _cartridge_types():
             # 按公开构造参数注入依赖。卡带自己 setup，之后才覆盖启停初值，
@@ -500,12 +447,10 @@ class SolarisWorldPlugin(Star):
             })
             self._modules.append(cartridge)
             await cartridge.setup()
-
-        await self._seed_world(registry)
-        state = await db.get_world_state()
-        logger.set_level(state.log_level)
-        for cartridge in self._modules:
             registry.set_module_enabled(cartridge.id, state.enabled_modules.get(cartridge.id, True))
+
+        await self._seed_world(db, registry)
+        state = await db.get_world_state()
         self._register_web_routes(registry)
         await self.bus.publish(EventNames.WORLD_BOOTED, WorldBootedPayload(
             world_time_iso=state.world_time_iso, tick_count=state.tick_count,
@@ -515,45 +460,23 @@ class SolarisWorldPlugin(Star):
         if self.enabled and self.auto_start_heartbeat:
             self.start_background_task(self._run_heartbeat, name="solaris_heartbeat")
 
-    async def _load_map(self, logger: StructuredLogger) -> None:
-        """地图故障留在地图状态，独立于世界库和卡带的启动流程。"""
-        requested_version = self.map_status.requested_version
-        try:
-            catalog = await asyncio.to_thread(load_map_catalog, self._configured_map_version, self._maps_root)
-        except MapLoadError as error:
-            with suppress(MapLoadError):
-                self.supported_versions = await asyncio.to_thread(list_map_versions, self._maps_root)
-            message = str(error)
-            self.map_status = MapLoadStatus(
-                ready=False, requested_version=requested_version, error_message=message,
-            )
-            logger.error("plugin_shell", "map.load.failed", "地图加载失败", detail={
-                "requested_version": requested_version, "error_message": message,
-            })
+    async def _seed_world(self, db: WorldDatabase, registry: Registry) -> None:
+        """只初始化空库；升级旧有正式库或恢复旧存档时都保留已有世界。"""
+        if await db.get_module_value(_SEED_NAMESPACE, _SEED_KEY):
             return
-
-        self.map_version = catalog.version
-        self.supported_versions = catalog.supported_versions
-        requested_version = catalog.version
-        route_service = RouteService(catalog)
-        self.travel_service = TravelService(route_service, policy=InstantAdvanceTimePolicy())
-        self.route_service = route_service
-        self.map_catalog = catalog
-        self.map_status = MapLoadStatus(
-            ready=True, requested_version=requested_version, active_version=catalog.version,
-            schema_version=catalog.schema_version, node_count=catalog.node_count,
-            edge_count=catalog.edge_count, world_units_per_meter=catalog.world_units_per_meter,
-        )
-
-    async def _seed_world(self, registry: Registry) -> None:
-        """把已校验的目录交给世界包卡带完成播种或地图同步。"""
-        if self.map_catalog is None:
-            return
-        loader = registry.get_module_by_namespace("world_packs")
-        sync = getattr(loader, "sync_map_catalog_to_db", None)
-        if sync is None:
-            raise RuntimeError("初始化信标地图需要世界内容包卡带")
-        await sync(self.map_catalog)
+        world = await db.read_console_state()
+        already_populated = any(world[key] for key in (
+            "player_profile", "regions", "locations", "characters", "relations",
+            "active_arcs", "pending_todos", "pending_drafts",
+        )) or world["world_state"].tick_count or world["world_state"].prologue_completed
+        if not already_populated and not await db.query_recent_events(limit=1) and not await db.list_snapshots():
+            # 通过登记的公开内容包能力进入其单事务导入；导入失败时不登记完成标记。
+            loader = registry.get_module_by_namespace("world_packs")
+            load_world_packs = getattr(loader, "load_world_packs", None)
+            if load_world_packs is None:
+                raise RuntimeError("初始化空白世界库需要世界内容包卡带")
+            await load_world_packs()
+        await db.set_module_value(_SEED_NAMESPACE, _SEED_KEY, True)
 
     async def _discover_sessions(self) -> list[SessionView]:
         """枚举宿主已有 UMO。仅用平台元数据分类，显示标签不读取私聊标题或正文。"""
@@ -992,12 +915,6 @@ class SolarisWorldPlugin(Star):
         register = getattr(self.context, "register_web_api", None)
         if register is None:
             return
-        self._register_dashboard_upload_limit()
-        for kind, description in (("tiles", "读取地图瓦片"), ("overlays", "读取地图叠加层")):
-            handler = self._map_file_handler(kind)
-            path = f"/{PLUGIN_NAME}/console/map/{kind}/<path:path>"
-            self._web_handlers.add(handler)
-            register(path, handler, ["GET"], description)
         routes = [(spec.path, spec, None) for spec in self.console.web_routes()]
         for cartridge in registry.get_modules():
             namespace = cartridge.route_namespace
@@ -1012,36 +929,6 @@ class SolarisWorldPlugin(Star):
             # 先登记撤销信息，宿主即使在写入后抛错，半启动也能清理。
             self._web_handlers.add(handler)
             register(full_path, handler, methods, spec.description)
-
-    def _register_dashboard_upload_limit(self) -> None:
-        # AstrBot v4's FastAPI middleware consults this table before plugin dispatch.
-        dashboard = sys.modules.get("astrbot.dashboard.server")
-        limits = getattr(dashboard, "_BODY_LIMIT_OVERRIDES", None)
-        if not isinstance(limits, tuple):
-            return
-        limit = self.upload_body_limit or float("inf")
-        self._dashboard_upload_limits = tuple(
-            (prefix + _UPLOAD_PATH, limit) for prefix in ("/api/plug", "/api/v1/plugins/extensions")
-        )
-        dashboard._BODY_LIMIT_OVERRIDES = self._dashboard_upload_limits + limits
-
-    def _map_file_handler(self, kind: str) -> Callable[..., Awaitable[Any]]:
-        async def handler(path: str) -> Any:
-            if self._stopping or not self._ready:
-                return self._unavailable()
-            try:
-                file, mime = await asyncio.to_thread(self._map_images.resolve, kind, path)
-            except MapImageError as error:
-                return JSONResponse(
-                    {"status": "error", "code": "MAP_IMAGE_UNAVAILABLE", "message": str(error)},
-                    status_code=error.status,
-                )
-            return file_response(file, content_type=mime, headers={
-                "Cache-Control": "private, max-age=86400",
-                "X-Content-Type-Options": "nosniff",
-            })
-
-        return handler
 
     async def _after_console_write(self, path: str, body: JsonObject) -> None:
         if path in _IDLE_ROUTES:
@@ -1067,14 +954,6 @@ class SolarisWorldPlugin(Star):
             query_values = getattr(request, "query", None)
             query = dict(getattr(request, "args", {}) if query_values is None else query_values)
             read_body = getattr(request, "body", None)
-            if path == _UPLOAD_PATH and self.upload_body_limit:
-                declared = getattr(request, "headers", {}).get("content-length", "")
-                if ((declared.isdecimal() and int(declared) > self.upload_body_limit)
-                        or (read_body and len(await read_body()) > self.upload_body_limit)):
-                    return JSONResponse({
-                        "status": "error", "code": "UPLOAD_BODY_TOO_LARGE",
-                        "message": f"图片上传上限为 {self.max_upload_size_mb} MiB",
-                    }, status_code=413)
             if spec.method == "GET":
                 # 显式请求体违反 GET DTO 约定，仍交服务层先检查调试和启停门禁。
                 body = None if read_body is not None and await read_body() else {}
@@ -1194,14 +1073,6 @@ class SolarisWorldPlugin(Star):
             owned = {id(handler) for handler in self._web_handlers}
             routes[:] = [entry for entry in routes if id(entry[1]) not in owned]
         self._web_handlers.clear()
-        if self._dashboard_upload_limits:
-            dashboard = sys.modules.get("astrbot.dashboard.server")
-            if dashboard is not None:
-                dashboard._BODY_LIMIT_OVERRIDES = tuple(
-                    entry for entry in dashboard._BODY_LIMIT_OVERRIDES
-                    if not any(entry is owned for owned in self._dashboard_upload_limits)
-                )
-            self._dashboard_upload_limits = ()
 
     async def _shutdown(self) -> None:
         """先取消任务，再卸载卡带、关闭通道、SQLite，最后刷新日志。"""
@@ -1240,12 +1111,5 @@ class SolarisWorldPlugin(Star):
         # VoceChat 连接池由通道关闭，卡带自有 HTTP 会话已在 teardown 关闭。
         if self.db is not None:
             await self._clean_up("shutdown.database.failed", self.db.close)
-        self.travel_service = None
-        self.route_service = None
-        self.map_catalog = None
-        self.map_status = MapLoadStatus(
-            ready=False, requested_version=self.map_status.requested_version,
-            error_message=self.map_status.error_message,
-        )
         if self.world_logger is not None:
             await self._clean_up("shutdown.logger.failed", self.world_logger.aclose)

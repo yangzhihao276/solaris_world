@@ -24,7 +24,7 @@
 | 子模块 | 交付 | 分派与衔接 |
 |---|---|---|
 | [M6.1 主题与外壳](./01-theme-and-shell/README.md) | 页面骨架、双主题、Bridge/Mock、store、面板挂载管理 | 先定 `mount`/`unmount`、公用 API、状态与样式 |
-| [M6.2 地图](./02-map-view/README.md) | 瓦片投影、楼层、搜索、信标详情与行程预览 | 消费地图目录、状态、路线和移动接口 |
+| [M6.2 地图](./02-map-view/README.md) | 60fps 拓扑、地点编辑、底图、详情与待办提示 | 依壳约定；消费站点、角色、待办、空投 API |
 | [M6.3 编年史](./03-panel-chronicle/README.md) | 暗线、剧情时间轴、微型剧场、主动与生图记录 | 依壳约定；消费导演和 M5 日志 API |
 | [M6.4 角色](./04-panel-characters/README.md) | 档案、衣橱、关系、待办、私密日记 | 依壳约定；消费世界包、导演与对话桥接 API |
 | [M6.5 编译器](./05-panel-compiler/README.md) | 三种来源、可视化表单、Diff、审批 | 依壳约定；消费 M3 编译器 API |
@@ -39,11 +39,12 @@
 | 参考图 | 分辨率 | 画面与定位 |
 |---|---|---|
 | [界面参考.webp](../../images/界面参考.webp) | 1920 × 1080 | 《鸣潮》编队界面；M6 外壳和全部面板的视觉层次、配色与控件语言主参考。 |
-| [今州.webp](../../images/今州.webp)、[黑海岸.webp](../../images/黑海岸.webp) | 2560 × 1440 | 透视场景配色参考 |
-| [黎那汐塔.webp](../../images/黎那汐塔.webp) | 2560 × 1440 | 透视场景配色参考 |
-| [拉海洛地图.webp](../../images/拉海洛地图.webp) | 1920 × 1080 | 透视场景配色参考 |
+| [今州.webp](../../images/今州.webp) | 2560 × 1440 | 瑝珑 · 今州夜景，靛蓝/雾蓝、青色星光与暖金灯火；首发 `jinzhou` 的动态配色与地图氛围参考。 |
+| [黑海岸.webp](../../images/黑海岸.webp) | 2560 × 1440 | 黑海岸夜海星塔，蓝黑/冷灰蓝、淡紫植被与暖灯；首发 `black_shores` 的动态配色与地图氛围参考。 |
+| [黎那汐塔.webp](../../images/黎那汐塔.webp) | 2560 × 1440 | 黎那汐塔（拉古那水城），海蓝/云白、砂岩米与陶瓦橙；仅作后续大区扩展参考。 |
+| [拉海洛地图.webp](../../images/拉海洛地图.webp) | 1920 × 1080 | 拉海洛（Lahai-Roi）暮光环形设施，金橙/粉紫、苔绿与冷灰；仅作后续大区扩展参考。 |
 
-运行地图的底图、地名和坐标取自 `maps/` 的瓦片、叠加层及拼接目录。
+四张大区图都是 16:9 透视场景，只用于配色、Mock 和地图氛围底图参考，不是俯视测绘地图，不能据此推算节点坐标。黎那汐塔与拉海洛不可写入首发逻辑；真实底图和大区主/辅色仍由大区数据驱动。
 
 ### 规划源码路径
 
@@ -52,7 +53,7 @@
 | `../../../views/world_console/index.html` | `views/world_console/index.html` |
 | `../../../views/world_console/styles/tokens.css`、`../../../views/world_console/styles/app.css` | `views/world_console/styles/tokens.css`、`views/world_console/styles/app.css` |
 | `../../../views/world_console/js/api.js`、`../../../views/world_console/js/store.js`、`../../../views/world_console/js/shell.js` | `views/world_console/js/api.js`、`views/world_console/js/store.js`、`views/world_console/js/shell.js` |
-| `../../../views/world_console/js/map_view.js`、`../../../views/world_console/js/map_model.js`、`../../../views/world_console/styles/map.css` | `views/world_console/js/map_view.js`、`views/world_console/js/map_model.js`、`views/world_console/styles/map.css` |
+| `../../../views/world_console/js/map_view.js` | `views/world_console/js/map_view.js` |
 | `../../../views/world_console/js/panels/chronicle.js`、`../../../views/world_console/js/panels/characters.js` | `views/world_console/js/panels/chronicle.js`、`views/world_console/js/panels/characters.js` |
 | `../../../views/world_console/js/panels/compiler.js`、`../../../views/world_console/js/panels/settings.js` | `views/world_console/js/panels/compiler.js`、`views/world_console/js/panels/settings.js` |
 
@@ -60,7 +61,7 @@
 
 ```text
 按 AGENTS.md 由主线程通过 T3 delegate_task 向 claudeAgent 派发。默认 M1 验收后与 M2 并行；若先按 03/04 做 Mock，约定 M1 契约和 manifest() 落定后核对字段。
-先读界面参考图并按第 2 节统一导航、留白、双主题及控件。地图需按版本目录验证多分区、楼层、反重力和独立面板。
+每份 M6 任务书必须附对应参考图。所有前端子代理在设计和编码前先查看界面参考.webp，按第 2 节统一导航、留白、配色、字体和控件；主题和地图任务还必须先查看四张地区透视氛围图。首发仅今州与黑海岸，黎那汐塔与拉海洛仅作数据驱动的扩展参照。保留浅深双主题、大区动态色、防 XSS 与 manifest 动态架构，不照搬参考截图的账号、UID、空编队槽和多余背景动效。
 先让 M6.1 交付动态 mount/unmount、统一 API/Mock、store 和主题框架；验收接口后将 M6.2～M6.6 分给五路，各自只写本面板，公共改动回交外壳负责人。用 Mock 验收 1440/1024/390 三视口 × 浅深两主题、纯净/调试/报错状态与全部操作，汇报实证与待接真实 API 的项目；不擅自部署或推送。
 ```
 
@@ -68,7 +69,7 @@
 
 - [ ] 对照界面参考图验收共同视觉语言，确保不同信息密度下可读，不复刻截图的账户信息或装饰动效。四芒星/菱形信标、亚克力与 60fps 声波成立；异常时有克制红脉冲，切大区时自定义主/辅色过渡 420ms；`<html data-theme>` 随宿主浅深切换，光环按 `visual.halo_mode` 与角色状态触发。
 - [ ] Bridge 先 `ready()`，`apiGet` / `apiPost` 用 `try/catch` 与 `normalizeBridgeError` 归一化非 2xx；`asset://` 走内存 Blob URL → Cache API（降级 IndexedDB）→ `GET console/assets/get`，最后一个使用者释放后回收 Blob URL；壳按 `manifest.panels` 动态懒加载并卸载，设置按 `modules`/`llm_purposes` 渲染；Mock 覆盖纯净、调试、模拟报错、暗线、待办、主动与生图记录。
-- [ ] 验证地图缩放与平移、稀疏瓦片、独立面板、楼层与反重力、信标和地名搜索、版本异常、路线预览、玩家移动和信标空投。
+- [ ] 地图缩放/平移、等高线与拖拽底图、无音区红雷达、头像位移/同地徽标/玩家星标、自动排版坐标留边 `[8, 92]`、批量保存和「撤销上次排版」、拖拽编辑与在场角色待办/移动/空投全部可用。
 - [ ] 编年史活跃暗线折叠、筛选/时间轴、微型剧场、远程徽标、仅调试可见 Trace 与「主动联系与生图记录」副页签（包含配额）均正确；角色区验证头像上传、三进度条、衣橱、休眠、认知词墙、`short_term_goal` / `aftermath_hook`、首发有向关系及微调、待办新增/修改/完成/取消、私密日记；编译器按精确 DTO 验收三种来源、Diff、审批/丢弃，锁定项不可覆盖，编译器不可改 `channel_bindings`、`active_tier`。
 - [ ] 设置验证动态卡带/模型、双时钟、今日 LLM 调用与 Token、巡航设置及状态、闲置分钟、玩家身份、VoceChat 三步/会话下拉/主绑定/`409`/人格模式、手动存读删与自动快照最近 14 份、导出；默认纯净保留普通手动 Tick、报错仅显示小红点；强制主动、演练和重置序幕仅在调试工具箱可用。验证 `✦ DEBUG`、日志筛选/追踪/复制、`logs/clear` 两种模式和脱敏导出，关闭调试后后端返回 `403 DEBUG_MODE_REQUIRED`。
 - [ ] 不信任后端、用户及外部文本，严禁未转义 `innerHTML`；零构建、零外部 CDN，骨架屏、中文 Toast、防连点齐备。**浏览器实测 1440 / 1024 / 390 px × 浅/深主题共六种组合**，检查布局无横向溢出、重叠或异常截断，检查地图与声波 60fps；记录浏览器、视口、模式和结果。

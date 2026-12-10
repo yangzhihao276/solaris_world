@@ -8,7 +8,7 @@ import { BOT_UID_ERROR, parseBotUid } from "./bot_uid.js";
 const PLUGIN = "astrbot_plugin_solaris_world";
 const ASSET_NAME = /^[a-f0-9]{16}\.(png|jpg|webp)$/;
 const MEDIA_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
-const MOCK_UPLOAD_BYTES = 50 * 1024 * 1024;
+const MAX_ASSET_BYTES = 5 * 1024 * 1024;
 const DEBUG_REQUIRED = "请先在设置中心开启「开发者调试模式」后再执行此操作";
 // 宿主有时只转发公开文案。散落在 SDK 错误中的文本仅接受完整匹配。
 const PUBLIC_BRIDGE_HINTS = new Set([
@@ -178,12 +178,6 @@ export async function apiPost(endpoint, body = {}) {
   }
 }
 
-/** Map imagery uses the host's authenticated JSON Bridge. */
-export async function readMapImage(kind, path) {
-  const data = await apiGet("console/map/image", { kind, path });
-  return imageBlob(`data:${data.mime_type};base64,${data.data_base64}`);
-}
-
 const assetsInMemory = new Map();
 let namespacePromise;
 
@@ -230,14 +224,14 @@ async function idbAsset(namespace, name, blob) {
 
 /** 核对持久缓存和 Bridge 解码结果，避免错误正文、空值或超限字节进入 DOM。 */
 function validBlob(blob, name) {
-  return blob instanceof Blob && blob.size > 0
+  return blob instanceof Blob && blob.size > 0 && blob.size <= MAX_ASSET_BYTES
     && blob.type === MEDIA_TYPES[name.split(".")[1]];
 }
 
 /** 将受限图片类型的 Base64 还原为字节，data URL 不作为页面资源使用。 */
 function imageBlob(dataUrl) {
   const match = typeof dataUrl === "string" && /^data:(image\/(?:png|jpeg|webp));base64,/.exec(dataUrl);
-  if (!match) {
+  if (!match || dataUrl.length - match[0].length > 4 * Math.ceil(MAX_ASSET_BYTES / 3)) {
     throw new Error("素材格式或大小无效");
   }
   const raw = atob(dataUrl.slice(match[0].length));
@@ -454,14 +448,22 @@ const providers = [
   { id: "mock-fast", label: "离线示例 · 快速", driver_type: "mock" },
 ];
 const sessions = [
-  { session_umo: "mock:PrivateMessage:preview-beacon-1", channel_type: "vocechat_dm", label: "离线会话 · 港口" },
-  { session_umo: "mock:PrivateMessage:preview-beacon-3", channel_type: "vocechat_dm", label: "离线会话 · 中继站" },
+  { session_umo: "mock:PrivateMessage:harbor", channel_type: "vocechat_dm", label: "离线会话 · 港口" },
+  { session_umo: "mock:PrivateMessage:relay", channel_type: "vocechat_dm", label: "离线会话 · 中继站" },
 ];
+
+/** 构建地点 DTO，无实测地图时坐标只代表拓扑草图。 */
+function makeLocation(id, region_id, name, x, y, fields = {}) {
+  return {
+    id, region_id, name, x, y, subtitle: "", node_type: "landmark", atmosphere: "",
+    neighbors: [], danger_level: 0, current_weather: null, tacet_anomaly: false, locked_fields: [], ext: {}, ...fields,
+  };
+}
 
 /** 构建大区 DTO。地点始终从同一份顶层列表重新投影。 */
 function makeRegion(id, name, fields = {}) {
   return {
-    id, name, theme_accent: "#d4af37", theme_secondary: "#2fb8a6",
+    id, name, theme_accent: "#d4af37", theme_secondary: "#2fb8a6", background_image_url: "",
     description: "", locations: [], source_urls: [], locked_fields: [], ext: {}, ...fields,
   };
 }
@@ -479,7 +481,7 @@ function makeCharacter(id, name, fields = {}) {
   return {
     id, name, title: "", active_tier: "resident", origin_type: "native", origin_world: "",
     arrival_context: "", world_knowledge: [], personality: "安静而专注。", stage_guidelines: {},
-    cross_world_hooks: "", schedule_hints: {}, visual: makeVisual(), current_location_id: "preview-beacon-1",
+    cross_world_hooks: "", schedule_hints: {}, visual: makeVisual(), current_location_id: "harbor",
     mood: "平静", mood_score: 76, energy: 83, resonance_stability: 94,
     current_activity: "监听港口频段", inner_monologue: "", short_term_goal: "", aftermath_hook: "",
     channel_bindings: [], locked_fields: [], ext: {}, ...fields,
@@ -503,41 +505,24 @@ function makeRelation(source_id, target_id) {
 }
 
 const regions = [
-  makeRegion("preview-unit-a", "瑝珑 · 今州", { description: "山城沿水而立，灯火与共鸣信号一起穿过薄雾。" }),
-  makeRegion("preview-unit-b", "黑海岸", {
+  makeRegion("jinzhou", "瑝珑 · 今州", { description: "山城沿水而立，灯火与共鸣信号一起穿过薄雾。" }),
+  makeRegion("black_shores", "黑海岸", {
     theme_accent: "#4d9eff", theme_secondary: "#5ce1d6", description: "冷蓝星海下，中继塔记录着潮汐和异常声纹。",
   }),
 ];
-const mockBeacons = [
-  { kuro_id: "preview-beacon-1", unit: regions[0].id, display_name: "归潮港中枢", stitched_x: 420, stitched_y: 500, category: "中枢信标" },
-  { kuro_id: "preview-beacon-2", unit: regions[0].id, display_name: "临山观测所", stitched_x: 820, stitched_y: 350, category: "小型信标" },
-  { kuro_id: "preview-beacon-3", unit: regions[1].id, display_name: "海岸中继塔", stitched_x: 1250, stitched_y: 800, category: "中枢信标" },
-  { kuro_id: "preview-beacon-4", unit: regions[1].id, display_name: "静潮裂隙", stitched_x: 1490, stitched_y: 1050, category: "小型信标" },
-].map((node) => ({ state_id: 1, level: "0", floor_id: "", layer: "地表", gravity_type: 1,
-  is_antigravity: false, area_l2: node.display_name, area_l3: "", location_description: "离线信标示例", ...node }));
-const locations = mockBeacons.map((node) => ({ id: node.kuro_id, region_id: node.unit, name: node.display_name,
-  atmosphere: node.location_description, node_type: node.category === "中枢信标" ? "hub" : "beacon", ext: {} }));
-const mockMapStatus = { ready: true, active_version: "Preview", requested_version: "Preview" };
-function mockCatalog() {
-  return { map_status: mockMapStatus, supported_versions: ["Preview"], beacons: mockBeacons,
-    regions: regions.map(({ id }) => ({ unit: id, area_names: [] })), edges: [], places: [],
-    placement: { meta: { canvas_px: [2048, 1536], origin_global_px: [0, 0], tile_px: 512,
-      world_per_tile: 85000, resource_version: "preview", pyramid: { levels: 1, slice: 256 } }, scenes: [] },
-    imagery: { tiles: {}, overlays: [] } };
-}
-function mockRoute(origin_id, destination_id) {
-  const origin = mockBeacons.find(({ kuro_id }) => kuro_id === origin_id);
-  const destination = mockBeacons.find(({ kuro_id }) => kuro_id === destination_id);
-  if (!origin || !destination) fail(404, "LOCATION_NOT_FOUND", "未找到起始或目标信标");
-  const same = origin_id === destination_id;
-  const cross_region = origin.unit !== destination.unit;
-  const kind = cross_region && origin.category === "中枢信标" && destination.category === "中枢信标" ? "hub_teleport" : "explicit";
-  const total_minutes = same ? 0 : kind === "hub_teleport" ? 5 : 12;
-  return { origin_id, destination_id, map_version: "Preview", total_minutes, cross_region,
-    uses_hub_teleport: kind === "hub_teleport", uses_floor_change: false,
-    node_ids: same ? [origin_id] : [origin_id, destination_id],
-    steps: same ? [] : [{ from_id: origin_id, to_id: destination_id, kind, world_minutes: total_minutes }] };
-}
+const locations = [
+  makeLocation("harbor", "jinzhou", "归潮港", 28, 54, {
+    subtitle: "港口信标", node_type: "beacon", atmosphere: "薄雾笼着码头，近处有巡船的回声。",
+    neighbors: ["lookout", "relay"],
+  }),
+  makeLocation("lookout", "jinzhou", "临山观测所", 62, 33, { atmosphere: "石阶靠着山脊。", neighbors: ["harbor"] }),
+  makeLocation("relay", "black_shores", "海岸中继塔", 44, 37, {
+    node_type: "beacon", atmosphere: "深蓝海水映出数据光束。", neighbors: ["harbor", "rift"],
+  }),
+  makeLocation("rift", "black_shores", "静潮裂隙", 74, 62, {
+    node_type: "tacet_field", atmosphere: "监测仪报告频率偏移。", danger_level: 2, tacet_anomaly: true, neighbors: ["relay"],
+  }),
+];
 const characters = [
   makeCharacter("visitor", "异界来客", {
     title: "加密频段访客", active_tier: "main", origin_type: "visitor", origin_world: "异界",
@@ -548,16 +533,16 @@ const characters = [
     short_term_goal: "辨认信标来源", aftermath_hook: "留意下一次频率回响",
   }),
   ...[
-    ["steward", "城务长", "山城守护者", "preview-beacon-2"],
-    ["advisor", "策务顾问", "城中记录官", "preview-beacon-2"],
-    ["guard", "城防巡卫", "港口巡逻队", "preview-beacon-1"],
-    ["ranger", "巡行信使", "远行向导", "preview-beacon-1"],
-    ["investigator", "频谱调查员", "海岸巡查员", "preview-beacon-3"],
+    ["steward", "城务长", "山城守护者", "lookout"],
+    ["advisor", "策务顾问", "城中记录官", "lookout"],
+    ["guard", "城防巡卫", "港口巡逻队", "harbor"],
+    ["ranger", "巡行信使", "远行向导", "harbor"],
+    ["investigator", "频谱调查员", "海岸巡查员", "relay"],
   ].map(([id, name, title, current_location_id]) => makeCharacter(id, name, { title, current_location_id })),
 ];
 const player = {
   id: "player", name: "旅人", identity_title: "终端观察员", bio: "记录世界信号的巡行者。",
-  home_location_id: "preview-beacon-1", appearance_hint: "", notes: "", ext: {},
+  home_location_id: "harbor", appearance_hint: "", notes: "", ext: {},
 };
 
 /** 构造暗线 DTO，当前节点和伏笔供地图、编年史及设置面板复用。 */
@@ -579,10 +564,10 @@ const todos = [{
 }];
 const world = {
   ...CLOCK, schema_version: "2.0", world_time_iso: "2026-12-02T19:04:00+08:00",
-  tick_count: 7, prologue_completed: true, global_weather: "薄雾", player_location_id: "preview-beacon-1",
+  tick_count: 7, prologue_completed: true, global_weather: "薄雾", player_location_id: "harbor",
   debug_mode: false, log_level: "INFO", dry_run_mode: false, quiet_hours_start: "23:00", quiet_hours_end: "07:00",
   max_proactive_per_day: 6, max_images_per_day: 2, proactive_cooldown_minutes: 90,
-  max_unanswered_proactive: 2, chat_idle_summary_minutes: 10, llm_timeout_seconds: 120, model_routes: {},
+  max_unanswered_proactive: 2, chat_idle_summary_minutes: 10, model_routes: {},
   enabled_modules: Object.fromEntries(modules.map(({ id }) => [id, true])), module_settings: {}, ext: {},
 };
 const usage = {
@@ -600,7 +585,7 @@ const diaries = [{
 }];
 const drafts = [{
   id: "draft-1", draft_type: "region", source_type: "video_text", status: "pending",
-  target_id: "preview-unit-a", payload: { ...regions[0], description: "薄雾沿着水面穿过山城。" },
+  target_id: "jinzhou", payload: { ...regions[0], description: "薄雾沿着水面穿过山城。" },
   source_summary: "港口观察摘录", warnings: [], created_at_iso: wallIso(), updated_at_iso: wallIso(),
 }];
 const delivery = [{
@@ -784,7 +769,6 @@ function used(kind) {
 /** 输出 ConsoleService 的状态 DTO。 */
 function statusView() {
   return {
-    map_status: mockMapStatus, supported_versions: ["Preview"],
     ...take(world, ["tick_count", "debug_mode", "world_time_iso", "global_weather"]),
     tick_running: tickRunning, latest_event_id: events[0]?.id ?? null, today_proactive_count: used("text"),
     today_image_count: used("image"), recent_error_count: errorLogs().length,
@@ -796,7 +780,6 @@ function statusView() {
 function bootstrapView() {
   const pending_todos = todos.filter(({ status }) => status === "pending");
   return {
-    map_status: mockMapStatus, supported_versions: ["Preview"], max_upload_bytes: MOCK_UPLOAD_BYTES,
     world_state: world, player_profile: player, regions: regions.map(regionView), locations, characters, relations,
     active_arcs: arcs.filter(({ status }) => status === "active"), pending_todos, available_providers: providers,
     available_sessions: sessionViews(), badges: {
@@ -907,7 +890,7 @@ function saveSettings(body) {
   const bad = () => invalid(code, "设置字段、类型或取值无效");
   const limits = {
     max_proactive_per_day: [0, 30], max_images_per_day: [0, 15], proactive_cooldown_minutes: [5, 1440],
-    max_unanswered_proactive: [1, 5], chat_idle_summary_minutes: [1, 120], llm_timeout_seconds: [15, 600],
+    max_unanswered_proactive: [1, 5], chat_idle_summary_minutes: [1, 120],
   };
   shape(body, ["world_settings", "player_profile", "enabled_modules", "module_settings"], code);
   const patch = shape(body.world_settings === undefined ? {} : body.world_settings, [
@@ -977,12 +960,12 @@ async function mockUpload(body) {
   if (!filename.includes(".") || !Object.hasOwn(MEDIA_TYPES, extension) || body.mime_type !== MEDIA_TYPES[extension]) {
     invalid(code, "图片扩展名与声明类型必须匹配，仅支持 PNG、JPEG 和 WebP");
   }
-  if (base64.length > 4 * Math.ceil(MOCK_UPLOAD_BYTES / 3)) invalid(code, "图片大小不能超过 50 MiB");
+  if (base64.length > 4 * Math.ceil(MAX_ASSET_BYTES / 3)) invalid(code, "图片大小不能超过 5 MB");
   if (base64.length % 4 || !/^[a-z0-9+/]+={0,2}$/i.test(base64)) invalid(code, "图片的 Base64 编码无效");
   const data_url = "data:" + body.mime_type + ";base64," + base64;
   let blob;
   try { blob = imageBlob(data_url); } catch { invalid(code, "图片的 Base64 编码无效"); }
-  if (blob.size > MOCK_UPLOAD_BYTES) invalid(code, "图片大小不能超过 50 MiB");
+  if (blob.size > MAX_ASSET_BYTES) invalid(code, "图片大小不能超过 5 MB");
   const buffer = await blob.arrayBuffer();
   const header = new Uint8Array(buffer, 0, Math.min(12, blob.size));
   const starts = (bytes) => bytes.every((byte, index) => byte === header[index]);
@@ -1071,8 +1054,6 @@ function guardTick() {
 const coreRoutes = {
   "GET manifest": (query) => { shape(query, []); return manifestView(); },
   "GET bootstrap": (query) => { shape(query, []); return bootstrapView(); },
-  "GET map/catalog": (query) => { shape(query, []); return mockCatalog(); },
-  "GET map/route": (query) => { shape(query, ["origin_id", "destination_id"]); return mockRoute(query.origin_id, query.destination_id); },
   "GET status": (query) => { shape(query, []); return statusView(); },
   "GET clock": (query) => { shape(query, []); return { world_state: world }; },
   "GET settings": (query) => { shape(query, []); return { ...settingsView(), characters }; },
@@ -1085,12 +1066,9 @@ const coreRoutes = {
   "POST player/move": (body) => {
     shape(body, ["location_id"]);
     const location = lookup(locations, required(body.location_id), "LOCATION_NOT_FOUND", "未找到指定地点");
-    const route = mockRoute(world.player_location_id, location.id);
     world.player_location_id = location.id;
-    world.world_time_iso = wallIso(Date.parse(world.world_time_iso) + route.total_minutes * 60000);
     lastActivity = Date.now();
-    return { ...route, journey_id: route.total_minutes ? nextId("journey") : null, world_time: world.world_time_iso,
-      world_state: world, present_characters: presentCharacters(location.id) };
+    return { world_state: world, present_characters: presentCharacters(location.id) };
   },
   "POST settings/save": saveSettings,
   "GET snapshots": (query) => {
@@ -1202,8 +1180,63 @@ function saveRegion(body) {
   validateLike(body, defaultRegion, code);
   const region = edited(old ?? defaultRegion, body);
   required(region.name, code);
+  validateAssetReference(region.background_image_url, code);
   upsert(regions, region);
   return { region: regionView(region) };
+}
+
+/** 批量地点先构造全部候选，再校验邻接和顺序，失败时不改变原数据。 */
+function saveLocations(body) {
+  const code = "INVALID_LOCATION";
+  const batch = "locations" in body;
+  if (batch) shape(body, ["locations"], code);
+  const patches = batch ? body.locations : [body];
+  if (!Array.isArray(patches) || !patches.length) invalid(code);
+  const model = makeLocation("", "", "", 0, 0);
+  const seen = new Set();
+  const candidates = patches.map((patch, index) => {
+    const where = "locations[" + index + "] " + (typeof patch?.id === "string" ? patch.id + " " : "");
+    shape(patch, Object.keys(model).filter((key) => key !== "locked_fields"), code);
+    validateLike(patch, model, code);
+    if (!patch.id?.trim() || seen.has(patch.id)) invalid(code, where + "id 缺失或重复");
+    seen.add(patch.id);
+    for (const key of ["x", "y"]) {
+      if (!Number.isFinite(patch[key]) || patch[key] < 0 || patch[key] > 100) invalid(code, where + key + " 必须位于 0 到 100");
+    }
+    const node = edited(locations.find(({ id }) => id === patch.id) ?? model, patch);
+    if (!node.name.trim() || !node.atmosphere.trim() || !node.region_id.trim()) invalid(code, where + "地点名称、氛围或大区无效");
+    if (!regions.some(({ id }) => id === node.region_id)) fail(404, "REGION_NOT_FOUND", where + "region_id 引用的大区不存在");
+    if (!Number.isInteger(node.danger_level) || node.danger_level < 0 || node.danger_level > 5
+      || node.neighbors.includes(node.id) || new Set(node.neighbors).size !== node.neighbors.length) {
+      invalid(code, where + "danger_level 或 neighbors 无效");
+    }
+    return node;
+  });
+  candidates.forEach((node, index) => {
+    if (node.neighbors.some((id) => !seen.has(id) && !locations.some((entry) => entry.id === id))) {
+      fail(404, "LOCATION_NOT_FOUND", "locations[" + index + "] " + node.id + " 的 neighbors 引用了不存在的地点");
+    }
+  });
+  candidates.forEach((node) => upsert(locations, node));
+  return { locations: candidates };
+}
+
+/** 移除未被正式档案使用的地点，并清理双向地图邻接引用。 */
+function deleteLocation(body) {
+  shape(body, ["location_id"]);
+  const id = required(body.location_id);
+  const node = lookup(locations, id, "LOCATION_NOT_FOUND", "未找到指定地点");
+  if ([world.player_location_id, player.home_location_id, ...characters.map((entry) => entry.current_location_id)].includes(id)) {
+    fail(409, "LOCATION_IN_USE", "该地点仍被玩家、家园或角色使用");
+  }
+  let removed = node.neighbors.length;
+  locations.splice(locations.indexOf(node), 1);
+  locations.forEach((location) => {
+    const rest = location.neighbors.filter((neighbor) => neighbor !== id);
+    removed += location.neighbors.length - rest.length;
+    location.neighbors = rest;
+  });
+  return { deleted_id: id, removed_relations_count: removed };
 }
 
 /** 在模拟保存边界校验角色绑定，掩码只按声明的旧绑定身份匹配。 */
@@ -1422,6 +1455,7 @@ function commitDraft(body) {
     candidate.active_tier = original?.active_tier ?? "resident";
   }
   if (draft.draft_type === "region") {
+    validateAssetReference(candidate.background_image_url, code);
     candidate.locations = original?.locations ?? [];
   }
   upsert(items, candidate);
@@ -1494,8 +1528,8 @@ function exportWorld(query) {
 // 卡带查询和写操作全部注册在数据层。外壳只消费 manifest，无需引用业务路径或数据形状。
 const moduleRoutes = {
   "POST world_packs/region/save": saveRegion,
-  "POST world_packs/location/save": () => fail(409, "MAP_SOURCE_READ_ONLY", "地图信标由版本数据管理"),
-  "POST world_packs/location/delete": () => fail(409, "MAP_SOURCE_READ_ONLY", "地图信标由版本数据管理"),
+  "POST world_packs/location/save": saveLocations,
+  "POST world_packs/location/delete": deleteLocation,
   "POST world_packs/character/save": saveCharacter,
   "POST world_packs/relation/save": saveRelation,
   "GET world_packs/export": exportWorld,

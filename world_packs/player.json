@@ -2,8 +2,8 @@
   "id": "player",
   "name": "旅人",
   "identity_title": "身份待定",
-  "bio": "旅居档案上的住址是今州城城区中轴南段。住处靠近中轴大道西侧的小广场，备有简易补给和一台终端。称呼、来历和旅居缘由仍可自行填写。",
-  "home_location_id": "1253813533678555136",
+  "bio": "一份留有空白的今州旅居档案。称呼、来历和旅居缘由可在设置中填写。",
+  "home_location_id": "jinzhou_safehouse",
   "appearance_hint": "",
   "notes": "按自己的意愿补充外貌、经历或约定。"
 }

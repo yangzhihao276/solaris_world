@@ -1,2 +1,0 @@
-# Preserve the bytes covered by the map manifest hashes.
-maps/**/*.json text eol=lf

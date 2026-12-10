@@ -11,6 +11,7 @@ import json
 import math
 import re
 import unicodedata
+from collections import deque
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
@@ -392,6 +393,37 @@ def _signature(event: models.WorldEvent) -> tuple[str, str, str]:
     return event.location_id, event.category, fingerprint
 
 
+def _reachable(nodes: dict[str, models.LocationNode], start: str, end: str, via: str | None = None) -> bool:
+    """沿双向邻接找路径，跨区边必须连接指定信标，且只跨一次。"""
+    if start not in nodes or end not in nodes:
+        return False
+    origin, destination = nodes[start].region_id, nodes[end].region_id
+    if origin == destination:
+        if via is not None:
+            return False
+    elif via not in nodes or nodes[via].node_type != "beacon":
+        return False
+
+    queue = deque([start])
+    visited = {start}
+    while queue:
+        key = queue.popleft()
+        if key == end:
+            return True
+        node = nodes[key]
+        for adjacent in node.neighbors:
+            other = nodes.get(adjacent)
+            if other is None or adjacent in visited or key not in other.neighbors:
+                continue
+            if other.region_id != node.region_id and (
+                other.region_id != destination or via not in (key, adjacent)
+            ):
+                continue
+            visited.add(adjacent)
+            queue.append(adjacent)
+    return False
+
+
 class DirectorModule(WorldModule):
     """按当前世界快照执行定场、剧场及结算，并广播已完成的阶段。"""
 
@@ -525,7 +557,6 @@ class DirectorModule(WorldModule):
         location = _read_text(body, "location_id") if "location_id" in body else None
         title, description = _read_text(body, "title"), _read_text(body, "description")
         trigger = _read_bool(body, "trigger_now")
-        self.db.check_map_ready()
 
         def make_drop(view: _Json) -> _Json:
             target = location if location is not None else view["world_state"].player_location_id
@@ -665,12 +696,10 @@ class DirectorModule(WorldModule):
                 state, last_aligned_at=last_aligned_at,
                 cruise_enabled_at=cruise_enabled_at or self._cruise_started_at, at=at,
             )
-            enabled = alignment.schedule.regular_heartbeat_enabled
-            run_scene = enabled and (not restart or alignment.should_run_catch_up_tick)
-            if run_scene:
-                self.db.check_map_ready()
             if not tick.dry_run:
                 view["world_state"] = await self._apply_advance(tick, view, runtime, alignment.advance)
+            enabled = alignment.schedule.regular_heartbeat_enabled
+            run_scene = enabled and (not restart or alignment.should_run_catch_up_tick)
             result = await self._simulate(tick, view, False, None, False) if run_scene else None
             return HeartbeatResult(alignment, result)
 
@@ -821,7 +850,6 @@ class DirectorModule(WorldModule):
         self, tick: _Tick, view: _Json, force_proactive: bool, god_drop: _Json | None, prologue_completed: bool,
     ) -> TickResult:
         """串联三个阶段，演练在复核完成后返回内存事件。"""
-        self.db.check_map_ready()
         state: models.WorldState = view["world_state"]
         tick_id = state.tick_count + 1
         characters = self._active_characters(view)
@@ -857,12 +885,12 @@ class DirectorModule(WorldModule):
         daily = await self.db.query_daily_summaries(through=state.world_time_iso[:10], days=7)
         recent = [_signature(event) for event in history[:5]]
         special_category = "prologue" if prologue_completed else "god_drop" if god_drop is not None else None
-        npc_moves = await self._pending_npc_moves(state, characters, nodes) if special_category is None else []
+        npc_moves = await self._pending_npc_moves(characters, nodes) if special_category is None else []
         frame, fingerprint = await self._frame_scene(
             tick, view, characters, nodes, history, daily, recent, god_drop, special_category,
             [move for move, _source_hash in npc_moves],
         )
-        plans = self._validate_scene(state, frame, characters, nodes)
+        plans = self._validate_scene(frame, characters, nodes)
         # 将规范化后的计划交给剧场及结算，原地移动无需再请求执行。
         frame = frame.model_copy(update={"planned_moves": plans})
         framed = contracts.WorldSceneFramedPayload(
@@ -950,8 +978,7 @@ class DirectorModule(WorldModule):
         }
 
     async def _pending_npc_moves(
-        self, state: models.WorldState, characters: dict[str, models.CharacterProfile],
-        nodes: dict[str, models.LocationNode],
+        self, characters: dict[str, models.CharacterProfile], nodes: dict[str, models.LocationNode],
     ) -> list[tuple[PlannedMove, str]]:
         """提供已验证的移动候选和仅供提交复核的意图标识。"""
         result = []
@@ -964,11 +991,9 @@ class DirectorModule(WorldModule):
             origin = nodes.get(role.current_location_id)
             if origin is None or origin.id == destination.id:
                 continue
-            crossings = (
-                beacons if self.db.route_service is None and origin.region_id != destination.region_id else [None]
-            )
-            for via in crossings:
-                if self._can_reach(state, nodes, origin.id, destination.id, via):
+            routes = [None] if origin.region_id == destination.region_id else beacons
+            for via in routes:
+                if _reachable(nodes, origin.id, destination.id, via):
                     result.append((PlannedMove(
                         character_id=role.id, from_location_id=origin.id, to_location_id=destination.id,
                         via_beacon_id=via,
@@ -1017,14 +1042,6 @@ class DirectorModule(WorldModule):
         preference = Random(f"{state.world_time_iso}:{state.tick_count + 1}").choices(
             ("continuity", "social", "surprise"), weights=(70, 20, 10),
         )[0]
-        routes = self.db.route_service
-        options = self.db.route_options(state)
-
-        def neighbors(node_id: str):
-            if routes is None or routes.catalog.get_node(node_id) is None:
-                return ()
-            return routes.get_neighbors(node_id, options)
-
         context = {
             "world_time_iso": state.world_time_iso,
             "player_location_id": state.player_location_id,
@@ -1046,8 +1063,7 @@ class DirectorModule(WorldModule):
             "regions": [{"id": region.id, "name": region.name} for region in view["regions"]],
             "locations": [{
                 "id": node.id, "region_id": node.region_id, "name": node.name, "node_type": node.node_type,
-                "neighbors": node.neighbors if routes is None else [step.to_id for step in neighbors(node.id)],
-                "weather": self.weather.effective_weather(state, node),
+                "neighbors": node.neighbors, "weather": self.weather.effective_weather(state, node),
                 "tacet_anomaly": node.tacet_anomaly, "danger_level": node.danger_level,
             } for node in nodes.values()],
             "active_arcs": [{
@@ -1063,19 +1079,6 @@ class DirectorModule(WorldModule):
             ), None) if special_category == "prologue" else None,
             "god_drop": god_drop,
         }
-        if routes is not None:
-            context["map_version"] = routes.map_version
-            origins = dict.fromkeys([state.player_location_id, *(role.current_location_id for role in characters.values())])
-            context["neighbor_travel"] = {
-                key: [{
-                    "to_location_id": step.to_id, "total_minutes": step.world_minutes, "kind": step.kind,
-                } for step in neighbors(key)]
-                for key in origins if routes.catalog.get_node(key) is not None
-            }
-            context["pending_npc_route_minutes"] = {
-                move.character_id: self.db.find_map_route(move.from_location_id, move.to_location_id, state).total_minutes
-                for move in npc_moves
-            }
         npc_guidance = ""
         if npc_moves:
             context["pending_npc_moves"] = [move.model_dump(exclude_none=True) for move in npc_moves]
@@ -1094,10 +1097,8 @@ class DirectorModule(WorldModule):
             "普通推演避免近五次的地点、类别和题材重复，"
             "用 theme 写稳定、简明的题材。输出且仅输出 region_id、location_id、scene_mode、category、"
             "theme、participants、planned_moves。participants 只能选候选角色，不能代玩家行动。"
-            "现场角色须沿当前地图的可通行有向路线到达；移动写 character_id/from_location_id/to_location_id，"
-            "终点为场景地点。"
-            + ("路线由地图规划器处理单向、解锁、中枢互传和换层，无须填写 via_beacon_id。"
-               if routes is not None else "自定义地图的跨区移动须写连接两区的 via_beacon_id。") +
+            "现场角色须沿双向邻接可达；移动写 character_id/from_location_id/to_location_id，"
+            "终点为场景地点，跨区须通过直接连接两区的信标并写 via_beacon_id。"
             "scene_mode 只允许两个固定英文值：现场使用 in_person，远程使用 remote。不要翻译或改写。"
             "远程模式的 planned_moves 必须为 []。"
             + npc_guidance
@@ -1113,21 +1114,9 @@ class DirectorModule(WorldModule):
             raise DirectorError(502, "REPEATED_SCENE", "本场与近期事件重复，请重新定场")
         return frame, fingerprint
 
-    def _can_reach(
-        self, state: models.WorldState, nodes: dict[str, models.LocationNode], start: str, end: str,
-        via: str | None = None, *, allow_cross_region: bool = True,
-    ) -> bool:
-        try:
-            self.db.plan_scene_route(state, nodes, start, end, via, allow_cross_region=allow_cross_region)
-        except DatabaseError as error:
-            if error.code in {"LOCATION_NOT_FOUND", "ROUTE_UNREACHABLE"}:
-                return False
-            raise
-        return True
-
+    @staticmethod
     def _validate_scene(
-        self, state: models.WorldState, frame: SceneFrame, characters: dict[str, models.CharacterProfile],
-        nodes: dict[str, models.LocationNode],
+        frame: SceneFrame, characters: dict[str, models.CharacterProfile], nodes: dict[str, models.LocationNode],
     ) -> list[PlannedMove]:
         """按当前地图与角色位置校验计划，非法现场不得进入剧场。"""
         scene = nodes.get(frame.location_id)
@@ -1145,15 +1134,13 @@ class DirectorModule(WorldModule):
             key = move.character_id
             if key not in frame.participants or key in plans or move.to_location_id != scene.id:
                 raise DirectorError(502, "INVALID_SCENE", "移动须由参与角色各自前往场景一次")
-            if move.from_location_id != characters[key].current_location_id or not self._can_reach(
-                state, nodes, move.from_location_id, move.to_location_id, move.via_beacon_id,
+            if move.from_location_id != characters[key].current_location_id or not _reachable(
+                nodes, move.from_location_id, move.to_location_id, move.via_beacon_id,
             ):
                 raise DirectorError(502, "UNREACHABLE_SCENE", "角色移动缺少有效的邻接路径或跨区信标")
             plans[key] = move
         for key in frame.participants:
-            if key not in plans and not self._can_reach(
-                state, nodes, characters[key].current_location_id, scene.id, allow_cross_region=False,
-            ):
+            if key not in plans and not _reachable(nodes, characters[key].current_location_id, scene.id):
                 raise DirectorError(502, "UNREACHABLE_SCENE", "角色无法抵达现场，请选择远程连线或重新定场")
         return [move for move in plans.values() if move.from_location_id != move.to_location_id]
 
@@ -1332,7 +1319,7 @@ class DirectorModule(WorldModule):
             raise DirectorError(502, "INVALID_SETTLEMENT", "结算只能执行已校验且不重复的移动计划")
         view = await self.db.read_console_state()
         actual = self._validate_scene(
-            view["world_state"], frame.model_copy(update={"planned_moves": [move for move in plans if move.character_id in selected]}),
+            frame.model_copy(update={"planned_moves": [move for move in plans if move.character_id in selected]}),
             self._active_characters(view), {node.id: node for node in view["locations"]},
         )
         return [move.model_dump(exclude_none=True) for move in actual]

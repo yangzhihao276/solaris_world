@@ -43,10 +43,10 @@
 | 方法与短路径 | 请求 → `data` | 专用拒绝或约束 |
 |---|---|---|
 | `GET console/manifest` | 无 → `Manifest`（见下） | 能力数组只列已注册项 |
-| `GET console/bootstrap` | 无 → `{world_state, player_profile, regions, locations, characters, relations, active_arcs, pending_todos, available_providers, available_sessions, badges, llm_usage_today, map_status, supported_versions, max_upload_bytes}` | 首屏聚合，空列表不省略 |
-| `GET console/status` | 无 → `{tick_count, tick_running, debug_mode, world_time_iso, global_weather, latest_event_id, today_proactive_count, today_image_count, recent_error_count, low_power_mode, effective_tick_interval_minutes, llm_usage_today, map_status, supported_versions}` | 无事件回 `latest_event_id=null`；今日配额计实际送达 |
+| `GET console/bootstrap` | 无 → `{world_state, player_profile, regions, locations, characters, relations, active_arcs, pending_todos, available_providers, available_sessions, badges, llm_usage_today}` | 首屏聚合，空列表不省略 |
+| `GET console/status` | 无 → `{tick_count, tick_running, debug_mode, world_time_iso, global_weather, latest_event_id, today_proactive_count, today_image_count, recent_error_count, low_power_mode, effective_tick_interval_minutes, llm_usage_today}` | 无事件回 `latest_event_id=null`；今日配额计实际送达 |
 | `POST console/clock` | `ClockPatch` → `{world_state: WorldState}` | `400 INVALID_CLOCK_CONFIG`；整体合并和校验 |
-| `POST console/player/move` | `{location_id: string}` → `{world_state, present_characters, journey_id, total_minutes, map_version, steps, world_time}` | 方案 B 同事务提交位置、世界钟与行程。重复到当前点耗时为零，`journey_id=null` |
+| `POST console/player/move` | `{location_id: string}` → `{world_state: WorldState, present_characters: PresentCharacter[]}` | `400 INVALID_REQUEST` / `404 LOCATION_NOT_FOUND`；重复到同一地点幂等，仅当前地点非休眠角色，按 `PresentCharacter` 投影 |
 | `POST console/settings/save` | `{world_settings?: WorldSettingsPatch, player_profile?: Partial<Omit<PlayerProfile, "id">>, enabled_modules?: Record<string, bool>, module_settings?: Record<string, JsonObject>}` → `{world_state, player_profile, enabled_modules, module_settings}` | `400 INVALID_SETTINGS` / `400 INVALID_CLOCK_CONFIG` / `403 DEBUG_MODE_REQUIRED` / `404 LOCATION_NOT_FOUND` |
 | `GET console/snapshots` | 无 → `{items: SnapshotSummary[]}` | 含三类快照，按 `created_at_iso` 的时间降序、同刻按 `id` 降序 |
 | `POST console/snapshots/create` | `{label: string}` → `{snapshot: SnapshotSummary}` | 标签非空，否则 `400 INVALID_REQUEST`；手动存档 `is_auto=false`，不参与轮转 |
@@ -59,8 +59,6 @@
 | `GET console/debug/logs` | Query `{level?, module?, trace_id?, keyword?, limit?}` → `{items: LogRecord[], recent_error_count: int, log_file_size_bytes: int}` | `400 INVALID_REQUEST`；`limit` 默认 100、范围 `1..500` |
 | `GET console/debug/logs/export` | 无 → `LogExport`：`{exported_at_iso, plugin_version, world_state_summary, manifest_summary, recent_logs, recent_traces, error_summary}` | 仅七键，完整类型和排序见 [M1.3 日志](../03-logger/README.md#4-详细功能规格与防踩坑红线) |
 | `POST console/debug/logs/clear` | `{archive?: bool}` → `{cleared_count: int, archived_file?: string \| null}` | `400 INVALID_REQUEST`；默认归档，只回文件名；不归档只清内存和活动视图，不删磁盘历史 |
-
-地图目录、路线预览及 Bridge 图片读取由 `ConsoleService` 提供。瓦片和叠加层的二进制 HTTP 路由由薄壳注册。首屏和状态显示 `map_status`，首屏的 `max_upload_bytes` 用于客户端上传前检查。 [地图 API](../../../arch/03_API_CONTRACT.md#3-版本地图与图片)
 
 ### Manifest 展开项
 
@@ -93,7 +91,7 @@
 
 ## 5. 完成定义与验收标准（DoD）
 
-- [ ] 逐一覆盖 主干 DTO，按契约断言准确键集、嵌套形状、类型、可空/可省略字段及短路径。核对 Manifest、首屏角标/会话/Provider、状态与现实日用量；验证时钟模式投影、巡航字段、移动幂等、热保存合并及失败无部分更新。
+- [ ] 逐一覆盖 17 条主干 DTO，按契约断言准确键集、嵌套形状、类型、可空/可省略字段及短路径。核对 Manifest、首屏角标/会话/Provider、状态与现实日用量；验证时钟模式投影、巡航字段、移动幂等、热保存合并及失败无部分更新。
 - [ ] 开关 `debug_mode` 验证全部调试路由、卡带 `require_debug` 和混合路由特权参数；403 不触发副作用。开启时验证两个探测的预期失败都返回 HTTP 200、`ok=false`，不是 500；验证日志三项 DTO、真实归档及失败状态。
 - [ ] 核对快照 `400 AUTO_SNAPSHOT_PROTECTED`、`409 TICK_IN_PROGRESS`、`404 SNAPSHOT_NOT_FOUND`、备份与可选警告；核对素材上传/读取哈希与错误、绑定冲突保留原值、停用卡带不执行。
 - [ ] 在 bootstrap、日志导出、保存和异常路径注入假密钥；即使调试开启，未捕获异常也须仅回固定 500 `INTERNAL_ERROR` JSON，脱敏日志可关联，不泄露堆栈或上游报文。原样掩码回传不覆盖旧值，合法新密钥可替换。
