@@ -107,9 +107,22 @@ class RouteService:
         if self._catalog.get_node(node_id) is None:
             raise UnknownBeaconError(f"未知信标 kuro_id {node_id!r}")
 
-    def _neighbors(self, node_id: str, options: RouteOptions) -> tuple[RouteStep, ...]:
+    def _neighbors(
+        self, node_id: str, options: RouteOptions,
+        intra_hub_edges: dict[str, tuple[RouteStep, ...]] | None = None,
+        *, allow_teleport: bool = True, intra_unit_teleport_only: bool = False,
+        required_unit: str | None = None,
+    ) -> tuple[RouteStep, ...]:
         selected: dict[str, RouteStep] = {}
-        for step in self._adjacency.get(node_id, ()):
+        for step in (*self._adjacency.get(node_id, ()), *((intra_hub_edges or {}).get(node_id, ()))):
+            if not allow_teleport and step.kind == "hub_teleport":
+                continue
+            if intra_unit_teleport_only and step.kind == "hub_teleport":
+                source, target = self._catalog.get_node(step.from_id), self._catalog.get_node(step.to_id)
+                if (not step.edge_id.startswith("HUB-INTRA-") or source is None or target is None
+                        or source.unit != target.unit
+                        or (required_unit is not None and source.unit != required_unit)):
+                    continue
             if step.to_id not in selected and _allowed(step, options):
                 selected[step.to_id] = step
         return tuple(selected.values())
@@ -130,38 +143,79 @@ class RouteService:
         self._require_node(origin_id)
         self._require_node(destination_id)
         options = options if options is not None else _DEFAULT_OPTIONS
-        initial_state = (origin_id, False)
-        best = {initial_state: (0.0, 0)}
-        previous: dict[tuple[str, bool], tuple[tuple[str, bool], RouteStep]] = {}
-        queue = [(0.0, 0, origin_id, False)]
-        while queue:
-            minutes, hops, current, used_hub_teleport = heappop(queue)
-            state = (current, used_hub_teleport)
-            if best[state] != (minutes, hops):
-                continue
-            if current == destination_id:
-                steps = []
-                while state != initial_state:
-                    state, step = previous[state]
-                    steps.append(step)
-                steps.reverse()
-                return RoutePlan(
-                    origin_id=origin_id, destination_id=destination_id, map_version=self.map_version,
-                    total_minutes=minutes, steps=tuple(steps),
-                    node_ids=(origin_id, *(step.to_id for step in steps)),
-                )
+        origin = self._catalog.get_node(origin_id)
+        destination = self._catalog.get_node(destination_id)
+        same_unit = origin.unit == destination.unit
 
-            for step in self._neighbors(current, options):
-                next_used_hub_teleport = used_hub_teleport or step.kind == "hub_teleport"
-                if used_hub_teleport and step.kind == "hub_teleport":
+        def search(
+        *, allow_teleport: bool, intra_hub_edges=None, intra_unit_teleport_only: bool = False,
+        required_unit: str | None = None,
+        ) -> RoutePlan | None:
+            initial_state = (origin_id, False)
+            best = {initial_state: (0.0, 0)}
+            previous: dict[tuple[str, bool], tuple[tuple[str, bool], RouteStep]] = {}
+            queue = [(0.0, 0, origin_id, False)]
+            while queue:
+                minutes, hops, current, used_hub_teleport = heappop(queue)
+                state = (current, used_hub_teleport)
+                if best[state] != (minutes, hops):
                     continue
-                next_state = (step.to_id, next_used_hub_teleport)
-                cost = (minutes + step.world_minutes, hops + 1)
-                if next_state not in best or cost < best[next_state]:
-                    best[next_state] = cost
-                    previous[next_state] = (state, step)
-                    heappush(queue, (*cost, *next_state))
+                if current == destination_id:
+                    steps = []
+                    while state != initial_state:
+                        state, step = previous[state]
+                        steps.append(step)
+                    steps.reverse()
+                    return RoutePlan(
+                        origin_id=origin_id, destination_id=destination_id, map_version=self.map_version,
+                        total_minutes=minutes, steps=tuple(steps),
+                        node_ids=(origin_id, *(step.to_id for step in steps)),
+                    )
+                for step in self._neighbors(
+                    current, options, intra_hub_edges,
+                    allow_teleport=allow_teleport,
+                    intra_unit_teleport_only=intra_unit_teleport_only,
+                    required_unit=required_unit,
+                ):
+                    next_used_hub_teleport = used_hub_teleport or step.kind == "hub_teleport"
+                    if used_hub_teleport and step.kind == "hub_teleport":
+                        continue
+                    next_state = (step.to_id, next_used_hub_teleport)
+                    cost = (minutes + step.world_minutes, hops + 1)
+                    if next_state not in best or cost < best[next_state]:
+                        best[next_state] = cost
+                        previous[next_state] = (state, step)
+                        heappush(queue, (*cost, *next_state))
+            return None
 
+        if same_unit:
+            plan = search(allow_teleport=False)
+            if plan is not None:
+                return plan
+            if options.allow_hub_teleport:
+                hubs = sorted((n for n in self._catalog.list_hub_nodes() if n.unit == origin.unit),
+                              key=lambda node: node.kuro_id)
+                intra: dict[str, list[RouteStep]] = defaultdict(list)
+                rule = self._catalog.travel_config.hub_teleport
+                for first, second in combinations(hubs, 2):
+                    for source, target in ((first, second), (second, first)):
+                        intra[source.kuro_id].append(RouteStep(
+                            edge_id=f"HUB-INTRA-{source.kuro_id}-{target.kuro_id}",
+                            from_id=source.kuro_id, to_id=target.kuro_id,
+                            world_minutes=rule.minutes, kind="hub_teleport", mode=("传送",),
+                        ))
+                plan = search(
+                    allow_teleport=True,
+                    intra_hub_edges={k: tuple(v) for k, v in intra.items()},
+                    intra_unit_teleport_only=True,
+                    required_unit=origin.unit,
+                )
+                if plan is not None:
+                    return plan
+        else:
+            plan = search(allow_teleport=True)
+            if plan is not None:
+                return plan
         raise RouteNotFoundError(f"信标 {origin_id!r} 无法到达 {destination_id!r}")
 
     def can_reach(self, origin_id: str, destination_id: str, options: RouteOptions | None = None) -> bool:

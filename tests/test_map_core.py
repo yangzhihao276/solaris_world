@@ -202,7 +202,61 @@ def test_hub_rules_and_overlapping_story_edge(catalogs):
     )) == []
 
 
+def test_same_unit_isolated_subregion_uses_intra_unit_hub_fallback(catalogs):
+    catalog = catalogs["V1.0"]
+    route = RouteService(catalog)
+    origin, destination = "1380612319711637504", "1407757647303757824"
+    plan = route.find_route(origin, destination)
+    assert sum(step.kind == "hub_teleport" for step in plan.steps) == 1
+    assert plan.total_minutes >= 5
+    assert sum(step.kind == "hub_teleport" for step in plan.steps) == 1
+    assert any(step.edge_id.startswith("HUB-INTRA-") and step.world_minutes == 5 for step in plan.steps)
+    assert all(catalog.get_node(node_id).unit == "黎那汐塔-七丘" for node_id in plan.node_ids)
+    assert not route.can_reach(origin, destination, RouteOptions(allow_hub_teleport=False))
+
+
+def test_same_unit_fallback_ignores_external_hub_even_with_explicit_cross_unit_edge(catalogs):
+    catalog = catalogs["V1.0"]
+    route = RouteService(catalog)
+    local_hubs = [n.kuro_id for n in catalog.list_hub_nodes() if n.unit == "黎那汐塔-七丘"]
+    outside_hub = next(n.kuro_id for n in catalog.list_hub_nodes() if n.unit != "黎那汐塔-七丘")
+    origin, destination = local_hubs[:2]
+    from kernel.map.models import RouteStep
+
+    route._adjacency = {
+        origin: (RouteStep(edge_id="EXPLICIT-CROSS", from_id=origin, to_id=outside_hub,
+                           world_minutes=1, kind="explicit", mode=("步行",)),),
+        outside_hub: (RouteStep(edge_id="CROSS-HUB", from_id=outside_hub, to_id=destination,
+                                world_minutes=5, kind="hub_teleport", mode=("传送",)),),
+    }
+    plan = route.find_route(origin, destination)
+    assert [step.edge_id for step in plan.steps] == [f"HUB-INTRA-{origin}-{destination}"]
+    assert plan.total_minutes == 5
+    assert all(catalog.get_node(node_id).unit == "黎那汐塔-七丘" for node_id in plan.node_ids)
+    assert not route.can_reach(origin, destination, RouteOptions(allow_hub_teleport=False))
+
+
+@pytest.mark.parametrize(("version", "unit", "origin_id", "destination_id"), [
+    ("V1.0", "黎那汐塔-七丘", "1380612319711637504", "1407757647303757824"),
+    ("V1.0", "瑝珑-今州", "1255665588491788288", "1255665588403707904"),
+    ("V2.0", "瑝珑-今州", "1255665588491788288", "1255665588403707904"),
+])
+def test_same_unit_routes_do_not_fold_back_via_external_hub(catalogs, version, unit, origin_id, destination_id):
+    catalog = catalogs[version]
+    route = RouteService(catalog)
+    origin, destination = catalog.get_node(origin_id), catalog.get_node(destination_id)
+    assert origin is not None and destination is not None
+    assert origin.unit == destination.unit == unit
+    opts = RouteOptions(allow_hub_teleport=False)
+    plan = route.find_route(origin_id, destination_id, opts) if route.can_reach(origin_id, destination_id, opts) else route.find_route(origin_id, destination_id)
+    assert not any(step.kind == "hub_teleport" and
+                   catalog.get_node(step.from_id).unit != catalog.get_node(step.to_id).unit
+                   for step in plan.steps)
+    assert all(catalog.get_node(node_id).unit == unit for node_id in plan.node_ids)
+
+
 def test_routes_use_at_most_one_hub_teleport(catalogs):
+
     catalog = catalogs["V1.0"]
     route = RouteService(catalog)
     destination = "1255665588403707904"
